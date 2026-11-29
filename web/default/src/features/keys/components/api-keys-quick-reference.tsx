@@ -126,10 +126,6 @@ function UserGroupCard({
           </Badge>
         ) : null}
       </div>
-      <div className='text-muted-foreground mt-1 flex min-w-0 gap-1 text-[10px]'>
-        <span className='shrink-0'>{t('Group identifier')}:</span>
-        <span className='truncate font-mono' title={name}>{name}</span>
-      </div>
       <p className='text-muted-foreground mt-1 line-clamp-1 text-[11px]' title={info.desc || name}>
         {info.desc || name}
       </p>
