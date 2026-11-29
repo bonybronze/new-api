@@ -42,7 +42,7 @@ export type ApiKeyGroupOption = {
   label: string
   desc?: string
   ratio?: number | string
-  type?: 'smart' | 'pricing'
+  type?: 'smart' | 'pricing' | 'auto'
 }
 
 type ApiKeyGroupComboboxProps = {
@@ -55,7 +55,7 @@ type ApiKeyGroupComboboxProps = {
 
 function formatGroupRatio(
   ratio: ApiKeyGroupOption['ratio'],
-  ratioLabel: string
+  ratioLabel: string,
 ) {
   if (ratio === undefined || ratio === null || ratio === '') return null
   return `${ratio}x ${ratioLabel}`
@@ -78,8 +78,15 @@ function getRatioBadgeClassName(ratio: ApiKeyGroupOption['ratio']) {
   return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
 }
 
-function GroupRatioBadge({ ratio }: { ratio: ApiKeyGroupOption['ratio'] }) {
+function GroupRatioBadge({
+  ratio,
+  type,
+}: {
+  ratio: ApiKeyGroupOption['ratio']
+  type?: ApiKeyGroupOption['type']
+}) {
   const { t } = useTranslation()
+  if (type === 'auto') return null
   const label = formatGroupRatio(ratio, t('Ratio'))
 
   if (!label) return null
@@ -89,7 +96,7 @@ function GroupRatioBadge({ ratio }: { ratio: ApiKeyGroupOption['ratio'] }) {
       variant='outline'
       className={cn(
         'max-w-24 shrink-0 truncate text-[10px] sm:max-w-none sm:text-xs',
-        getRatioBadgeClassName(ratio)
+        getRatioBadgeClassName(ratio),
       )}
     >
       {label}
@@ -99,6 +106,13 @@ function GroupRatioBadge({ ratio }: { ratio: ApiKeyGroupOption['ratio'] }) {
 
 function GroupTypeBadge({ type }: { type: ApiKeyGroupOption['type'] }) {
   const { t } = useTranslation()
+  if (type === 'auto') {
+    return (
+      <Badge variant='outline' className='shrink-0'>
+        {t('Auto')}
+      </Badge>
+    )
+  }
   if (type !== 'smart') return null
   return (
     <Badge variant='secondary' className='shrink-0'>
@@ -167,7 +181,10 @@ export function ApiKeyGroupCombobox({
           </span>
           <span className='hidden sm:block'>
             <GroupTypeBadge type={selectedOption?.type} />
-            <GroupRatioBadge ratio={selectedOption?.ratio} />
+            <GroupRatioBadge
+              ratio={selectedOption?.ratio}
+              type={selectedOption?.type}
+            />
           </span>
         </span>
         <ChevronsUpDown className='h-4 w-4 shrink-0 opacity-50' />
@@ -197,7 +214,7 @@ export function ApiKeyGroupCombobox({
                   <Check
                     className={cn(
                       'mt-0.5 h-4 w-4',
-                      value === option.value ? 'opacity-100' : 'opacity-0'
+                      value === option.value ? 'opacity-100' : 'opacity-0',
                     )}
                   />
                   <span className='min-w-0 flex-1'>
@@ -212,7 +229,7 @@ export function ApiKeyGroupCombobox({
                   </span>
                   <span className='flex shrink-0 items-center gap-2'>
                     <GroupTypeBadge type={option.type} />
-                    <GroupRatioBadge ratio={option.ratio} />
+                    <GroupRatioBadge ratio={option.ratio} type={option.type} />
                   </span>
                 </CommandItem>
               ))}

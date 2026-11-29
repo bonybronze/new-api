@@ -317,6 +317,9 @@ func SaveSmartGroups(raw string) error {
 			if err := tx.Model(&Token{}).Where(commonGroupCol+" = ?", oldName).Update("group", newName).Error; err != nil {
 				return err
 			}
+			if err := renameGroupIdentifier(tx, GroupIdentifierSmart, oldName, newName); err != nil {
+				return err
+			}
 		} else {
 			for _, oldName := range removed {
 				var count int64
@@ -326,7 +329,13 @@ func SaveSmartGroups(raw string) error {
 				if count > 0 {
 					return fmt.Errorf("smart group %q is still assigned to API keys", oldName)
 				}
+				if err := deactivateGroupIdentifier(tx, GroupIdentifierSmart, oldName); err != nil {
+					return err
+				}
 			}
+		}
+		if err := syncGroupIdentifiers(tx, GroupIdentifierSmart, smartGroupNames(newGroups)); err != nil {
+			return err
 		}
 		if err := syncSmartGroupUserPermissions(tx, newGroups); err != nil {
 			return err
@@ -352,6 +361,14 @@ func SaveSmartGroups(raw string) error {
 		}
 	}
 	return err
+}
+
+func smartGroupNames(groups SmartGroupMap) []string {
+	names := make([]string, 0, len(groups))
+	for name := range groups {
+		names = append(names, name)
+	}
+	return names
 }
 
 func ResyncSmartGroupUserPermissions() error {

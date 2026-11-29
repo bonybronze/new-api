@@ -278,6 +278,7 @@ func migrateDB() error {
 	err := DB.AutoMigrate(
 		&Channel{},
 		&Token{},
+		&GroupIdentifier{},
 		&User{},
 		&PasskeyCredential{},
 		&Option{},
@@ -373,6 +374,7 @@ func migrateDBFast() error {
 	}{
 		{&Channel{}, "Channel"},
 		{&Token{}, "Token"},
+		{&GroupIdentifier{}, "GroupIdentifier"},
 		{&User{}, "User"},
 		{&PasskeyCredential{}, "PasskeyCredential"},
 		{&Option{}, "Option"},

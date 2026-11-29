@@ -5813,6 +5813,17 @@
     "Must match the internal token configured on the payment node": "Must match the internal token configured on the payment node",
     "Scan the QR code to pay": "Scan the QR code to pay",
     "Scan with WeChat to pay": "Scan with WeChat to pay",
-    "Keep this window open. Balance will refresh after payment confirmation.": "Keep this window open. Your balance will refresh after payment is confirmed."
+    "Keep this window open. Balance will refresh after payment confirmation.": "Keep this window open. Your balance will refresh after payment is confirmed.",
+    "API Create Key": "API Create Key",
+    "Create an API key by group ID": "Create an API key by group ID",
+    "Create a key for a group available to your account. Use its 4-digit ID instead of its name; renaming the group or changing its ratio does not change the ID.": "Create a key for a group available to your account. Use its 4-digit ID instead of its name; renaming the group or changing its ratio does not change the ID.",
+    "Endpoint": "Endpoint",
+    "Authentication": "Authentication",
+    "Send your system Access Token as a Bearer token and your account ID in the New-Api-User header.": "Send your system Access Token as a Bearer token and your account ID in the New-Api-User header.",
+    "Request example": "Request example",
+    "Copy example": "Copy example",
+    "Request and response": "Request and response",
+    "group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.": "group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.",
+    "The full key is returned only once. Store it securely.": "The full key is returned only once. Store it securely."
   }
 }

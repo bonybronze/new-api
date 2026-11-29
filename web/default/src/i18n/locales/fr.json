@@ -5812,6 +5812,17 @@
     "Must match the internal token configured on the payment node": "Doit correspondre au jeton interne configuré sur le nœud de paiement",
     "Scan the QR code to pay": "Scannez le QR code pour payer",
     "Scan with WeChat to pay": "Scannez avec WeChat pour payer",
-    "Keep this window open. Balance will refresh after payment confirmation.": "Gardez cette fenêtre ouverte. Le solde sera actualisé après confirmation du paiement."
+    "Keep this window open. Balance will refresh after payment confirmation.": "Gardez cette fenêtre ouverte. Le solde sera actualisé après confirmation du paiement.",
+    "API Create Key": "Créer une clé API",
+    "Create an API key by group ID": "Créer une clé API par ID de groupe",
+    "Create a key for a group available to your account. Use its 4-digit ID instead of its name; renaming the group or changing its ratio does not change the ID.": "Créez une clé pour un groupe accessible à votre compte. Utilisez son ID à 4 chiffres plutôt que son nom ; renommer le groupe ou modifier son ratio ne change pas cet ID.",
+    "Endpoint": "Point de terminaison",
+    "Authentication": "Authentification",
+    "Send your system Access Token as a Bearer token and your account ID in the New-Api-User header.": "Envoyez votre jeton d'accès système en Bearer et l'ID de votre compte dans l'en-tête New-Api-User.",
+    "Request example": "Exemple de requête",
+    "Copy example": "Copier l'exemple",
+    "Request and response": "Requête et réponse",
+    "group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.": "group_id correspond à l'ID à 4 chiffres affiché sur la carte du groupe. name est facultatif. La réponse contient la nouvelle clé, son ID, l'ID du groupe et son nom actuel.",
+    "The full key is returned only once. Store it securely.": "La clé complète n'est renvoyée qu'une seule fois. Conservez-la en lieu sûr."
   }
 }

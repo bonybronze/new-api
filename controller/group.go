@@ -91,8 +91,14 @@ func GetUserGroups(c *gin.Context) {
 	authorizationRequiredGroups := setting.GetAuthorizationRequiredGroupsCopy()
 	for groupName, _ := range ratio_setting.GetGroupRatioCopy() {
 		if desc, ok := userUsableGroups[groupName]; ok {
+			groupID, idErr := model.GetGroupIdentifier(model.GroupIdentifierPricing, groupName)
+			if idErr != nil {
+				common.ApiError(c, idErr)
+				return
+			}
 			_, hasAuthorization := authorized[groupName]
 			usableGroups[groupName] = map[string]interface{}{
+				"id":                     groupID,
 				"ratio":                  service.GetUserGroupRatio(userGroup, groupName),
 				"desc":                   desc,
 				"authorization_required": authorizationRequiredGroups[groupName],
@@ -105,7 +111,13 @@ func GetUserGroups(c *gin.Context) {
 			if !group.CanBeSelectedBy(userId) {
 				continue
 			}
+			groupID, idErr := model.GetGroupIdentifier(model.GroupIdentifierSmart, groupName)
+			if idErr != nil {
+				common.ApiError(c, idErr)
+				return
+			}
 			usableGroups[groupName] = map[string]interface{}{
+				"id":              groupID,
 				"type":          "smart",
 				"desc":          group.Description,
 				"parameter":     group.Parameter,
@@ -116,7 +128,14 @@ func GetUserGroups(c *gin.Context) {
 		}
 	}
 	if _, ok := userUsableGroups["auto"]; ok {
+		groupID, idErr := model.GetGroupIdentifier(model.GroupIdentifierAuto, "auto")
+		if idErr != nil {
+			common.ApiError(c, idErr)
+			return
+		}
 		usableGroups["auto"] = map[string]interface{}{
+			"id":   groupID,
+			"type": "auto",
 			"ratio": "自动",
 			"desc":  setting.GetUsableGroupDescription("auto"),
 		}

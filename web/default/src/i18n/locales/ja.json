@@ -5812,6 +5812,17 @@
     "Must match the internal token configured on the payment node": "決済ノードに設定された内部トークンと一致する必要があります",
     "Scan the QR code to pay": "QRコードをスキャンして支払う",
     "Scan with WeChat to pay": "WeChatでスキャンして支払う",
-    "Keep this window open. Balance will refresh after payment confirmation.": "この画面を開いたままにしてください。支払い確認後、残高が自動更新されます。"
+    "Keep this window open. Balance will refresh after payment confirmation.": "この画面を開いたままにしてください。支払い確認後、残高が自動更新されます。",
+    "API Create Key": "APIキーを作成",
+    "Create an API key by group ID": "グループIDでAPIキーを作成",
+    "Create a key for a group available to your account. Use its 4-digit ID instead of its name; renaming the group or changing its ratio does not change the ID.": "アカウントで利用可能なグループのキーを作成します。グループ名ではなく4桁のIDを指定してください。名前や倍率を変更してもIDは変わりません。",
+    "Endpoint": "エンドポイント",
+    "Authentication": "認証",
+    "Send your system Access Token as a Bearer token and your account ID in the New-Api-User header.": "システムアクセストークンをBearer形式で送り、New-Api-UserヘッダーにアカウントIDを指定してください。",
+    "Request example": "リクエスト例",
+    "Copy example": "例をコピー",
+    "Request and response": "リクエストとレスポンス",
+    "group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.": "group_idにはグループカードに表示される4桁のIDを指定します。nameは省略可能です。レスポンスには新しいキー、キーID、グループID、現在のグループ名が含まれます。",
+    "The full key is returned only once. Store it securely.": "完全なキーは作成時に一度だけ返されます。安全に保管してください。"
   }
 }

@@ -5813,6 +5813,17 @@
     "Must match the internal token configured on the payment node": "必须与支付节点配置的内部令牌一致",
     "Scan the QR code to pay": "请扫描二维码付款",
     "Scan with WeChat to pay": "使用微信扫码付款",
-    "Keep this window open. Balance will refresh after payment confirmation.": "请保持此窗口开启，支付确认后余额将自动刷新。"
+    "Keep this window open. Balance will refresh after payment confirmation.": "请保持此窗口开启，支付确认后余额将自动刷新。",
+    "API Create Key": "API 创建密钥",
+    "Create an API key by group ID": "通过分组 ID 创建密钥",
+    "Create a key for a group available to your account. Use its 4-digit ID instead of its name; renaming the group or changing its ratio does not change the ID.": "为当前账号可使用的分组创建密钥。请使用分组的 4 位 ID，而不是分组名称；修改分组名称或倍率不会改变 ID。",
+    "Endpoint": "接口地址",
+    "Authentication": "认证方式",
+    "Send your system Access Token as a Bearer token and your account ID in the New-Api-User header.": "使用系统访问令牌作为 Bearer Token，并在 New-Api-User 请求头中传入当前账号 ID。",
+    "Request example": "请求示例",
+    "Copy example": "复制示例",
+    "Request and response": "请求与响应",
+    "group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.": "group_id 填写分组卡片上显示的 4 位 ID，name 为可选项。响应数据包含新密钥、密钥 ID、分组 ID 和当前分组名称。",
+    "The full key is returned only once. Store it securely.": "完整密钥仅在创建成功时返回一次，请妥善保存。"
   }
 }

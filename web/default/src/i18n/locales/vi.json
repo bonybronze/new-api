@@ -5812,6 +5812,17 @@
     "Must match the internal token configured on the payment node": "Phải khớp với token nội bộ được cấu hình trên nút thanh toán",
     "Scan the QR code to pay": "Quét mã QR để thanh toán",
     "Scan with WeChat to pay": "Quét bằng WeChat để thanh toán",
-    "Keep this window open. Balance will refresh after payment confirmation.": "Vui lòng giữ cửa sổ này mở. Số dư sẽ tự động cập nhật sau khi thanh toán được xác nhận."
+    "Keep this window open. Balance will refresh after payment confirmation.": "Vui lòng giữ cửa sổ này mở. Số dư sẽ tự động cập nhật sau khi thanh toán được xác nhận.",
+    "API Create Key": "Tạo khóa API",
+    "Create an API key by group ID": "Tạo khóa API bằng ID nhóm",
+    "Create a key for a group available to your account. Use its 4-digit ID instead of its name; renaming the group or changing its ratio does not change the ID.": "Tạo khóa cho nhóm mà tài khoản của bạn được phép sử dụng. Hãy dùng ID gồm 4 chữ số thay vì tên nhóm; đổi tên hoặc tỷ lệ không làm thay đổi ID.",
+    "Endpoint": "Điểm cuối",
+    "Authentication": "Xác thực",
+    "Send your system Access Token as a Bearer token and your account ID in the New-Api-User header.": "Gửi Access Token hệ thống dưới dạng Bearer và ID tài khoản trong header New-Api-User.",
+    "Request example": "Ví dụ yêu cầu",
+    "Copy example": "Sao chép ví dụ",
+    "Request and response": "Yêu cầu và phản hồi",
+    "group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.": "group_id là ID 4 chữ số trên thẻ nhóm. name là tùy chọn. Dữ liệu phản hồi gồm khóa mới, ID khóa, ID nhóm và tên nhóm hiện tại.",
+    "The full key is returned only once. Store it securely.": "Khóa đầy đủ chỉ được trả về một lần. Hãy lưu trữ an toàn."
   }
 }

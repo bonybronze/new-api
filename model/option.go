@@ -201,6 +201,9 @@ func InitOptionMap() {
 
 	common.OptionMapRWMutex.Unlock()
 	loadOptionsFromDatabase()
+	if err := SyncConfiguredGroupIdentifiers(); err != nil {
+		common.SysLog("failed to synchronize group identifiers: " + err.Error())
+	}
 	if err := DB.Transaction(func(tx *gorm.DB) error {
 		return syncSmartGroupUserPermissions(tx, GetSmartGroups())
 	}); err != nil {
@@ -227,6 +230,23 @@ func SyncOptions(frequency int) {
 }
 
 func UpdateOption(key string, value string) error {
+	if key == "GroupRatio" {
+		err := DB.Transaction(func(tx *gorm.DB) error {
+			option := Option{Key: key}
+			if err := tx.FirstOrCreate(&option, Option{Key: key}).Error; err != nil {
+				return err
+			}
+			option.Value = value
+			if err := tx.Save(&option).Error; err != nil {
+				return err
+			}
+			return syncPricingGroupIdentifiers(tx, value)
+		})
+		if err != nil {
+			return err
+		}
+		return updateOptionMap(key, value)
+	}
 	// Save to database first
 	option := Option{
 		Key: key,
@@ -259,6 +279,11 @@ func UpdateOptionsBulk(values map[string]string) error {
 			}
 			option.Value = v
 			if err := tx.Save(&option).Error; err != nil {
+				return err
+			}
+		}
+		if groupRatio, ok := values["GroupRatio"]; ok {
+			if err := syncPricingGroupIdentifiers(tx, groupRatio); err != nil {
 				return err
 			}
 		}

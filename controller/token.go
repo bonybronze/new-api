@@ -251,6 +251,128 @@ func AddToken(c *gin.Context) {
 	})
 }
 
+type AddTokenByGroupIDRequest struct {
+	GroupID             string  `json:"group_id" binding:"required"`
+	Name                string  `json:"name"`
+	ExpiredTime         *int64  `json:"expired_time"`
+	RemainQuota         *int    `json:"remain_quota"`
+	UnlimitedQuota      *bool   `json:"unlimited_quota"`
+	ModelLimitsEnabled  bool    `json:"model_limits_enabled"`
+	ModelLimits         string  `json:"model_limits"`
+	AllowIps            *string `json:"allow_ips"`
+	CrossGroupRetry     bool    `json:"cross_group_retry"`
+}
+
+func AddTokenByGroupID(c *gin.Context) {
+	var req AddTokenByGroupIDRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiErrorMsg(c, "invalid API key request")
+		return
+	}
+	groupType, groupName, err := model.LookupGroupByIdentifier(req.GroupID)
+	if err != nil {
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
+	userID := c.GetInt("id")
+	user, err := model.GetUserCache(userID)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	userSettings := user.GetSetting()
+	usableGroups := service.GetUserUsableGroupsWithSmartGroups(user.Group, userSettings.RestrictedPublicGroups, userSettings.SmartGroupPricingGroups)
+	switch groupType {
+	case model.GroupIdentifierSmart:
+		if !model.UserCanSelectSmartGroup(userID, groupName) {
+			common.ApiErrorMsg(c, "no permission to use smart group")
+			return
+		}
+	case model.GroupIdentifierAuto:
+		if _, ok := usableGroups[groupName]; !ok {
+			common.ApiErrorMsg(c, "no permission to use group")
+			return
+		}
+	case model.GroupIdentifierPricing:
+		if !service.UserCanUseGroupWithSmartGroups(user.Group, userSettings.RestrictedPublicGroups, userSettings.AuthorizedGroups, userSettings.SmartGroupPricingGroups, groupName) {
+			common.ApiErrorMsg(c, "no permission to use group")
+			return
+		}
+	default:
+		common.ApiErrorMsg(c, "unsupported group type")
+		return
+	}
+	if len(req.Name) > 50 {
+		common.ApiErrorI18n(c, i18n.MsgTokenNameTooLong)
+		return
+	}
+	remainQuota := 0
+	if req.RemainQuota != nil {
+		remainQuota = *req.RemainQuota
+	}
+	unlimitedQuota := true
+	if req.UnlimitedQuota != nil {
+		unlimitedQuota = *req.UnlimitedQuota
+	}
+	if !unlimitedQuota {
+		if remainQuota < 0 {
+			common.ApiErrorI18n(c, i18n.MsgTokenQuotaNegative)
+			return
+		}
+		maxQuotaValue := int(1000000000 * common.QuotaPerUnit)
+		if remainQuota > maxQuotaValue {
+			common.ApiErrorI18n(c, i18n.MsgTokenQuotaExceedMax, map[string]any{"Max": maxQuotaValue})
+			return
+		}
+	}
+	count, err := model.CountUserTokens(userID)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	maxTokens := operation_setting.GetMaxUserTokens()
+	if int(count) >= maxTokens {
+		common.ApiErrorMsg(c, fmt.Sprintf("maximum API key count reached (%d)", maxTokens))
+		return
+	}
+	key, err := common.GenerateKey()
+	if err != nil {
+		common.ApiErrorI18n(c, i18n.MsgTokenGenerateFailed)
+		common.SysLog("failed to generate token key: " + err.Error())
+		return
+	}
+	expiredTime := int64(-1)
+	if req.ExpiredTime != nil {
+		expiredTime = *req.ExpiredTime
+	}
+	token := model.Token{
+		UserId:             userID,
+		Name:               req.Name,
+		Key:                key,
+		CreatedTime:        common.GetTimestamp(),
+		AccessedTime:       common.GetTimestamp(),
+		ExpiredTime:        expiredTime,
+		RemainQuota:        remainQuota,
+		UnlimitedQuota:     unlimitedQuota,
+		ModelLimitsEnabled: req.ModelLimitsEnabled,
+		ModelLimits:        req.ModelLimits,
+		AllowIps:           req.AllowIps,
+		Group:              groupName,
+		CrossGroupRetry:    groupType == model.GroupIdentifierAuto && req.CrossGroupRetry,
+	}
+	if err := token.Insert(); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{
+		"id":       token.Id,
+		"key":      "sk-" + token.Key,
+		"name":     token.Name,
+		"group_id": req.GroupID,
+		"group":    groupName,
+	})
+}
+
 func DeleteToken(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
 	userId := c.GetInt("id")

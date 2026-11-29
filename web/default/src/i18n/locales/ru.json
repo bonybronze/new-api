@@ -5812,6 +5812,17 @@
     "Must match the internal token configured on the payment node": "Должен совпадать с внутренним токеном платёжного узла",
     "Scan the QR code to pay": "Отсканируйте QR-код для оплаты",
     "Scan with WeChat to pay": "Отсканируйте код в WeChat для оплаты",
-    "Keep this window open. Balance will refresh after payment confirmation.": "Не закрывайте это окно. Баланс обновится после подтверждения платежа."
+    "Keep this window open. Balance will refresh after payment confirmation.": "Не закрывайте это окно. Баланс обновится после подтверждения платежа.",
+    "API Create Key": "Создать API-ключ",
+    "Create an API key by group ID": "Создание API-ключа по ID группы",
+    "Create a key for a group available to your account. Use its 4-digit ID instead of its name; renaming the group or changing its ratio does not change the ID.": "Создайте ключ для группы, доступной вашему аккаунту. Укажите её 4-значный ID, а не название; переименование группы или изменение коэффициента не меняет ID.",
+    "Endpoint": "Эндпоинт",
+    "Authentication": "Аутентификация",
+    "Send your system Access Token as a Bearer token and your account ID in the New-Api-User header.": "Передайте системный токен доступа как Bearer-токен, а ID аккаунта — в заголовке New-Api-User.",
+    "Request example": "Пример запроса",
+    "Copy example": "Копировать пример",
+    "Request and response": "Запрос и ответ",
+    "group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.": "В group_id укажите 4-значный ID с карточки группы. name необязателен. Ответ содержит новый ключ, ID ключа, ID группы и её текущее название.",
+    "The full key is returned only once. Store it securely.": "Полный ключ возвращается только один раз. Сохраните его в надёжном месте."
   }
 }

@@ -52,6 +52,9 @@ func RenameGroup(oldName, newName string) error {
 		if err = tx.Model(&SubscriptionPlan{}).Where("upgrade_group = ? OR downgrade_group = ?", oldName, oldName).Pluck("id", &affectedPlanIDs).Error; err != nil {
 			return err
 		}
+		if err = renameGroupIdentifier(tx, GroupIdentifierPricing, oldName, newName); err != nil {
+			return err
+		}
 		for _, option := range options {
 			updated, updateErr := renameGroupOption(option.Key, option.Value, oldName, newName)
 			if updateErr != nil {
@@ -192,6 +195,9 @@ func DeleteGroupSettings(name string) error {
 		}
 		if _, exists := groups[name]; !exists {
 			return errors.New("group does not exist")
+		}
+		if err = deactivateGroupIdentifier(tx, GroupIdentifierPricing, name); err != nil {
+			return err
 		}
 		for _, option := range options {
 			updated, updateErr := removeGroupOption(option.Key, option.Value, name)

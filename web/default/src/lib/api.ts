@@ -203,9 +203,10 @@ export async function getUserGroups(): Promise<{
   data?: Record<
     string,
     {
+      id?: string
       desc: string
       ratio?: number | string
-      type?: 'smart' | 'pricing'
+      type?: 'smart' | 'pricing' | 'auto'
       parameter?: string
       default_group?: string
     }
