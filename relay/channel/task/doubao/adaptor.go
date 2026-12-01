@@ -147,19 +147,53 @@ func (a *TaskAdaptor) BuildRequestHeader(_ *gin.Context, req *http.Request, _ *r
 	return nil
 }
 
-// EstimateBilling 根据请求 metadata 中的输出分辨率与是否包含视频输入，返回相对基准价的计费 OtherRatio。
+// EstimateBilling 对固定价格模型按视频时长计费，并保留 Token 计价模型的
+// 分辨率和参考视频价格倍率。
 func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInfo) map[string]float64 {
 	req, err := relaycommon.GetTaskRequest(c)
-	if err != nil {
+	ratios := make(map[string]float64)
+	if info.PriceData.UsePrice {
+		seconds := 4
+		if err == nil {
+			if duration := resolveRequestDuration(req); duration > 0 {
+				seconds = duration
+			}
+		}
+		ratios["seconds"] = float64(seconds)
+	}
+	if err == nil {
+		hasVideo := hasVideoInMetadata(req.Metadata)
+		resolution, _ := req.Metadata["resolution"].(string)
+		ratio, ok := GetVideoInputRatio(info.OriginModelName, resolution, hasVideo)
+		if ok && ratio != 1.0 {
+			ratios["video_input"] = ratio
+		}
+	}
+	if len(ratios) == 0 {
 		return nil
 	}
-	hasVideo := hasVideoInMetadata(req.Metadata)
-	resolution, _ := req.Metadata["resolution"].(string)
-	ratio, ok := GetVideoInputRatio(info.OriginModelName, resolution, hasVideo)
-	if !ok || ratio == 1.0 {
-		return nil
+	return ratios
+}
+
+func resolveRequestDuration(req relaycommon.TaskSubmitReq) int {
+	if req.Duration > 0 {
+		return req.Duration
 	}
-	return map[string]float64{"video_input": ratio}
+	if seconds, err := strconv.Atoi(req.Seconds); err == nil && seconds > 0 {
+		return seconds
+	}
+	if req.Metadata != nil {
+		switch duration := req.Metadata["duration"].(type) {
+		case float64:
+			return int(duration)
+		case int:
+			return duration
+		case string:
+			seconds, _ := strconv.Atoi(duration)
+			return seconds
+		}
+	}
+	return 0
 }
 
 // hasVideoInMetadata 直接检查 metadata 的 content 数组是否包含 video_url 条目，
@@ -304,6 +338,9 @@ func (a *TaskAdaptor) convertToRequestPayload(req *relaycommon.TaskSubmitReq) (*
 	metadata := req.Metadata
 	if err := taskcommon.UnmarshalMetadata(metadata, &r); err != nil {
 		return nil, errors.Wrap(err, "unmarshal metadata failed")
+	}
+	if req.Duration > 0 {
+		r.Duration = lo.ToPtr(dto.IntValue(req.Duration))
 	}
 
 	if sec, _ := strconv.Atoi(req.Seconds); sec > 0 {
