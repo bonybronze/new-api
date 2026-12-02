@@ -414,5 +414,7 @@ export interface UserInfo {
   aff_code?: string
   aff_count?: number
   aff_quota?: number
+  inviter_username?: string
+  inviter_display_name?: string
   remark?: string
 }

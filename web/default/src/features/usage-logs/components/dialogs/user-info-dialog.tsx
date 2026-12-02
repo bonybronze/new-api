@@ -135,6 +135,18 @@ export function UserInfoDialog({
             )}
           </div>
 
+          {/* Inviter Info */}
+          <div className='grid grid-cols-2 gap-4'>
+            <InfoItem
+              label={t('Inviter Username')}
+              value={userInfo.inviter_username || t('No Inviter')}
+            />
+            <InfoItem
+              label={t('Inviter Display Name')}
+              value={userInfo.inviter_display_name || t('No Inviter')}
+            />
+          </div>
+
           {/* Invitation Info */}
           {(userInfo.aff_code ||
             userInfo.aff_count !== undefined ||

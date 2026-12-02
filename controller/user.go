@@ -371,10 +371,30 @@ func GetUser(c *gin.Context) {
 	user.RestrictedPublicGroups = user.GetSetting().RestrictedPublicGroups
 	user.AuthorizedGroups = user.GetSetting().AuthorizedGroups
 	user.SmartGroupPricingGroups = user.GetSetting().SmartGroupPricingGroups
+	response := struct {
+		*model.User
+		InviterUsername     string `json:"inviter_username,omitempty"`
+		InviterDisplayName  string `json:"inviter_display_name,omitempty"`
+	}{User: user}
+	if user.InviterId > 0 {
+		var inviter struct {
+			Username    string
+			DisplayName string
+		}
+		if err := model.DB.Model(&model.User{}).
+			Select("username", "display_name").
+			Where("id = ?", user.InviterId).
+			Scan(&inviter).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		response.InviterUsername = inviter.Username
+		response.InviterDisplayName = inviter.DisplayName
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
-		"data":    user,
+		"data":    response,
 	})
 	return
 }
