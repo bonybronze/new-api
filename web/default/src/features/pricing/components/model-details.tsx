@@ -30,7 +30,7 @@ import {
   Sparkles,
   Timer,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -68,8 +68,16 @@ import {
   isDynamicPricingModel,
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
-import { getAvailableGroups, isTokenBasedModel } from '../lib/model-helpers'
-import { formatFixedPrice, formatGroupPrice } from '../lib/price'
+import {
+  getAvailableGroups,
+  getVisibleModelGroups,
+  isTokenBasedModel,
+} from '../lib/model-helpers'
+import {
+  formatDoubaoOutputPrice,
+  formatFixedPrice,
+  formatGroupPrice,
+} from '../lib/price'
 import type {
   ModelCapability,
   PriceType,
@@ -816,6 +824,187 @@ function PriceSection(props: {
   )
 }
 
+function DoubaoVideoPricingSection(props: {
+  model: PricingModel
+  groupRatio: Record<string, number>
+  usableGroup: Record<string, { desc: string; ratio: number }>
+  priceRate: number
+  usdExchangeRate: number
+  tokenUnit: TokenUnit
+  showRechargePrice: boolean
+}) {
+  const { t } = useTranslation()
+  const tiers = props.model.doubao_video_output_pricing ?? []
+  const groups = useMemo(
+    () => getVisibleModelGroups(props.model, props.usableGroup),
+    [props.model, props.usableGroup]
+  )
+  const [selectedGroup, setSelectedGroup] = useState('')
+  const defaultGroup = useMemo(
+    () =>
+      [...groups].sort(
+        (a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1)
+      )[0] ?? '',
+    [groups, props.groupRatio]
+  )
+  const activeGroup = groups.includes(selectedGroup)
+    ? selectedGroup
+    : defaultGroup
+  const activeGroupRatio = activeGroup
+    ? (props.groupRatio[activeGroup] ?? 1)
+    : 1
+  const groupDescription = props.usableGroup[activeGroup]?.desc?.trim()
+  const tokenUnitLabel = props.tokenUnit === 'K' ? '1K' : '1M'
+  const savingsPercent = Math.round((1 - activeGroupRatio) * 10000) / 100
+  const baseTier = tiers[0]
+
+  if (!baseTier) return null
+
+  const formatOutputPrice = (resolutionRatio: number, groupRatio: number) =>
+    formatDoubaoOutputPrice(
+      props.model,
+      props.tokenUnit,
+      groupRatio,
+      resolutionRatio,
+      props.showRechargePrice,
+      props.priceRate,
+      props.usdExchangeRate
+    )
+
+  return (
+    <section className='space-y-3'>
+      <div className='bg-muted/15 rounded-lg border px-3 py-2.5'>
+        <div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
+          <span className='text-xs font-medium'>
+            {t('Official original price')}
+          </span>
+          <span className='text-muted-foreground text-[11px]'>
+            480p / 720p · {t('Output price')} / {tokenUnitLabel} {t('tokens')}
+          </span>
+        </div>
+        <div className='mt-1.5 flex flex-wrap gap-x-6 gap-y-1 text-xs'>
+          <span className='text-muted-foreground'>
+            {t('Without reference video')}{' '}
+            <span className='text-foreground font-mono font-semibold tabular-nums'>
+              {formatOutputPrice(baseTier.without_video_ratio, 1)}
+            </span>
+          </span>
+          <span className='text-muted-foreground'>
+            {t('With reference video')}{' '}
+            <span className='text-foreground font-mono font-semibold tabular-nums'>
+              {formatOutputPrice(baseTier.with_video_ratio, 1)}
+            </span>
+          </span>
+        </div>
+        <p className='text-muted-foreground mt-1 text-[11px]'>
+          {t(
+            'Base pricing before the group multiplier. Prices below include the selected group multiplier.'
+          )}
+        </p>
+      </div>
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+        <div className='min-w-0 flex-1'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <span className='text-muted-foreground text-xs'>
+              {t('Pricing group')}
+            </span>
+            <select
+              aria-label={t('Pricing group')}
+              aria-describedby='doubao-pricing-group-description'
+              value={activeGroup}
+              disabled={groups.length === 0}
+              onChange={(event) => setSelectedGroup(event.target.value)}
+              className='bg-background border-input h-8 max-w-full min-w-0 rounded-md border px-2 text-xs sm:max-w-[320px]'
+            >
+              {groups.length === 0 && (
+                <option value=''>{t('Base Price')}</option>
+              )}
+              {groups.map((group) => (
+                <option key={group} value={group}>
+                  {group}
+                  {props.usableGroup[group]?.desc
+                    ? ` — ${props.usableGroup[group].desc}`
+                    : ''}
+                </option>
+              ))}
+            </select>
+            <span className='text-muted-foreground font-mono text-xs'>
+              {activeGroupRatio}x
+            </span>
+          </div>
+          <p
+            id='doubao-pricing-group-description'
+            className='text-muted-foreground mt-1 text-xs leading-relaxed'
+          >
+            {groupDescription || t('No group description')}
+          </p>
+        </div>
+        {savingsPercent > 0 && (
+          <span className='shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'>
+            {t('Save {{percent}}%', { percent: savingsPercent })}
+          </span>
+        )}
+      </div>
+      <div className='overflow-x-auto rounded-lg border'>
+        <table className='w-full min-w-[420px] text-sm'>
+          <thead className='bg-muted/30'>
+            <tr>
+              <th className='text-muted-foreground px-3 py-2 text-left text-[10px] font-medium tracking-wider uppercase'>
+                {t('Resolution')}
+              </th>
+              <th className='text-muted-foreground px-3 py-2 text-right text-[10px] font-medium tracking-wider uppercase'>
+                {t('Without reference video')}
+              </th>
+              <th className='text-muted-foreground px-3 py-2 text-right text-[10px] font-medium tracking-wider uppercase'>
+                {t('With reference video')}
+              </th>
+            </tr>
+          </thead>
+          <tbody className='divide-y'>
+            {tiers.map((tier) => (
+              <tr key={tier.resolution}>
+                <td className='px-3 py-2.5 font-medium'>{tier.resolution}</td>
+                <td className='px-3 py-2 text-right font-mono tabular-nums'>
+                  {activeGroupRatio !== 1 && (
+                    <div className='text-muted-foreground text-[11px]'>
+                      <span className='sr-only'>
+                        {t('Official original price')}{' '}
+                      </span>
+                      <s>{formatOutputPrice(tier.without_video_ratio, 1)}</s>
+                    </div>
+                  )}
+                  <span className='font-semibold'>
+                    {formatOutputPrice(
+                      tier.without_video_ratio,
+                      activeGroupRatio
+                    )}
+                  </span>
+                </td>
+                <td className='px-3 py-2 text-right font-mono tabular-nums'>
+                  {activeGroupRatio !== 1 && (
+                    <div className='text-muted-foreground text-[11px]'>
+                      <span className='sr-only'>
+                        {t('Official original price')}{' '}
+                      </span>
+                      <s>{formatOutputPrice(tier.with_video_ratio, 1)}</s>
+                    </div>
+                  )}
+                  <span className='font-semibold'>
+                    {formatOutputPrice(tier.with_video_ratio, activeGroupRatio)}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className='text-muted-foreground text-[11px]'>
+        {t('Prices shown per')} {tokenUnitLabel} {t('tokens')}
+      </p>
+    </section>
+  )
+}
+
 // ----------------------------------------------------------------------------
 // Auto group chain (used inside group pricing section)
 // ----------------------------------------------------------------------------
@@ -855,13 +1044,13 @@ function getDynamicPriceFields(
   tiers: DynamicPricingTier[],
   options: DynamicPriceOptions
 ) {
-  return Array.from(
-    new Map(
+  return [
+    ...new Map(
       tiers
         .flatMap((tier) => getDynamicPriceEntries(tier, options))
         .map((entry) => [entry.field, entry])
-    ).values()
-  )
+    ).values(),
+  ]
 }
 
 function getDynamicFormattedPricesByTier(
@@ -908,19 +1097,24 @@ function GroupPricingSection(props: {
 
   const extraPriceTypes = useMemo(() => {
     const types: { label: string; type: PriceType }[] = []
-    if (props.model.cache_ratio != null)
+    if (props.model.cache_ratio != null) {
       types.push({ label: t('Cache'), type: 'cache' })
-    if (props.model.create_cache_ratio != null)
+    }
+    if (props.model.create_cache_ratio != null) {
       types.push({ label: t('Cache Write'), type: 'create_cache' })
-    if (props.model.image_ratio != null)
+    }
+    if (props.model.image_ratio != null) {
       types.push({ label: t('Image'), type: 'image' })
-    if (props.model.audio_ratio != null)
+    }
+    if (props.model.audio_ratio != null) {
       types.push({ label: t('Audio In'), type: 'audio_input' })
+    }
     if (
       props.model.audio_ratio != null &&
       props.model.audio_completion_ratio != null
-    )
+    ) {
       types.push({ label: t('Audio Out'), type: 'audio_output' })
+    }
     return types
   }, [props.model, t])
 
@@ -1203,26 +1397,40 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
 
           <section className='bg-card/60 space-y-5 rounded-xl border p-4 shadow-sm'>
             <SectionTitle>{t('Pricing')}</SectionTitle>
-            <PriceSection
-              model={props.model}
-              priceRate={props.priceRate}
-              usdExchangeRate={props.usdExchangeRate}
-              tokenUnit={props.tokenUnit}
-              showRechargePrice={showRechargePrice}
-            />
+            {(props.model.doubao_video_output_pricing?.length ?? 0) > 0 ? (
+              <DoubaoVideoPricingSection
+                model={props.model}
+                groupRatio={props.groupRatio}
+                usableGroup={props.usableGroup}
+                priceRate={props.priceRate}
+                usdExchangeRate={props.usdExchangeRate}
+                tokenUnit={props.tokenUnit}
+                showRechargePrice={showRechargePrice}
+              />
+            ) : (
+              <PriceSection
+                model={props.model}
+                priceRate={props.priceRate}
+                usdExchangeRate={props.usdExchangeRate}
+                tokenUnit={props.tokenUnit}
+                showRechargePrice={showRechargePrice}
+              />
+            )}
             {isDynamic && (
               <DynamicPricingBreakdown billingExpr={props.model.billing_expr} />
             )}
-            <GroupPricingSection
-              model={props.model}
-              groupRatio={props.groupRatio}
-              usableGroup={props.usableGroup}
-              autoGroups={props.autoGroups}
-              priceRate={props.priceRate}
-              usdExchangeRate={props.usdExchangeRate}
-              tokenUnit={props.tokenUnit}
-              showRechargePrice={showRechargePrice}
-            />
+            {(props.model.doubao_video_output_pricing?.length ?? 0) === 0 && (
+              <GroupPricingSection
+                model={props.model}
+                groupRatio={props.groupRatio}
+                usableGroup={props.usableGroup}
+                autoGroups={props.autoGroups}
+                priceRate={props.priceRate}
+                usdExchangeRate={props.usdExchangeRate}
+                tokenUnit={props.tokenUnit}
+                showRechargePrice={showRechargePrice}
+              />
+            )}
           </section>
 
           <ModelBackendDetailsSection
@@ -1323,13 +1531,13 @@ export function ModelDetails() {
             <Skeleton className='h-4 w-full max-w-md' />
           </div>
           <div className='mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4'>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className='h-16 w-full' />
+            {['context', 'output', 'release', 'knowledge'].map((key) => (
+              <Skeleton key={key} className='h-16 w-full' />
             ))}
           </div>
           <div className='mt-6 space-y-3'>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className='h-24 w-full' />
+            {['pricing', 'groups', 'capabilities', 'provider'].map((key) => (
+              <Skeleton key={key} className='h-24 w-full' />
             ))}
           </div>
         </div>

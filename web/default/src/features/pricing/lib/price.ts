@@ -202,6 +202,37 @@ export function formatPrice(
 }
 
 /**
+ * Format the output-token price for Doubao task models. These models keep the
+ * base charge in model_ratio and apply Doubao's resolution factor separately;
+ * completion_ratio does not describe their task output price.
+ */
+export function formatDoubaoOutputPrice(
+  model: PricingModel,
+  tokenUnit: TokenUnit,
+  groupRatio: number,
+  resolutionRatio = 1,
+  showWithRecharge = false,
+  priceRate = 1,
+  usdExchangeRate = 1
+): string {
+  if (model.quota_type === QUOTA_TYPE_VALUES.REQUEST) return '-'
+
+  let priceInUSD =
+    model.model_ratio * 2 * Math.max(groupRatio, 0) * Math.max(resolutionRatio, 0)
+  priceInUSD = applyRechargeRate(
+    priceInUSD,
+    showWithRecharge,
+    priceRate,
+    usdExchangeRate
+  )
+  return formatCurrencyFromUSD(priceInUSD / TOKEN_UNIT_DIVISORS[tokenUnit], {
+    digitsLarge: 4,
+    digitsSmall: 6,
+    abbreviate: false,
+  })
+}
+
+/**
  * Format price for a specific group (token-based)
  */
 export function formatGroupPrice(

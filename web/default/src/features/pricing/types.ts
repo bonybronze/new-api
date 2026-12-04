@@ -60,6 +60,7 @@ export type PricingModel = {
   billing_mode?: string
   /** Raw expression describing dynamic / tiered billing */
   billing_expr?: string
+  doubao_video_output_pricing?: DoubaoVideoOutputPricingTier[]
   /** Pricing version returned by backend, useful for cache busting */
   pricing_version?: string
   /**
@@ -74,6 +75,14 @@ export type PricingModel = {
   input_modalities?: Modality[]
   output_modalities?: Modality[]
   capabilities?: ModelCapability[]
+}
+
+export type DoubaoVideoOutputPricingTier = {
+  resolution: string
+  without_video_ratio: number
+  with_video_ratio: number
+  without_video_configured: boolean
+  with_video_configured: boolean
 }
 
 /** Input/output modalities supported by a model. */

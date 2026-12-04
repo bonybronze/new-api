@@ -32,7 +32,11 @@ import {
 } from "../lib/dynamic-price";
 import { parseTags } from "../lib/filters";
 import { getVisibleModelGroups, isTokenBasedModel } from "../lib/model-helpers";
-import { formatPrice, formatRequestPrice } from "../lib/price";
+import {
+  formatDoubaoOutputPrice,
+  formatPrice,
+  formatRequestPrice,
+} from "../lib/price";
 import type { PricingModel, TokenUnit } from "../types";
 import { ModelDescription } from "./model-description";
 import { ModelPerfBadge, type ModelPerfBadgeData } from "./model-perf-badge";
@@ -59,6 +63,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const usdExchangeRate = props.usdExchangeRate ?? 1;
   const showRechargePrice = props.showRechargePrice ?? false;
   const isTokenBased = isTokenBasedModel(props.model);
+  const hasDoubaoVideoPricing =
+    (props.model.doubao_video_output_pricing?.length ?? 0) > 0;
   const isRecommended = props.model.recommended === 1;
   const requestPriceUnitLabel =
     props.model.request_price_display_unit === "second" ? "s" : t("request");
@@ -86,6 +92,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         groupRatioMultiplier: getDynamicDisplayGroupRatio(props.model),
       })
     : null;
+  const doubaoBaseGroupRatio = hasDoubaoVideoPricing
+    ? groups.reduce((minRatio, group) => {
+        const ratio = props.model.group_ratio?.[group];
+        return ratio !== undefined ? Math.min(minRatio, ratio) : minRatio;
+      }, Number.POSITIVE_INFINITY)
+    : 1;
 
   const bottomTags = tags.slice(0, 2);
   const hiddenCount = Math.max(tags.length - 2, 0);
@@ -168,6 +180,24 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                     {t("Dynamic Pricing")}
                   </span>
                 )
+              ) : hasDoubaoVideoPricing ? (
+                <span className="text-muted-foreground whitespace-nowrap">
+                  {t("Output price")}{" "}
+                  <span className="text-foreground font-mono font-semibold">
+                    {formatDoubaoOutputPrice(
+                      props.model,
+                      tokenUnit,
+                      Number.isFinite(doubaoBaseGroupRatio)
+                        ? doubaoBaseGroupRatio
+                        : 1,
+                      1,
+                      showRechargePrice,
+                      priceRate,
+                      usdExchangeRate,
+                    )}
+                  </span>
+                  /{tokenUnitLabel}
+                </span>
               ) : isTokenBased ? (
                 <>
                   <span className="text-muted-foreground whitespace-nowrap">

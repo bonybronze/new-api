@@ -5,12 +5,25 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/relay/channel/task/doubao"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/gin-gonic/gin"
 )
+
+type pricingResponseModel struct {
+	model.Pricing
+	DoubaoVideoOutputPricing []doubao.VideoOutputPricingTier `json:"doubao_video_output_pricing,omitempty"`
+}
+
+func toPricingResponse(item model.Pricing) pricingResponseModel {
+	return pricingResponseModel{
+		Pricing:                  item,
+		DoubaoVideoOutputPricing: doubao.GetVideoOutputPricing(item.ModelName),
+	}
+}
 
 func GetPricingModel(c *gin.Context) {
 	modelName := c.Query("model")
@@ -39,7 +52,7 @@ func GetPricingModel(c *gin.Context) {
 				break
 			}
 		}
-		c.JSON(http.StatusOK, gin.H{"success": true, "data": item, "vendor": vendor})
+		c.JSON(http.StatusOK, gin.H{"success": true, "data": toPricingResponse(item), "vendor": vendor})
 		return
 	}
 	c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "model metadata not found"})
@@ -104,6 +117,10 @@ func GetPricing(c *gin.Context) {
 		}
 	}
 	pricing = filterPricingByUsableGroups(pricing, usableGroup)
+	pricingResponse := make([]pricingResponseModel, 0, len(pricing))
+	for _, item := range pricing {
+		pricingResponse = append(pricingResponse, toPricingResponse(item))
+	}
 	// check groupRatio contains usableGroup
 	for group := range ratio_setting.GetGroupRatioCopy() {
 		if _, ok := usableGroup[group]; !ok {
@@ -123,7 +140,7 @@ func GetPricing(c *gin.Context) {
 	}
 	c.JSON(200, gin.H{
 		"success":            true,
-		"data":               pricing,
+		"data":               pricingResponse,
 		"vendors":            model.GetVendors(),
 		"group_ratio":        groupRatio,
 		"usable_group":       usableGroupResponse,

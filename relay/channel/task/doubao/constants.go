@@ -75,3 +75,62 @@ func GetVideoInputRatio(modelName, resolution string, hasVideo bool) (float64, b
 	}
 	return price / base, true
 }
+
+// VideoOutputPricingTier exposes the relative output-price multipliers used by
+// the Doubao video task billing table. The base price is the model's configured
+// input price; task billing treats it as the output-token price.
+type VideoOutputPricingTier struct {
+	Resolution          string  `json:"resolution"`
+	WithoutVideoRatio   float64 `json:"without_video_ratio"`
+	WithVideoRatio      float64 `json:"with_video_ratio"`
+	WithoutVideoSet     bool    `json:"without_video_configured"`
+	WithVideoSet        bool    `json:"with_video_configured"`
+}
+
+// GetVideoOutputPricing returns the resolution price multipliers for models
+// with an explicit official price table. 480p and 720p share the base tier.
+func GetVideoOutputPricing(modelName string) []VideoOutputPricingTier {
+	prices, ok := videoPriceTable[modelName]
+	if !ok {
+		return nil
+	}
+	base := prices[videoPriceKey{}]
+	if base <= 0 {
+		return nil
+	}
+
+	resolutions := []struct {
+		name string
+		key  videoPriceKey
+	}{
+		{name: "480p"},
+		{name: "720p"},
+		{name: "1080p", key: videoPriceKey{is1080p: true}},
+		{name: "4k", key: videoPriceKey{is4k: true}},
+	}
+	tiers := make([]VideoOutputPricingTier, 0, len(resolutions))
+	for _, resolution := range resolutions {
+		withoutVideoKey := resolution.key
+		withVideoKey := resolution.key
+		withVideoKey.hasVideo = true
+		withoutVideoPrice, withoutVideoSet := prices[withoutVideoKey]
+		withVideoPrice, withVideoSet := prices[withVideoKey]
+		if resolution.name != "480p" && resolution.name != "720p" && !withoutVideoSet && !withVideoSet {
+			continue
+		}
+		if !withoutVideoSet {
+			withoutVideoPrice = base
+		}
+		if !withVideoSet {
+			withVideoPrice = base
+		}
+		tiers = append(tiers, VideoOutputPricingTier{
+			Resolution:        resolution.name,
+			WithoutVideoRatio: withoutVideoPrice / base,
+			WithVideoRatio:    withVideoPrice / base,
+			WithoutVideoSet:   withoutVideoSet,
+			WithVideoSet:      withVideoSet,
+		})
+	}
+	return tiers
+}
