@@ -38,6 +38,7 @@ import { StaticDataTable } from '@/components/data-table'
 import { sideDrawerContentClassName } from '@/components/drawer-layout'
 import { GroupBadge } from '@/components/group-badge'
 import { PublicLayout } from '@/components/layout'
+import { SmartGroupAssignmentBadge } from '@/components/smart-group-assignment-badge'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -827,7 +828,10 @@ function PriceSection(props: {
 function DoubaoVideoPricingSection(props: {
   model: PricingModel
   groupRatio: Record<string, number>
-  usableGroup: Record<string, { desc: string; ratio: number }>
+  usableGroup: Record<
+    string,
+    { desc: string; ratio: number; smart_group_assigned?: boolean }
+  >
   priceRate: number
   usdExchangeRate: number
   tokenUnit: TokenUnit
@@ -854,6 +858,8 @@ function DoubaoVideoPricingSection(props: {
     ? (props.groupRatio[activeGroup] ?? 1)
     : 1
   const groupDescription = props.usableGroup[activeGroup]?.desc?.trim()
+  const hasSmartGroupAccess =
+    props.usableGroup[activeGroup]?.smart_group_assigned
   const tokenUnitLabel = props.tokenUnit === 'K' ? '1K' : '1M'
   const savingsPercent = Math.round((1 - activeGroupRatio) * 10000) / 100
   const baseTier = tiers[0]
@@ -910,7 +916,11 @@ function DoubaoVideoPricingSection(props: {
             </span>
             <select
               aria-label={t('Pricing group')}
-              aria-describedby='doubao-pricing-group-description'
+              aria-describedby={
+                groupDescription || !hasSmartGroupAccess
+                  ? 'doubao-pricing-group-description'
+                  : undefined
+              }
               value={activeGroup}
               disabled={groups.length === 0}
               onChange={(event) => setSelectedGroup(event.target.value)}
@@ -931,13 +941,16 @@ function DoubaoVideoPricingSection(props: {
             <span className='text-muted-foreground font-mono text-xs'>
               {activeGroupRatio}x
             </span>
+            {hasSmartGroupAccess && <SmartGroupAssignmentBadge />}
           </div>
-          <p
-            id='doubao-pricing-group-description'
-            className='text-muted-foreground mt-1 text-xs leading-relaxed'
-          >
-            {groupDescription || t('No group description')}
-          </p>
+          {(groupDescription || !hasSmartGroupAccess) && (
+            <p
+              id='doubao-pricing-group-description'
+              className='text-muted-foreground mt-1 text-xs leading-relaxed'
+            >
+              {groupDescription || t('No group description')}
+            </p>
+          )}
         </div>
         {savingsPercent > 0 && (
           <span className='shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'>
@@ -1353,7 +1366,10 @@ const TAB_META: Record<
 export interface ModelDetailsContentProps {
   model: PricingModel
   groupRatio: Record<string, number>
-  usableGroup: Record<string, { desc: string; ratio: number }>
+  usableGroup: Record<
+    string,
+    { desc: string; ratio: number; smart_group_assigned?: boolean }
+  >
   endpointMap: Record<string, { path?: string; method?: string }>
   autoGroups: string[]
   priceRate: number

@@ -116,6 +116,7 @@ export type PricingData = {
       ratio: number
       authorization_required?: boolean
       authorized?: boolean
+      smart_group_assigned?: boolean
     }
   >
   supported_endpoint: Record<string, string>

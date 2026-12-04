@@ -22,6 +22,7 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
+import { SmartGroupAssignmentBadge } from '@/components/smart-group-assignment-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,11 +34,12 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
-import { getBgColorClass } from '@/lib/colors'
 import type { ApiInfoItem } from '@/features/dashboard/types'
 import { getUserGroups } from '@/lib/api'
+import { getBgColorClass } from '@/lib/colors'
 
 type UserGroupInfo = {
+  smart_group_assigned?: boolean
   id?: string
   desc?: string
   ratio?: number | string
@@ -151,12 +153,20 @@ function UserGroupCard({ name, info }: { name: string; info: UserGroupInfo }) {
           {groupBadge}
         </span>
       </div>
-      <p
-        className='text-muted-foreground mt-1 line-clamp-1 text-[11px]'
-        title={info.desc || name}
-      >
-        {info.desc || name}
-      </p>
+      <div className='mt-1 flex min-w-0 items-center gap-1.5'>
+        {info.smart_group_assigned && <SmartGroupAssignmentBadge />}
+        {info.desc && (
+          <p
+            className='text-muted-foreground truncate text-[11px]'
+            title={info.desc}
+          >
+            {info.desc}
+          </p>
+        )}
+        {!info.desc && !info.smart_group_assigned && (
+          <p className='text-muted-foreground truncate text-[11px]'>{name}</p>
+        )}
+      </div>
     </article>
   )
 }
@@ -176,7 +186,7 @@ export function ApiKeysQuickReference() {
       if (infoA.type === 'smart' && infoB.type !== 'smart') return -1
       if (infoA.type !== 'smart' && infoB.type === 'smart') return 1
       return nameA.localeCompare(nameB)
-    },
+    }
   )
   const createKeyExample = `curl -X POST 'https://your-domain/api/token/by-group-id' \\
   -H 'Authorization: Bearer <USER_ACCESS_TOKEN>' \\
@@ -257,7 +267,7 @@ export function ApiKeysQuickReference() {
             <DialogTitle>{t('Create an API key by group ID')}</DialogTitle>
             <DialogDescription>
               {t(
-                'Create a key for a group available to your account. Use its 4-digit ID instead of its name; renaming the group or changing its ratio does not change the ID.',
+                'Create a key for a group available to your account. Use its 4-digit ID instead of its name; renaming the group or changing its ratio does not change the ID.'
               )}
             </DialogDescription>
           </DialogHeader>
@@ -272,7 +282,7 @@ export function ApiKeysQuickReference() {
               <h3 className='text-xs font-semibold'>{t('Authentication')}</h3>
               <p className='text-muted-foreground text-xs'>
                 {t(
-                  'Send your system Access Token as a Bearer token and your account ID in the New-Api-User header.',
+                  'Send your system Access Token as a Bearer token and your account ID in the New-Api-User header.'
                 )}
               </p>
             </div>
@@ -299,7 +309,7 @@ export function ApiKeysQuickReference() {
               </h3>
               <p className='text-muted-foreground text-xs'>
                 {t(
-                  'group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.',
+                  'group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.'
                 )}
               </p>
               <p className='text-destructive text-xs'>

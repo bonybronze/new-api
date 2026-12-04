@@ -20,6 +20,7 @@ import { Check, ChevronsUpDown } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SmartGroupAssignmentBadge } from '@/components/smart-group-assignment-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -38,6 +39,7 @@ import {
 import { cn } from '@/lib/utils'
 
 export type ApiKeyGroupOption = {
+  smartGroupAssigned?: boolean
   value: string
   label: string
   desc?: string
@@ -55,7 +57,7 @@ type ApiKeyGroupComboboxProps = {
 
 function formatGroupRatio(
   ratio: ApiKeyGroupOption['ratio'],
-  ratioLabel: string,
+  ratioLabel: string
 ) {
   if (ratio === undefined || ratio === null || ratio === '') return null
   return `${ratio}x ${ratioLabel}`
@@ -96,7 +98,7 @@ function GroupRatioBadge({
       variant='outline'
       className={cn(
         'max-w-24 shrink-0 truncate text-[10px] sm:max-w-none sm:text-xs',
-        getRatioBadgeClassName(ratio),
+        getRatioBadgeClassName(ratio)
       )}
     >
       {label}
@@ -173,6 +175,9 @@ export function ApiKeyGroupCombobox({
             <span className='block truncate font-medium'>
               {selectedOption?.label || placeholder || t('Select a group')}
             </span>
+            {selectedOption?.smartGroupAssigned && (
+              <SmartGroupAssignmentBadge />
+            )}
             {selectedOption?.desc && (
               <span className='text-muted-foreground block truncate text-[11px] sm:text-xs'>
                 {selectedOption.desc}
@@ -214,13 +219,14 @@ export function ApiKeyGroupCombobox({
                   <Check
                     className={cn(
                       'mt-0.5 h-4 w-4',
-                      value === option.value ? 'opacity-100' : 'opacity-0',
+                      value === option.value ? 'opacity-100' : 'opacity-0'
                     )}
                   />
                   <span className='min-w-0 flex-1'>
                     <span className='block truncate font-medium'>
                       {option.label}
                     </span>
+                    {option.smartGroupAssigned && <SmartGroupAssignmentBadge />}
                     {option.desc && (
                       <span className='text-muted-foreground block truncate text-xs'>
                         {option.desc}

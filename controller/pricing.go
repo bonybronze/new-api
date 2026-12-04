@@ -94,11 +94,13 @@ func GetPricing(c *gin.Context) {
 	}
 	var group string
 	var restricted []string
+	var smartGroupPricingGroups []string
 	if exists {
 		user, err := model.GetUserCache(userId.(int))
 		if err == nil {
 			group = user.Group
 			userSetting := user.GetSetting()
+			smartGroupPricingGroups = userSetting.SmartGroupPricingGroups
 			restricted = userSetting.RestrictedPublicGroups
 			usableGroup = service.GetUserUsableGroupsWithSmartGroups(group, restricted, userSetting.SmartGroupPricingGroups)
 			for authorizedGroup := range service.GetUserAuthorizedGroups(user.Group, append(userSetting.AuthorizedGroups, userSetting.SmartGroupPricingGroups...)) {
@@ -132,6 +134,7 @@ func GetPricing(c *gin.Context) {
 	for groupName, desc := range usableGroup {
 		protected := setting.GetAuthorizationRequiredGroupsCopy()[groupName]
 		usableGroupResponse[groupName] = gin.H{
+			"smart_group_assigned": common.StringsContains(smartGroupPricingGroups, groupName),
 			"desc": desc,
 			"ratio": groupRatio[groupName],
 			"authorization_required": protected,

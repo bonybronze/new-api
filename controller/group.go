@@ -98,6 +98,7 @@ func GetUserGroups(c *gin.Context) {
 			}
 			_, hasAuthorization := authorized[groupName]
 			usableGroups[groupName] = map[string]interface{}{
+				"smart_group_assigned":   common.StringsContains(smartGroupPricingGroups, groupName),
 				"id":                     groupID,
 				"ratio":                  service.GetUserGroupRatio(userGroup, groupName),
 				"desc":                   desc,

@@ -63,7 +63,11 @@ func GetUserUsableGroupsWithSmartGroups(userGroup string, restricted, smartGroup
 	pricingGroups := ratio_setting.GetGroupRatioCopy()
 	for _, group := range smartGroupGroups {
 		if _, exists := pricingGroups[group]; exists {
-			groups[group] = "Smart group assignment"
+			// Preserve configured descriptions. Authorization provenance is returned
+			// separately so clients can localize it without translating user content.
+			if _, present := groups[group]; !present {
+				groups[group] = ""
+			}
 		}
 	}
 	return groups

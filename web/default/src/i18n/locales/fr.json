@@ -6,6 +6,8 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Smart group access": "Accès via un groupe intelligent",
+    "You have access to this pricing group through a smart group. When using a smart-group API key, request parameters determine the final pricing group and its billing multiplier.": "Vous avez accès à ce groupe tarifaire via un groupe intelligent. Avec une clé API de groupe intelligent, les paramètres de la requête déterminent le groupe tarifaire final et son multiplicateur de facturation.",
     "Official original price": "Prix d’origine officiel",
     "Base pricing before the group multiplier. Prices below include the selected group multiplier.": "Tarif de base avant le multiplicateur de groupe. Les prix ci-dessous incluent celui du groupe sélectionné.",
     "No group description": "Aucune description du groupe",

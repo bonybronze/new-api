@@ -6,6 +6,8 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Smart group access": "Quyền qua nhóm thông minh",
+    "You have access to this pricing group through a smart group. When using a smart-group API key, request parameters determine the final pricing group and its billing multiplier.": "Bạn có quyền sử dụng nhóm giá này thông qua nhóm thông minh. Khi dùng khóa API của nhóm thông minh, các tham số yêu cầu sẽ quyết định nhóm giá cuối cùng và hệ số tính phí.",
     "Official original price": "Giá gốc chính thức",
     "Base pricing before the group multiplier. Prices below include the selected group multiplier.": "Giá cơ sở trước khi áp dụng hệ số nhóm. Giá bên dưới đã bao gồm hệ số của nhóm được chọn.",
     "No group description": "Chưa có mô tả nhóm",
