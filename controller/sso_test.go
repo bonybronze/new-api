@@ -172,6 +172,16 @@ func TestSSOTicketLifecycle(t *testing.T) {
 	assert.Equal(t, "no-store", response.Header.Get("Cache-Control"))
 	assert.Contains(t, string(body), "localStorage.setItem('user'")
 	assert.Contains(t, string(body), "location.replace(\"/console\")")
+	var sessionCookieValue *http.Cookie
+	for _, cookie := range response.Cookies() {
+		if cookie.Name == "session" {
+			sessionCookieValue = cookie
+		}
+	}
+	require.NotNil(t, sessionCookieValue)
+	assert.True(t, sessionCookieValue.HttpOnly)
+	assert.Equal(t, http.SameSiteStrictMode, sessionCookieValue.SameSite)
+	assert.Equal(t, "/", sessionCookieValue.Path)
 
 	assert.Equal(t, http.StatusOK, console.getSelf(t, alice))
 
@@ -278,4 +288,15 @@ func TestConsumeSSOTicketIsAtomic(t *testing.T) {
 	second, err := model.ConsumeSSOTicket(ticket)
 	assert.ErrorIs(t, err, model.ErrSSOTicketExpired)
 	assert.Nil(t, second)
+}
+
+func TestRevokedSSOTicketCannotBeConsumed(t *testing.T) {
+	_, db := setupSSOControllerTest(t)
+	seedSSOUser(t, db, 1, "alice", common.UserStatusEnabled)
+	ticket, record, err := model.CreateSSOTicket(1, time.Minute)
+	require.NoError(t, err)
+	require.NoError(t, model.RevokeSSOTicket(record.Id, 1))
+	consumed, err := model.ConsumeSSOTicket(ticket)
+	assert.ErrorIs(t, err, model.ErrSSOTicketExpired)
+	assert.Nil(t, consumed)
 }

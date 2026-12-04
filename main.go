@@ -192,6 +192,18 @@ func main() {
 
 	// Initialize HTTP server
 	server := gin.New()
+	// www 后端会透传真实客户端 IP；生产应只信任该后端地址，避免直连请求伪造
+	// X-Forwarded-For 影响审计与限流。留空时保持 gin 默认行为（仅限内网部署）。
+	if trustedProxies := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")); trustedProxies != "" {
+		proxies := strings.Split(trustedProxies, ",")
+		for i := range proxies {
+			proxies[i] = strings.TrimSpace(proxies[i])
+		}
+		if err := server.SetTrustedProxies(proxies); err != nil {
+			log.Fatalf("invalid TRUSTED_PROXIES: %v", err)
+		}
+		common.SysLog("trusted proxies configured: " + trustedProxies)
+	}
 	server.Use(gin.CustomRecovery(func(c *gin.Context, err any) {
 		common.SysLog(fmt.Sprintf("panic detected: %v", err))
 		c.JSON(http.StatusInternalServerError, gin.H{

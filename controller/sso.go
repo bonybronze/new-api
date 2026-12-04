@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"encoding/json"
 	"net/http"
 	"os"
 	"strconv"
@@ -128,7 +127,7 @@ func ConsumeSSOTicket(c *gin.Context) {
 // ssoBootstrapPage 生成控制台登录态引导页。用户资料按 JSON 写入脚本上下文，
 // 并转义脚本敏感字符，避免用户名/显示名注入。
 func ssoBootstrapPage(user *model.User, consolePath string) string {
-	payload, _ := json.Marshal(map[string]any{
+	payload, err := common.Marshal(map[string]any{
 		"id":                   user.Id,
 		"username":             user.Username,
 		"display_name":         user.DisplayName,
@@ -137,6 +136,10 @@ func ssoBootstrapPage(user *model.User, consolePath string) string {
 		"group":                user.Group,
 		"usage_export_enabled": user.UsageExportEnabled,
 	})
+	if err != nil {
+		common.SysLog("encode sso bootstrap user failed: " + err.Error())
+		return "<!doctype html><meta http-equiv=\"refresh\" content=\"0;url=" + consolePath + "\">"
+	}
 	escaped := strings.NewReplacer("<", `\u003c`, ">", `\u003e`, "&", `\u0026`).Replace(string(payload))
 	escaped = strings.ReplaceAll(escaped, " ", `\u2028`)
 	escaped = strings.ReplaceAll(escaped, " ", `\u2029`)

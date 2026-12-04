@@ -80,7 +80,7 @@ func ConsumeSSOTicket(token string) (*SSOTicket, error) {
 	}
 	now := time.Now().Unix()
 	result := DB.Model(&SSOTicket{}).
-		Where("token_hash = ? AND consumed_at = 0 AND expires_at > ?", hashSSOTicketToken(token), now).
+		Where("token_hash = ? AND consumed_at = 0 AND revoked_at = 0 AND expires_at > ?", hashSSOTicketToken(token), now).
 		Updates(map[string]interface{}{"consumed_at": now, "session_sid": sid})
 	if result.Error != nil {
 		return nil, result.Error
