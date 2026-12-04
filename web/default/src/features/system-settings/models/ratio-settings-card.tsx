@@ -16,166 +16,165 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
-import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
-import * as z from "zod";
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import * as z from 'zod'
 
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useIsRoot } from "@/hooks/use-root";
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useIsRoot } from '@/hooks/use-root'
 
-import { deleteGroup, renameGroup, resetModelRatios } from "../api";
-import { SettingsPageTitleStatusPortal } from "../components/settings-page-context";
-import { SettingsSection } from "../components/settings-section";
-import { useUpdateOption } from "../hooks/use-update-option";
-import { GroupRatioForm } from "./group-ratio-form";
-import { ModelRatioForm } from "./model-ratio-form";
-import { ToolPriceSettings } from "./tool-price-settings";
-import { UpstreamRatioSync } from "./upstream-ratio-sync";
+import { deleteGroup, renameGroup, resetModelRatios } from '../api'
+import { SettingsPageTitleStatusPortal } from '../components/settings-page-context'
+import { SettingsSection } from '../components/settings-section'
+import { useUpdateOption } from '../hooks/use-update-option'
+import { GroupRatioForm } from './group-ratio-form'
+import { ModelRatioForm } from './model-ratio-form'
+import { ToolPriceSettings } from './tool-price-settings'
+import { UpstreamRatioSync } from './upstream-ratio-sync'
 import {
   formatJsonForTextarea,
   type JsonValidationError,
   normalizeJsonString,
   validateJsonString,
-} from "./utils";
+} from './utils'
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+type Translate = (key: string, options?: Record<string, unknown>) => string
 
 function formatJsonValidationError(
   t: Translate,
   error?: JsonValidationError,
-  fallback = "Invalid JSON",
+  fallback = 'Invalid JSON'
 ) {
-  if (!error) return t(fallback);
+  if (!error) return t(fallback)
 
-  if (error.type === "required") return t("Value is required");
-  if (error.type === "structure") {
+  if (error.type === 'required') return t('Value is required')
+  if (error.type === 'structure') {
     return t(
-      fallback === "Invalid JSON" ? "JSON structure is invalid" : fallback,
-    );
+      fallback === 'Invalid JSON' ? 'JSON structure is invalid' : fallback
+    )
   }
 
-  const parts = [
-    error.line && error.column
-      ? t("JSON is invalid at line {{line}}, column {{column}}.", {
-          line: error.line,
-          column: error.column,
-        })
-      : error.position !== undefined
-        ? t("JSON is invalid at position {{position}}.", {
-            position: error.position,
-          })
-        : t("JSON is invalid. Please check the syntax."),
-  ];
+  let locationMessage = t('JSON is invalid. Please check the syntax.')
+  if (error.line && error.column) {
+    locationMessage = t(
+      'JSON is invalid at line {{line}}, column {{column}}.',
+      {
+        line: error.line,
+        column: error.column,
+      }
+    )
+  } else if (error.position !== undefined) {
+    locationMessage = t('JSON is invalid at position {{position}}.', {
+      position: error.position,
+    })
+  }
+  const parts = [locationMessage]
 
   if (error.missingCommaLine) {
     parts.push(
-      t("Check line {{line}} for a missing comma.", {
+      t('Check line {{line}} for a missing comma.', {
         line: error.missingCommaLine,
-      }),
-    );
+      })
+    )
   }
 
-  return parts.join(" ");
+  return parts.join(' ')
 }
 
 function getJsonKeys(value: string): string[] {
-  const parsed: unknown = JSON.parse(value);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("Invalid group settings JSON");
+  const parsed: unknown = JSON.parse(value)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid group settings JSON')
   }
-  return Object.keys(parsed);
-}
-
-function getJsonKeysOrEmpty(value: string): string[] {
-  try {
-    return getJsonKeys(value);
-  } catch {
-    return [];
-  }
+  return Object.keys(parsed)
 }
 
 function transformGroupSetting(
   value: string,
   key: string,
   oldName: string,
-  newName: string | null,
+  newName: string | null
 ): string {
-  const parsed: unknown = JSON.parse(value);
-  const replace = (name: string) => (name === oldName ? newName : name);
+  const parsed: unknown = JSON.parse(value)
+  const replace = (name: string) => (name === oldName ? newName : name)
 
-  if (key === "AutoGroups") {
+  if (key === 'AutoGroups') {
     if (!Array.isArray(parsed)) {
-      throw new Error("Invalid automatic group settings");
+      throw new Error('Invalid automatic group settings')
     }
     return JSON.stringify(
       [...new Set(parsed.map((name) => replace(String(name))).filter(Boolean))],
       null,
-      2,
-    );
+      2
+    )
   }
 
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("Invalid group settings JSON");
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid group settings JSON')
   }
 
-  const object = parsed as Record<string, unknown>;
-  if (key === "GroupGroupRatio" || key === "GroupSpecialUsableGroup") {
-    const result: Record<string, Record<string, unknown>> = {};
+  const object = parsed as Record<string, unknown>
+  if (key === 'GroupGroupRatio' || key === 'GroupSpecialUsableGroup') {
+    const result: Record<string, Record<string, unknown>> = {}
     for (const [outerName, rawInner] of Object.entries(object)) {
-      if (!rawInner || typeof rawInner !== "object" || Array.isArray(rawInner)) {
-        result[outerName] = {};
-        continue;
+      if (
+        !rawInner ||
+        typeof rawInner !== 'object' ||
+        Array.isArray(rawInner)
+      ) {
+        result[outerName] = {}
+        continue
       }
-      const transformedOuter = replace(outerName);
-      if (!transformedOuter) continue;
-      const inner: Record<string, unknown> = {};
+      const transformedOuter = replace(outerName)
+      if (!transformedOuter) continue
+      const inner: Record<string, unknown> = {}
       for (const [innerName, rawValue] of Object.entries(
-        rawInner as Record<string, unknown>,
+        rawInner as Record<string, unknown>
       )) {
         const prefix =
-          key === "GroupSpecialUsableGroup" &&
-          (innerName.startsWith("+:") || innerName.startsWith("-:"))
-          ? innerName.slice(0, 2)
-          : "";
-        const innerGroupName = innerName.slice(prefix.length);
-        const transformedInnerGroup = replace(innerGroupName);
+          key === 'GroupSpecialUsableGroup' &&
+          (innerName.startsWith('+:') || innerName.startsWith('-:'))
+            ? innerName.slice(0, 2)
+            : ''
+        const innerGroupName = innerName.slice(prefix.length)
+        const transformedInnerGroup = replace(innerGroupName)
         const transformedInner = transformedInnerGroup
           ? `${prefix}${transformedInnerGroup}`
-          : null;
-        if (!transformedInner) continue;
-        inner[transformedInner] = rawValue;
+          : null
+        if (!transformedInner) continue
+        inner[transformedInner] = rawValue
       }
-      result[transformedOuter] = inner;
+      result[transformedOuter] = inner
     }
-    return JSON.stringify(result, null, 2);
+    return JSON.stringify(result, null, 2)
   }
 
-  const result: Record<string, unknown> = {};
+  const result: Record<string, unknown> = {}
   for (const [name, rawValue] of Object.entries(object)) {
-    const transformedName = replace(name);
-    if (transformedName) result[transformedName] = rawValue;
+    const transformedName = replace(name)
+    if (transformedName) result[transformedName] = rawValue
   }
-  return JSON.stringify(result, null, 2);
+  return JSON.stringify(result, null, 2)
 }
 
 function createJsonStringField(
   t: Translate,
-  options?: Parameters<typeof validateJsonString>[1],
+  options?: Parameters<typeof validateJsonString>[1]
 ) {
   return z.string().superRefine((value, ctx) => {
-    const result = validateJsonString(value, options);
+    const result = validateJsonString(value, options)
     if (!result.valid) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: formatJsonValidationError(t, result.error, result.message),
-      });
+      })
     }
-  });
+  })
 }
 
 const createModelSchema = (t: Translate) =>
@@ -191,65 +190,66 @@ const createModelSchema = (t: Translate) =>
     ExposeRatioEnabled: z.boolean(),
     BillingMode: createJsonStringField(t),
     BillingExpr: createJsonStringField(t),
-  });
+  })
 
 const createGroupSchema = (t: Translate) =>
   z.object({
     GroupRatio: createJsonStringField(t),
     TopupGroupRatio: createJsonStringField(t),
+    GroupDescriptions: createJsonStringField(t),
     UserUsableGroups: createJsonStringField(t),
     AuthorizationRequiredGroups: createJsonStringField(t),
     GroupGroupRatio: createJsonStringField(t),
     AutoGroups: createJsonStringField(t, {
       predicate: (parsed) =>
         Array.isArray(parsed) &&
-        parsed.every((item) => typeof item === "string"),
-      predicateMessage: "Expected a JSON array of group identifiers",
+        parsed.every((item) => typeof item === 'string'),
+      predicateMessage: 'Expected a JSON array of group identifiers',
     }),
     DefaultUseAutoGroup: z.boolean(),
     GroupSpecialUsableGroup: createJsonStringField(t),
-  });
+  })
 
-type ModelFormValues = z.infer<ReturnType<typeof createModelSchema>>;
-type GroupFormValues = z.infer<ReturnType<typeof createGroupSchema>>;
-type RatioTabId = "models" | "groups" | "tool-prices" | "upstream-sync";
+type ModelFormValues = z.infer<ReturnType<typeof createModelSchema>>
+type GroupFormValues = z.infer<ReturnType<typeof createGroupSchema>>
+type RatioTabId = 'models' | 'groups' | 'tool-prices' | 'upstream-sync'
 
 type RatioSettingsCardProps = {
-  modelDefaults: ModelFormValues;
-  groupDefaults: GroupFormValues;
-  toolPricesDefault: string;
-  titleKey?: string;
-  visibleTabs?: RatioTabId[];
-};
+  modelDefaults: ModelFormValues
+  groupDefaults: GroupFormValues
+  toolPricesDefault: string
+  titleKey?: string
+  visibleTabs?: RatioTabId[]
+}
 
 export function RatioSettingsCard({
   modelDefaults,
   groupDefaults,
   toolPricesDefault,
-  titleKey = "Pricing Ratios",
-  visibleTabs = ["models", "groups", "tool-prices", "upstream-sync"],
+  titleKey = 'Pricing Ratios',
+  visibleTabs = ['models', 'groups', 'tool-prices', 'upstream-sync'],
 }: RatioSettingsCardProps) {
-  const { t } = useTranslation();
-  const isRoot = useIsRoot();
-  const updateOption = useUpdateOption();
-  const queryClient = useQueryClient();
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const { t } = useTranslation()
+  const isRoot = useIsRoot()
+  const updateOption = useUpdateOption()
+  const queryClient = useQueryClient()
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   const resetMutation = useMutation({
     mutationFn: resetModelRatios,
     onSuccess: (data) => {
       if (data.success) {
-        toast.success(t("Model prices reset successfully"));
-        queryClient.invalidateQueries({ queryKey: ["system-options"] });
-        setConfirmOpen(false);
+        toast.success(t('Model prices reset successfully'))
+        queryClient.invalidateQueries({ queryKey: ['system-options'] })
+        setConfirmOpen(false)
       } else {
-        toast.error(data.message || t("Failed to reset model ratios"));
+        toast.error(data.message || t('Failed to reset model ratios'))
       }
     },
     onError: (error: Error) => {
-      toast.error(error.message || t("Failed to reset model ratios"));
+      toast.error(error.message || t('Failed to reset model ratios'))
     },
-  });
+  })
 
   const modelNormalizedDefaults = useRef({
     ModelPrice: normalizeJsonString(modelDefaults.ModelPrice),
@@ -260,36 +260,37 @@ export function RatioSettingsCard({
     ImageRatio: normalizeJsonString(modelDefaults.ImageRatio),
     AudioRatio: normalizeJsonString(modelDefaults.AudioRatio),
     AudioCompletionRatio: normalizeJsonString(
-      modelDefaults.AudioCompletionRatio,
+      modelDefaults.AudioCompletionRatio
     ),
     ExposeRatioEnabled: modelDefaults.ExposeRatioEnabled,
     BillingMode: normalizeJsonString(modelDefaults.BillingMode),
     BillingExpr: normalizeJsonString(modelDefaults.BillingExpr),
-  });
+  })
   const [savedModelValues, setSavedModelValues] = useState(
-    modelNormalizedDefaults.current,
-  );
+    modelNormalizedDefaults.current
+  )
 
   const groupNormalizedDefaults = useRef({
     GroupRatio: normalizeJsonString(groupDefaults.GroupRatio),
     TopupGroupRatio: normalizeJsonString(groupDefaults.TopupGroupRatio),
+    GroupDescriptions: normalizeJsonString(groupDefaults.GroupDescriptions),
     UserUsableGroups: normalizeJsonString(groupDefaults.UserUsableGroups),
     AuthorizationRequiredGroups: normalizeJsonString(
-      groupDefaults.AuthorizationRequiredGroups,
+      groupDefaults.AuthorizationRequiredGroups
     ),
     GroupGroupRatio: normalizeJsonString(groupDefaults.GroupGroupRatio),
     AutoGroups: normalizeJsonString(groupDefaults.AutoGroups),
     DefaultUseAutoGroup: groupDefaults.DefaultUseAutoGroup,
     GroupSpecialUsableGroup: normalizeJsonString(
-      groupDefaults.GroupSpecialUsableGroup,
+      groupDefaults.GroupSpecialUsableGroup
     ),
-  });
-  const modelSchema = useMemo(() => createModelSchema(t), [t]);
-  const groupSchema = useMemo(() => createGroupSchema(t), [t]);
+  })
+  const modelSchema = useMemo(() => createModelSchema(t), [t])
+  const groupSchema = useMemo(() => createGroupSchema(t), [t])
 
   const modelForm = useForm<ModelFormValues>({
     resolver: zodResolver(modelSchema),
-    mode: "onChange",
+    mode: 'onChange',
     defaultValues: {
       ...modelDefaults,
       ModelPrice: formatJsonForTextarea(modelDefaults.ModelPrice),
@@ -300,42 +301,33 @@ export function RatioSettingsCard({
       ImageRatio: formatJsonForTextarea(modelDefaults.ImageRatio),
       AudioRatio: formatJsonForTextarea(modelDefaults.AudioRatio),
       AudioCompletionRatio: formatJsonForTextarea(
-        modelDefaults.AudioCompletionRatio,
+        modelDefaults.AudioCompletionRatio
       ),
       BillingMode: formatJsonForTextarea(modelDefaults.BillingMode),
       BillingExpr: formatJsonForTextarea(modelDefaults.BillingExpr),
     },
-  });
+  })
 
   const groupForm = useForm<GroupFormValues>({
     resolver: zodResolver(groupSchema),
-    mode: "onChange",
+    mode: 'onChange',
     defaultValues: {
       ...groupDefaults,
       GroupRatio: formatJsonForTextarea(groupDefaults.GroupRatio),
       TopupGroupRatio: formatJsonForTextarea(groupDefaults.TopupGroupRatio),
+      GroupDescriptions: formatJsonForTextarea(groupDefaults.GroupDescriptions),
       UserUsableGroups: formatJsonForTextarea(groupDefaults.UserUsableGroups),
       AuthorizationRequiredGroups: formatJsonForTextarea(
-        groupDefaults.AuthorizationRequiredGroups,
+        groupDefaults.AuthorizationRequiredGroups
       ),
       GroupGroupRatio: formatJsonForTextarea(groupDefaults.GroupGroupRatio),
       AutoGroups: formatJsonForTextarea(groupDefaults.AutoGroups),
       GroupSpecialUsableGroup: formatJsonForTextarea(
-        groupDefaults.GroupSpecialUsableGroup,
+        groupDefaults.GroupSpecialUsableGroup
       ),
     },
-  });
+  })
 
-  const currentGroupNames = getJsonKeysOrEmpty(groupForm.watch("GroupRatio"));
-  const savedGroupNames = getJsonKeysOrEmpty(
-    groupNormalizedDefaults.current.GroupRatio,
-  );
-  const removedGroupNames = savedGroupNames.filter(
-    (name) => !currentGroupNames.includes(name),
-  );
-  const addedGroupNames = currentGroupNames.filter(
-    (name) => !savedGroupNames.includes(name),
-  );
   useEffect(() => {
     modelNormalizedDefaults.current = {
       ModelPrice: normalizeJsonString(modelDefaults.ModelPrice),
@@ -346,13 +338,13 @@ export function RatioSettingsCard({
       ImageRatio: normalizeJsonString(modelDefaults.ImageRatio),
       AudioRatio: normalizeJsonString(modelDefaults.AudioRatio),
       AudioCompletionRatio: normalizeJsonString(
-        modelDefaults.AudioCompletionRatio,
+        modelDefaults.AudioCompletionRatio
       ),
       ExposeRatioEnabled: modelDefaults.ExposeRatioEnabled,
       BillingMode: normalizeJsonString(modelDefaults.BillingMode),
       BillingExpr: normalizeJsonString(modelDefaults.BillingExpr),
-    };
-    setSavedModelValues(modelNormalizedDefaults.current);
+    }
+    setSavedModelValues(modelNormalizedDefaults.current)
 
     modelForm.reset({
       ...modelDefaults,
@@ -364,44 +356,46 @@ export function RatioSettingsCard({
       ImageRatio: formatJsonForTextarea(modelDefaults.ImageRatio),
       AudioRatio: formatJsonForTextarea(modelDefaults.AudioRatio),
       AudioCompletionRatio: formatJsonForTextarea(
-        modelDefaults.AudioCompletionRatio,
+        modelDefaults.AudioCompletionRatio
       ),
       BillingMode: formatJsonForTextarea(modelDefaults.BillingMode),
       BillingExpr: formatJsonForTextarea(modelDefaults.BillingExpr),
-    });
-  }, [modelDefaults, modelForm]);
+    })
+  }, [modelDefaults, modelForm])
 
   useEffect(() => {
     groupNormalizedDefaults.current = {
       GroupRatio: normalizeJsonString(groupDefaults.GroupRatio),
       TopupGroupRatio: normalizeJsonString(groupDefaults.TopupGroupRatio),
+      GroupDescriptions: normalizeJsonString(groupDefaults.GroupDescriptions),
       UserUsableGroups: normalizeJsonString(groupDefaults.UserUsableGroups),
       AuthorizationRequiredGroups: normalizeJsonString(
-        groupDefaults.AuthorizationRequiredGroups,
+        groupDefaults.AuthorizationRequiredGroups
       ),
       GroupGroupRatio: normalizeJsonString(groupDefaults.GroupGroupRatio),
       AutoGroups: normalizeJsonString(groupDefaults.AutoGroups),
       DefaultUseAutoGroup: groupDefaults.DefaultUseAutoGroup,
       GroupSpecialUsableGroup: normalizeJsonString(
-        groupDefaults.GroupSpecialUsableGroup,
+        groupDefaults.GroupSpecialUsableGroup
       ),
-    };
+    }
 
     groupForm.reset({
       ...groupDefaults,
       GroupRatio: formatJsonForTextarea(groupDefaults.GroupRatio),
       TopupGroupRatio: formatJsonForTextarea(groupDefaults.TopupGroupRatio),
+      GroupDescriptions: formatJsonForTextarea(groupDefaults.GroupDescriptions),
       UserUsableGroups: formatJsonForTextarea(groupDefaults.UserUsableGroups),
       AuthorizationRequiredGroups: formatJsonForTextarea(
-        groupDefaults.AuthorizationRequiredGroups,
+        groupDefaults.AuthorizationRequiredGroups
       ),
       GroupGroupRatio: formatJsonForTextarea(groupDefaults.GroupGroupRatio),
       AutoGroups: formatJsonForTextarea(groupDefaults.AutoGroups),
       GroupSpecialUsableGroup: formatJsonForTextarea(
-        groupDefaults.GroupSpecialUsableGroup,
+        groupDefaults.GroupSpecialUsableGroup
       ),
-    });
-  }, [groupDefaults, groupForm]);
+    })
+  }, [groupDefaults, groupForm])
 
   const saveModelRatios = useCallback(
     async (values: ModelFormValues) => {
@@ -417,225 +411,238 @@ export function RatioSettingsCard({
         ExposeRatioEnabled: values.ExposeRatioEnabled,
         BillingMode: normalizeJsonString(values.BillingMode),
         BillingExpr: normalizeJsonString(values.BillingExpr),
-      };
+      }
 
       const apiKeyMap: Record<string, string> = {
-        BillingMode: "billing_setting.billing_mode",
-        BillingExpr: "billing_setting.billing_expr",
-      };
+        BillingMode: 'billing_setting.billing_mode',
+        BillingExpr: 'billing_setting.billing_expr',
+      }
 
       const updates = (
         Object.keys(normalized) as Array<keyof ModelFormValues>
       ).filter(
-        (key) => normalized[key] !== modelNormalizedDefaults.current[key],
-      );
+        (key) => normalized[key] !== modelNormalizedDefaults.current[key]
+      )
 
       if (updates.length === 0) {
-        toast.info(t("No model price changes to save"));
-        return;
+        toast.info(t('No model price changes to save'))
+        return
       }
 
       for (const key of updates) {
-        const apiKey = apiKeyMap[key as string] || (key as string);
-        await updateOption.mutateAsync({ key: apiKey, value: normalized[key] });
+        const apiKey = apiKeyMap[key as string] || (key as string)
+        await updateOption.mutateAsync({ key: apiKey, value: normalized[key] })
       }
 
-      modelNormalizedDefaults.current = normalized;
-      setSavedModelValues(normalized);
+      modelNormalizedDefaults.current = normalized
+      setSavedModelValues(normalized)
     },
-    [t, updateOption],
-  );
+    [t, updateOption]
+  )
 
   const saveGroupRatios = useCallback(
     async (values: GroupFormValues) => {
       let normalized = {
         GroupRatio: normalizeJsonString(values.GroupRatio),
         TopupGroupRatio: normalizeJsonString(values.TopupGroupRatio),
+        GroupDescriptions: normalizeJsonString(values.GroupDescriptions),
         UserUsableGroups: normalizeJsonString(values.UserUsableGroups),
         AuthorizationRequiredGroups: normalizeJsonString(
-          values.AuthorizationRequiredGroups,
+          values.AuthorizationRequiredGroups
         ),
         GroupGroupRatio: normalizeJsonString(values.GroupGroupRatio),
         AutoGroups: normalizeJsonString(values.AutoGroups),
         DefaultUseAutoGroup: values.DefaultUseAutoGroup,
         GroupSpecialUsableGroup: normalizeJsonString(
-          values.GroupSpecialUsableGroup,
+          values.GroupSpecialUsableGroup
         ),
-      };
+      }
 
       const currentNames = new Set(
-        getJsonKeys(groupNormalizedDefaults.current.GroupRatio),
-      );
-      const nextNames = new Set(getJsonKeys(normalized.GroupRatio));
+        getJsonKeys(groupNormalizedDefaults.current.GroupRatio)
+      )
+      const nextNames = new Set(getJsonKeys(normalized.GroupRatio))
       const removedNames = [...currentNames].filter(
-        (name) => !nextNames.has(name),
-      );
+        (name) => !nextNames.has(name)
+      )
       const addedNames = [...nextNames].filter(
-        (name) => !currentNames.has(name),
-      );
+        (name) => !currentNames.has(name)
+      )
       if (
         removedNames.length > 1 ||
         (removedNames.length === 1 && addedNames.length > 1)
       ) {
-        toast.error(t("Rename or delete one group at a time"));
-        return;
+        toast.error(t('Rename or delete one group at a time'))
+        return
       }
 
       if (removedNames.length > 0 && !isRoot) {
-        toast.error(t("Only root administrators can rename or delete groups"));
-        return;
+        toast.error(t('Only root administrators can rename or delete groups'))
+        return
       }
 
       if (removedNames.length === 1 && addedNames.length === 1) {
-        const response = await renameGroup(removedNames[0], addedNames[0]);
+        const response = await renameGroup(removedNames[0], addedNames[0])
         if (!response.success) {
-          toast.error(response.message || t("Group rename failed"));
-          return;
+          toast.error(response.message || t('Group rename failed'))
+          return
         }
         normalized = {
           ...normalized,
           TopupGroupRatio: transformGroupSetting(
             normalized.TopupGroupRatio,
-            "TopupGroupRatio",
+            'TopupGroupRatio',
             removedNames[0],
-            addedNames[0],
+            addedNames[0]
+          ),
+          GroupDescriptions: transformGroupSetting(
+            normalized.GroupDescriptions,
+            'GroupDescriptions',
+            removedNames[0],
+            addedNames[0] ?? null
           ),
           UserUsableGroups: transformGroupSetting(
             normalized.UserUsableGroups,
-            "UserUsableGroups",
+            'UserUsableGroups',
             removedNames[0],
-            addedNames[0],
+            addedNames[0]
           ),
           AuthorizationRequiredGroups: transformGroupSetting(
             normalized.AuthorizationRequiredGroups,
-            "AuthorizationRequiredGroups",
+            'AuthorizationRequiredGroups',
             removedNames[0],
-            addedNames[0],
+            addedNames[0]
           ),
           GroupGroupRatio: transformGroupSetting(
             normalized.GroupGroupRatio,
-            "GroupGroupRatio",
+            'GroupGroupRatio',
             removedNames[0],
-            addedNames[0],
+            addedNames[0]
           ),
           AutoGroups: transformGroupSetting(
             normalized.AutoGroups,
-            "AutoGroups",
+            'AutoGroups',
             removedNames[0],
-            addedNames[0],
+            addedNames[0]
           ),
           GroupSpecialUsableGroup: transformGroupSetting(
             normalized.GroupSpecialUsableGroup,
-            "GroupSpecialUsableGroup",
+            'GroupSpecialUsableGroup',
             removedNames[0],
-            addedNames[0],
+            addedNames[0]
           ),
-        };
+        }
       } else if (removedNames.length === 1) {
-        const response = await deleteGroup(removedNames[0]);
+        const response = await deleteGroup(removedNames[0])
         if (!response.success) {
-          toast.error(response.message || t("Group deletion failed"));
-          return;
+          toast.error(response.message || t('Group deletion failed'))
+          return
         }
         normalized = {
           ...normalized,
           TopupGroupRatio: transformGroupSetting(
             normalized.TopupGroupRatio,
-            "TopupGroupRatio",
+            'TopupGroupRatio',
             removedNames[0],
-            null,
+            null
+          ),
+          GroupDescriptions: transformGroupSetting(
+            normalized.GroupDescriptions,
+            'GroupDescriptions',
+            removedNames[0],
+            addedNames[0] ?? null
           ),
           UserUsableGroups: transformGroupSetting(
             normalized.UserUsableGroups,
-            "UserUsableGroups",
+            'UserUsableGroups',
             removedNames[0],
-            null,
+            null
           ),
           AuthorizationRequiredGroups: transformGroupSetting(
             normalized.AuthorizationRequiredGroups,
-            "AuthorizationRequiredGroups",
+            'AuthorizationRequiredGroups',
             removedNames[0],
-            null,
+            null
           ),
           GroupGroupRatio: transformGroupSetting(
             normalized.GroupGroupRatio,
-            "GroupGroupRatio",
+            'GroupGroupRatio',
             removedNames[0],
-            null,
+            null
           ),
           AutoGroups: transformGroupSetting(
             normalized.AutoGroups,
-            "AutoGroups",
+            'AutoGroups',
             removedNames[0],
-            null,
+            null
           ),
           GroupSpecialUsableGroup: transformGroupSetting(
             normalized.GroupSpecialUsableGroup,
-            "GroupSpecialUsableGroup",
+            'GroupSpecialUsableGroup',
             removedNames[0],
-            null,
+            null
           ),
-        };
+        }
       }
 
       // Map form field names to API keys (most are 1:1, except GroupSpecialUsableGroup)
       const apiKeyMap: Record<string, string> = {
         GroupSpecialUsableGroup:
-          "group_ratio_setting.group_special_usable_group",
-      };
+          'group_ratio_setting.group_special_usable_group',
+      }
 
       const updates = (
         Object.keys(normalized) as Array<keyof typeof normalized>
       ).filter(
-        (key) => normalized[key] !== groupNormalizedDefaults.current[key],
-      );
+        (key) => normalized[key] !== groupNormalizedDefaults.current[key]
+      )
 
       for (const key of updates) {
-        const apiKey = apiKeyMap[key] || key;
+        const apiKey = apiKeyMap[key] || key
         const response = await updateOption.mutateAsync({
           key: apiKey,
           value: normalized[key],
-        });
-        if (!response.success) return;
+        })
+        if (!response.success) return
       }
-      groupNormalizedDefaults.current = normalized;
+      groupNormalizedDefaults.current = normalized
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["system-options"] }),
-        queryClient.invalidateQueries({ queryKey: ["groups"] }),
-        queryClient.invalidateQueries({ queryKey: ["user-groups"] }),
-        queryClient.invalidateQueries({ queryKey: ["smart-group-settings"] }),
-      ]);
-      toast.success(t("Group settings saved successfully"));
+        queryClient.invalidateQueries({ queryKey: ['system-options'] }),
+        queryClient.invalidateQueries({ queryKey: ['groups'] }),
+        queryClient.invalidateQueries({ queryKey: ['user-groups'] }),
+        queryClient.invalidateQueries({ queryKey: ['smart-group-settings'] }),
+      ])
+      toast.success(t('Group settings saved successfully'))
     },
-    [isRoot, queryClient, t, updateOption],
-  );
+    [isRoot, queryClient, t, updateOption]
+  )
 
   const handleResetRatios = useCallback(() => {
-    setConfirmOpen(true);
-  }, []);
+    setConfirmOpen(true)
+  }, [])
 
-  const { mutate: resetMutate } = resetMutation;
+  const { mutate: resetMutate } = resetMutation
   const handleConfirmReset = useCallback(() => {
-    resetMutate();
-  }, [resetMutate]);
+    resetMutate()
+  }, [resetMutate])
 
   const tabLabels: Record<RatioTabId, string> = {
-    models: "Model prices",
-    groups: "Group ratios",
-    "tool-prices": "Tool prices",
-    "upstream-sync": "Upstream price sync",
-  };
+    models: 'Model prices',
+    groups: 'Group ratios',
+    'tool-prices': 'Tool prices',
+    'upstream-sync': 'Upstream price sync',
+  }
   const tabsGridClass =
     {
-      1: "grid-cols-1",
-      2: "grid-cols-2",
-      3: "grid-cols-3",
-      4: "grid-cols-4",
-    }[visibleTabs.length] ?? "grid-cols-4";
-  const defaultTab = visibleTabs[0] ?? "models";
+      1: 'grid-cols-1',
+      2: 'grid-cols-2',
+      3: 'grid-cols-3',
+      4: 'grid-cols-4',
+    }[visibleTabs.length] ?? 'grid-cols-4'
+  const defaultTab = visibleTabs[0] ?? 'models'
 
   const renderTabContent = (tab: RatioTabId) => {
-    if (tab === "models") {
+    if (tab === 'models') {
       return (
         <ModelRatioForm
           form={modelForm}
@@ -645,19 +652,19 @@ export function RatioSettingsCard({
           isSaving={updateOption.isPending}
           isResetting={resetMutation.isPending}
         />
-      );
+      )
     }
-    if (tab === "groups") {
+    if (tab === 'groups') {
       return (
         <GroupRatioForm
           form={groupForm}
           onSave={saveGroupRatios}
           isSaving={updateOption.isPending}
         />
-      );
+      )
     }
-    if (tab === "tool-prices") {
-      return <ToolPriceSettings defaultValue={toolPricesDefault} />;
+    if (tab === 'tool-prices') {
+      return <ToolPriceSettings defaultValue={toolPricesDefault} />
     }
     return (
       <UpstreamRatioSync
@@ -670,12 +677,12 @@ export function RatioSettingsCard({
           ImageRatio: modelDefaults.ImageRatio,
           AudioRatio: modelDefaults.AudioRatio,
           AudioCompletionRatio: modelDefaults.AudioCompletionRatio,
-          "billing_setting.billing_mode": modelDefaults.BillingMode,
-          "billing_setting.billing_expr": modelDefaults.BillingExpr,
+          'billing_setting.billing_mode': modelDefaults.BillingMode,
+          'billing_setting.billing_expr': modelDefaults.BillingExpr,
         }}
       />
-    );
-  };
+    )
+  }
 
   const renderTabSwitcher = () => (
     <TabsList className={`grid w-fit max-w-full ${tabsGridClass}`}>
@@ -685,7 +692,7 @@ export function RatioSettingsCard({
         </TabsTrigger>
       ))}
     </TabsList>
-  );
+  )
 
   return (
     <>
@@ -694,7 +701,7 @@ export function RatioSettingsCard({
           {renderTabContent(defaultTab)}
         </SettingsSection>
       ) : (
-        <Tabs defaultValue={defaultTab} className="space-y-6">
+        <Tabs defaultValue={defaultTab} className='space-y-6'>
           <SettingsPageTitleStatusPortal>
             {renderTabSwitcher()}
           </SettingsPageTitleStatusPortal>
@@ -712,15 +719,15 @@ export function RatioSettingsCard({
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title={t("Reset all model prices?")}
+        title={t('Reset all model prices?')}
         desc={t(
-          "This will clear custom pricing ratios and revert to upstream defaults.",
+          'This will clear custom pricing ratios and revert to upstream defaults.'
         )}
         destructive
         isLoading={resetMutation.isPending}
         handleConfirm={handleConfirmReset}
-        confirmText={t("Reset")}
+        confirmText={t('Reset')}
       />
     </>
-  );
+  )
 }

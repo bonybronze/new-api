@@ -6,6 +6,7 @@
   "Example: Server maintenance, please try again later.": "例如：服务器网络升级，停机维护30分钟",
   "Failed to update channel pause state": "更新渠道暂停状态失败",
   "translation": {
+    "Group descriptions": "分组说明",
     "Smart group access": "智能分组授权",
     "You have access to this pricing group through a smart group. When using a smart-group API key, request parameters determine the final pricing group and its billing multiplier.": "你已通过智能分组获得此定价分组的使用权限。使用智能分组密钥时，系统会根据请求参数选择最终分组，并按其倍率计费。",
     "Official original price": "官方原价",

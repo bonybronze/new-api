@@ -11,7 +11,7 @@ import (
 )
 
 var groupOptionKeys = []string{
-	"GroupRatio", "TopupGroupRatio", "UserUsableGroups", "AuthorizationRequiredGroups",
+	"GroupRatio", "TopupGroupRatio", "UserUsableGroups", "GroupDescriptions", "AuthorizationRequiredGroups",
 	"GroupGroupRatio", "AutoGroups", "group_ratio_setting.group_special_usable_group",
 	"ModelRequestRateLimitGroup", SmartGroupsOption,
 }

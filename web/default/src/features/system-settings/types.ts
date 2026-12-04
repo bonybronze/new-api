@@ -220,6 +220,7 @@ export type ModelSettings = {
   'tool_price_setting.prices': string
   TopupGroupRatio: string
   GroupRatio: string
+  GroupDescriptions?: string
   UserUsableGroups: string
   AuthorizationRequiredGroups?: string
   GroupGroupRatio: string
@@ -276,6 +277,7 @@ export type BillingSettings = {
   'tool_price_setting.prices': string
   TopupGroupRatio: string
   GroupRatio: string
+  GroupDescriptions: string
   UserUsableGroups: string
   AuthorizationRequiredGroups: string
   GroupGroupRatio: string

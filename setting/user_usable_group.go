@@ -11,6 +11,40 @@ var userUsableGroups = map[string]string{
 	"vip":     "vip分组",
 }
 var userUsableGroupsMutex sync.RWMutex
+var groupDescriptions = map[string]string{}
+var groupDescriptionsMutex sync.RWMutex
+
+// Group descriptions are metadata, independent of public group availability.
+func GroupDescriptions2JSONString() string {
+	groupDescriptionsMutex.RLock()
+	defer groupDescriptionsMutex.RUnlock()
+	raw, _ := common.Marshal(groupDescriptions)
+	return string(raw)
+}
+
+func UpdateGroupDescriptionsByJSONString(value string) error {
+	groups := map[string]string{}
+	if err := common.UnmarshalJsonStr(value, &groups); err != nil {
+		return err
+	}
+	groupDescriptionsMutex.Lock()
+	groupDescriptions = groups
+	groupDescriptionsMutex.Unlock()
+	return nil
+}
+
+func GetGroupDescription(groupName string) string {
+	groupDescriptionsMutex.RLock()
+	desc, exists := groupDescriptions[groupName]
+	groupDescriptionsMutex.RUnlock()
+	if exists {
+		return desc
+	}
+	// Preserve descriptions saved before independent metadata was introduced.
+	userUsableGroupsMutex.RLock()
+	defer userUsableGroupsMutex.RUnlock()
+	return userUsableGroups[groupName]
+}
 
 var authorizationRequiredGroups = map[string]bool{}
 var authorizationRequiredGroupsMutex sync.RWMutex

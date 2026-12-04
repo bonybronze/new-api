@@ -51,7 +51,7 @@ func GetUserUsableGroupsWithRestrictions(userGroup string, restricted []string) 
 			}
 		}
 		if _, ok := groupsCopy[group]; !ok {
-			groupsCopy[group] = "用户分组"
+			groupsCopy[group] = setting.GetGroupDescription(group)
 		}
 	}
 	for group := range restrictedSet { if _, ok := assigned[group]; !ok { delete(groupsCopy, group) } }
@@ -66,7 +66,7 @@ func GetUserUsableGroupsWithSmartGroups(userGroup string, restricted, smartGroup
 			// Preserve configured descriptions. Authorization provenance is returned
 			// separately so clients can localize it without translating user content.
 			if _, present := groups[group]; !present {
-				groups[group] = ""
+				groups[group] = setting.GetGroupDescription(group)
 			}
 		}
 	}
