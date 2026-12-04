@@ -111,6 +111,8 @@ func loginMethodFromContext(c *gin.Context) string {
 			return "oauth:" + provider
 		}
 		return "oauth"
+	case "/api/sso/consume":
+		return "sso"
 	default:
 		return "unknown"
 	}
@@ -149,12 +151,12 @@ func setupLogin(user *model.User, c *gin.Context) {
 		"message": "",
 		"success": true,
 		"data": map[string]any{
-			"id":           user.Id,
-			"username":     user.Username,
-			"display_name": user.DisplayName,
-			"role":         user.Role,
-			"status":       user.Status,
-			"group":        user.Group,
+			"id":                   user.Id,
+			"username":             user.Username,
+			"display_name":         user.DisplayName,
+			"role":                 user.Role,
+			"status":               user.Status,
+			"group":                user.Group,
 			"usage_export_enabled": user.UsageExportEnabled,
 		},
 	})
@@ -373,8 +375,8 @@ func GetUser(c *gin.Context) {
 	user.SmartGroupPricingGroups = user.GetSetting().SmartGroupPricingGroups
 	response := struct {
 		*model.User
-		InviterUsername     string `json:"inviter_username,omitempty"`
-		InviterDisplayName  string `json:"inviter_display_name,omitempty"`
+		InviterUsername    string `json:"inviter_username,omitempty"`
+		InviterDisplayName string `json:"inviter_display_name,omitempty"`
 	}{User: user}
 	if user.InviterId > 0 {
 		var inviter struct {
@@ -480,7 +482,7 @@ func SetUserInviter(c *gin.Context) {
 	}
 	_ = model.InvalidateUserCache(targetID)
 	recordManageAuditFor(c, targetID, "user.inviter_update", map[string]interface{}{
-		"inviter_id": req.InviterID,
+		"inviter_id":       req.InviterID,
 		"inviter_username": inviter.Username,
 	})
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": "success"})
@@ -510,57 +512,119 @@ func ListUserAffiliateSales(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
-		if primary.Id > 0 { primary.Primary = true; sales = append(sales, primary) }
+		if primary.Id > 0 {
+			primary.Primary = true
+			sales = append(sales, primary)
+		}
 	}
 	var linked []salesRow
 	if err := model.DB.Table("affiliate_sales_links AS l").Select("u.id, u.username, u.display_name").Joins("JOIN users u ON u.id = l.sales_id").Where("l.user_id = ?", targetID).Order("u.id").Find(&linked).Error; err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	for _, row := range linked { row.Primary = false; sales = append(sales, row) }
+	for _, row := range linked {
+		row.Primary = false
+		sales = append(sales, row)
+	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"sales": sales, "max_sales": 2}})
 }
 
 func AddUserAffiliateSales(c *gin.Context) {
-	if c.GetInt("role") != common.RoleRootUser { common.ApiErrorMsg(c, "root permission required"); return }
+	if c.GetInt("role") != common.RoleRootUser {
+		common.ApiErrorMsg(c, "root permission required")
+		return
+	}
 	targetID, err := strconv.Atoi(c.Param("id"))
-	if err != nil || targetID <= 0 { common.ApiErrorI18n(c, i18n.MsgInvalidParams); return }
-	var req struct { SalesID int `json:"sales_id"` }
-	if err := common.DecodeJson(c.Request.Body, &req); err != nil || req.SalesID <= 0 { common.ApiErrorI18n(c, i18n.MsgInvalidParams); return }
-	if targetID == req.SalesID { common.ApiErrorMsg(c, "user cannot be their own sales"); return }
+	if err != nil || targetID <= 0 {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	var req struct {
+		SalesID int `json:"sales_id"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil || req.SalesID <= 0 {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if targetID == req.SalesID {
+		common.ApiErrorMsg(c, "user cannot be their own sales")
+		return
+	}
 	var target, sales model.User
-	if err := model.DB.Select("id", "inviter_id").First(&target, "id = ? AND deleted_at IS NULL", targetID).Error; err != nil { common.ApiError(c, err); return }
-	if err := model.DB.Select("id").First(&sales, "id = ? AND deleted_at IS NULL", req.SalesID).Error; err != nil { common.ApiError(c, err); return }
-	if target.InviterId == req.SalesID { common.ApiErrorMsg(c, "sales user is already the primary inviter"); return }
+	if err := model.DB.Select("id", "inviter_id").First(&target, "id = ? AND deleted_at IS NULL", targetID).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if err := model.DB.Select("id").First(&sales, "id = ? AND deleted_at IS NULL", req.SalesID).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if target.InviterId == req.SalesID {
+		common.ApiErrorMsg(c, "sales user is already the primary inviter")
+		return
+	}
 	var result model.AffiliateSalesLink
 	err = model.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&target, "id = ? AND deleted_at IS NULL", targetID).Error; err != nil { return err }
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&target, "id = ? AND deleted_at IS NULL", targetID).Error; err != nil {
+			return err
+		}
 		var links []model.AffiliateSalesLink
-		if err := tx.Where("user_id = ?", targetID).Find(&links).Error; err != nil { return err }
-		for _, link := range links { if link.SalesId == req.SalesID { return errors.New("sales user is already linked") } }
+		if err := tx.Where("user_id = ?", targetID).Find(&links).Error; err != nil {
+			return err
+		}
+		for _, link := range links {
+			if link.SalesId == req.SalesID {
+				return errors.New("sales user is already linked")
+			}
+		}
 		count := len(links)
-		if target.InviterId > 0 { count++ }
-		if count >= 2 { return errors.New("user can have at most two sales") }
+		if target.InviterId > 0 {
+			count++
+		}
+		if count >= 2 {
+			return errors.New("user can have at most two sales")
+		}
 		result = model.AffiliateSalesLink{UserId: targetID, SalesId: req.SalesID}
 		return tx.Create(&result).Error
 	})
-	if err != nil { common.ApiError(c, err); return }
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	_ = model.InvalidateUserCache(targetID)
 	recordManageAuditFor(c, targetID, "user.affiliate_sales_add", map[string]interface{}{"sales_id": req.SalesID})
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": result})
 }
 
 func DeleteUserAffiliateSales(c *gin.Context) {
-	if c.GetInt("role") != common.RoleRootUser { common.ApiErrorMsg(c, "root permission required"); return }
+	if c.GetInt("role") != common.RoleRootUser {
+		common.ApiErrorMsg(c, "root permission required")
+		return
+	}
 	targetID, err := strconv.Atoi(c.Param("id"))
 	salesID, salesErr := strconv.Atoi(c.Param("sales_id"))
-	if err != nil || targetID <= 0 || salesErr != nil || salesID <= 0 { common.ApiErrorI18n(c, i18n.MsgInvalidParams); return }
+	if err != nil || targetID <= 0 || salesErr != nil || salesID <= 0 {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	var target model.User
-	if err := model.DB.Select("id", "inviter_id").First(&target, "id = ? AND deleted_at IS NULL", targetID).Error; err != nil { common.ApiError(c, err); return }
-	if target.InviterId == salesID { common.ApiErrorMsg(c, "change the primary inviter through the invitation relationship setting"); return }
+	if err := model.DB.Select("id", "inviter_id").First(&target, "id = ? AND deleted_at IS NULL", targetID).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if target.InviterId == salesID {
+		common.ApiErrorMsg(c, "change the primary inviter through the invitation relationship setting")
+		return
+	}
 	result := model.DB.Where("user_id = ? AND sales_id = ?", targetID, salesID).Delete(&model.AffiliateSalesLink{})
-	if result.Error != nil { common.ApiError(c, result.Error); return }
-	if result.RowsAffected == 0 { common.ApiErrorMsg(c, "sales relationship not found"); return }
+	if result.Error != nil {
+		common.ApiError(c, result.Error)
+		return
+	}
+	if result.RowsAffected == 0 {
+		common.ApiErrorMsg(c, "sales relationship not found")
+		return
+	}
 	_ = model.InvalidateUserCache(targetID)
 	recordManageAuditFor(c, targetID, "user.affiliate_sales_remove", map[string]interface{}{"sales_id": salesID})
 	c.JSON(http.StatusOK, gin.H{"success": true})
@@ -674,31 +738,31 @@ func GetSelf(c *gin.Context) {
 
 	// 构建响应数据，包含用户信息和权限
 	responseData := map[string]interface{}{
-		"id":                user.Id,
-		"username":          user.Username,
-		"display_name":      user.DisplayName,
-		"role":              user.Role,
-		"status":            user.Status,
-		"email":             user.Email,
-		"github_id":         user.GitHubId,
-		"discord_id":        user.DiscordId,
-		"oidc_id":           user.OidcId,
-		"wechat_id":         user.WeChatId,
-		"telegram_id":       user.TelegramId,
-		"group":             user.Group,
-		"quota":             user.Quota,
-		"used_quota":        user.UsedQuota,
-		"request_count":     user.RequestCount,
-		"aff_code":          user.AffCode,
-		"aff_count":         user.AffCount,
-		"aff_quota":         user.AffQuota,
-		"aff_history_quota": user.AffHistoryQuota,
-		"inviter_id":        user.InviterId,
-		"linux_do_id":       user.LinuxDOId,
-		"setting":           user.Setting,
-		"stripe_customer":   user.StripeCustomer,
-		"sidebar_modules":   userSetting.SidebarModules, // 正确提取sidebar_modules字段
-		"permissions":       permissions,                // 新增权限字段
+		"id":                   user.Id,
+		"username":             user.Username,
+		"display_name":         user.DisplayName,
+		"role":                 user.Role,
+		"status":               user.Status,
+		"email":                user.Email,
+		"github_id":            user.GitHubId,
+		"discord_id":           user.DiscordId,
+		"oidc_id":              user.OidcId,
+		"wechat_id":            user.WeChatId,
+		"telegram_id":          user.TelegramId,
+		"group":                user.Group,
+		"quota":                user.Quota,
+		"used_quota":           user.UsedQuota,
+		"request_count":        user.RequestCount,
+		"aff_code":             user.AffCode,
+		"aff_count":            user.AffCount,
+		"aff_quota":            user.AffQuota,
+		"aff_history_quota":    user.AffHistoryQuota,
+		"inviter_id":           user.InviterId,
+		"linux_do_id":          user.LinuxDOId,
+		"setting":              user.Setting,
+		"stripe_customer":      user.StripeCustomer,
+		"sidebar_modules":      userSetting.SidebarModules, // 正确提取sidebar_modules字段
+		"permissions":          permissions,                // 新增权限字段
 		"usage_export_enabled": user.UsageExportEnabled,
 	}
 
@@ -1033,10 +1097,10 @@ func UpdateSelf(c *gin.Context) {
 	}
 
 	cleanUser := model.User{
-		Id:          c.GetInt("id"),
-		Username:    user.Username,
-		Password:    user.Password,
-		DisplayName: user.DisplayName,
+		Id:                 c.GetInt("id"),
+		Username:           user.Username,
+		Password:           user.Password,
+		DisplayName:        user.DisplayName,
 		UsageExportEnabled: user.UsageExportEnabled,
 	}
 	if user.Password == "$I_LOVE_U" {
@@ -1642,7 +1706,7 @@ func UpdateUserSetting(c *gin.Context) {
 
 	// 构建设置
 	settings := dto.UserSetting{
-		SmartGroupPricingGroups:         existingSettings.SmartGroupPricingGroups,
+		SmartGroupPricingGroups:          existingSettings.SmartGroupPricingGroups,
 		NotifyType:                       req.QuotaWarningType,
 		QuotaWarningThreshold:            req.QuotaWarningThreshold,
 		UpstreamModelUpdateNotifyEnabled: upstreamModelUpdateNotifyEnabled,
