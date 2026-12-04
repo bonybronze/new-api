@@ -3,6 +3,7 @@ package controller
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -163,10 +164,14 @@ func TestSSOTicketLifecycle(t *testing.T) {
 	console := newTestClient(t, router)
 	response, err := console.http.Get(fmt.Sprintf("%s/api/sso/consume?ticket=%s", console.server.URL, created.Data.Ticket))
 	require.NoError(t, err)
+	body, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
 	response.Body.Close()
-	assert.Equal(t, http.StatusFound, response.StatusCode)
-	assert.Equal(t, "/console", response.Header.Get("Location"))
+	assert.Equal(t, http.StatusOK, response.StatusCode)
+	assert.Contains(t, response.Header.Get("Content-Type"), "text/html")
 	assert.Equal(t, "no-store", response.Header.Get("Cache-Control"))
+	assert.Contains(t, string(body), "localStorage.setItem('user'")
+	assert.Contains(t, string(body), "location.replace(\"/console\")")
 
 	assert.Equal(t, http.StatusOK, console.getSelf(t, alice))
 

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"strconv"
@@ -118,7 +119,31 @@ func ConsumeSSOTicket(c *gin.Context) {
 	}
 	model.UpdateUserLastLoginAt(user.Id)
 	recordLoginAudit(user, c)
-	c.Redirect(http.StatusFound, ssoConsolePath())
+	// 控制台前端从 localStorage.user 恢复登录态；CONSUME 直接 302 会让控制台
+	// 认为未登录并跳回登录页，因此返回一个不缓存的引导页，写入同一份用户信息
+	// 后立即替换到控制台首页。响应中只有用户公开资料，不含任何令牌。
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(ssoBootstrapPage(user, ssoConsolePath())))
+}
+
+// ssoBootstrapPage 生成控制台登录态引导页。用户资料按 JSON 写入脚本上下文，
+// 并转义脚本敏感字符，避免用户名/显示名注入。
+func ssoBootstrapPage(user *model.User, consolePath string) string {
+	payload, _ := json.Marshal(map[string]any{
+		"id":                   user.Id,
+		"username":             user.Username,
+		"display_name":         user.DisplayName,
+		"role":                 user.Role,
+		"status":               user.Status,
+		"group":                user.Group,
+		"usage_export_enabled": user.UsageExportEnabled,
+	})
+	escaped := strings.NewReplacer("<", `\u003c`, ">", `\u003e`, "&", `\u0026`).Replace(string(payload))
+	escaped = strings.ReplaceAll(escaped, " ", `\u2028`)
+	escaped = strings.ReplaceAll(escaped, " ", `\u2029`)
+	return "<!doctype html><html><head><meta charset=\"utf-8\"><title>Redirecting…</title></head><body>" +
+		"<script>try{localStorage.setItem('user', JSON.stringify(" + escaped + "));}catch(e){}" +
+		"location.replace(" + strconv.Quote(consolePath) + ");</script>" +
+		"<noscript><a href=\"" + consolePath + "\">Continue</a></noscript></body></html>"
 }
 
 // GetSSOTicket 供 www 退出前查询票据是否已消费及对应的控制台会话 SID。
