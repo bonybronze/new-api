@@ -1307,7 +1307,7 @@ func FetchModels(c *gin.Context) {
 		return
 	}
 
-	var models []string
+	models := make([]string, 0, len(result.Data))
 	for _, model := range result.Data {
 		models = append(models, model.ID)
 	}

@@ -6,6 +6,12 @@
   "Example: Server maintenance, please try again later.": "例如：服务器网络升级，停机维护30分钟",
   "Failed to update channel pause state": "更新渠道暂停状态失败",
   "translation": {
+    "Search users to add or remove": "搜索用户以添加或移除",
+    "Copy smart group without assigned users": "复制智能分组（不复制用户名单）",
+    "{{name}} (copy)": "{{name}}（副本）",
+    "Save smart group renames or deletions separately from additions or copies to preserve API key bindings.": "请将已有智能分组的改名或删除与新增或复制操作分开保存，以保留正确的 API 密钥绑定关系。",
+    "Referral link": "邀请链接",
+    "Referral link unavailable": "暂时无法获取邀请链接",
     "Group descriptions": "分组说明",
     "Smart group access": "智能分组授权",
     "You have access to this pricing group through a smart group. When using a smart-group API key, request parameters determine the final pricing group and its billing multiplier.": "你已通过智能分组获得此定价分组的使用权限。使用智能分组密钥时，系统会根据请求参数选择最终分组，并按其倍率计费。",

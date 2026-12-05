@@ -19,6 +19,7 @@ import (
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
 	"github.com/samber/lo"
@@ -173,6 +174,7 @@ type modelListGroups struct {
 	userGroup   string
 	tokenGroup  string
 	ownerGroups []string
+	smartGroup  bool
 }
 
 func getModelListGroups(c *gin.Context) (modelListGroups, error) {
@@ -191,6 +193,26 @@ func getModelListGroups(c *gin.Context) (modelListGroups, error) {
 			userGroup:   userGroup,
 			tokenGroup:  tokenGroup,
 			ownerGroups: service.GetUserAutoGroup(userGroup),
+		}, nil
+	}
+
+	if smartGroup, ok := model.GetSmartGroups()[tokenGroup]; ok {
+		user, err := model.GetUserCache(c.GetInt("id"))
+		if err != nil {
+			return modelListGroups{}, err
+		}
+		userSetting := user.GetSetting()
+		groups := make([]string, 0)
+		for _, target := range smartGroup.TargetPricingGroups() {
+			if ratio_setting.ContainsGroupRatio(target) && service.UserCanUseGroupWithSmartGroups(
+				user.Group, userSetting.RestrictedPublicGroups, userSetting.AuthorizedGroups,
+				userSetting.SmartGroupPricingGroups, target,
+			) {
+				groups = append(groups, target)
+			}
+		}
+		return modelListGroups{
+			userGroup: user.Group, tokenGroup: tokenGroup, ownerGroups: groups, smartGroup: true,
 		}, nil
 	}
 
@@ -228,14 +250,14 @@ func ListModels(c *gin.Context, modelType int) {
 	}
 	ownerGroups := groups.ownerGroups
 	modelLimitEnable := common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled)
+	tokenModelLimit := map[string]bool{}
 	if modelLimitEnable {
 		s, ok := common.GetContextKey(c, constant.ContextKeyTokenModelLimit)
-		var tokenModelLimit map[string]bool
 		if ok {
 			tokenModelLimit = s.(map[string]bool)
-		} else {
-			tokenModelLimit = map[string]bool{}
 		}
+	}
+	if modelLimitEnable && !groups.smartGroup {
 		for allowModel, _ := range tokenModelLimit {
 			if !acceptUnsetRatioModel {
 				if !helper.HasModelBillingConfig(allowModel) {
@@ -246,7 +268,7 @@ func ListModels(c *gin.Context, modelType int) {
 		}
 	} else {
 		var models []string
-		if groups.tokenGroup == "auto" {
+		if groups.tokenGroup == "auto" || groups.smartGroup {
 			for _, autoGroup := range ownerGroups {
 				groupModels := model.GetGroupEnabledModels(autoGroup)
 				for _, g := range groupModels {
@@ -259,6 +281,9 @@ func ListModels(c *gin.Context, modelType int) {
 			models = model.GetGroupEnabledModels(ownerGroups[0])
 		}
 		for _, modelName := range models {
+			if modelLimitEnable && !tokenModelLimit[modelName] {
+				continue
+			}
 			if !acceptUnsetRatioModel {
 				if !helper.HasModelBillingConfig(modelName) {
 					continue
@@ -288,11 +313,16 @@ func ListModels(c *gin.Context, modelType int) {
 				Type:        "model",
 			}
 		}
+		firstID, lastID := "", ""
+		if len(useranthropicModels) > 0 {
+			firstID = useranthropicModels[0].ID
+			lastID = useranthropicModels[len(useranthropicModels)-1].ID
+		}
 		c.JSON(200, gin.H{
 			"data":     useranthropicModels,
-			"first_id": useranthropicModels[0].ID,
+			"first_id": firstID,
 			"has_more": false,
-			"last_id":  useranthropicModels[len(useranthropicModels)-1].ID,
+			"last_id":  lastID,
 		})
 	case constant.ChannelTypeGemini:
 		userGeminiModels := make([]dto.GeminiModel, len(userOpenAiModels))

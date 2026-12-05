@@ -12,10 +12,13 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
@@ -283,4 +286,168 @@ func TestListModelsTokenLimitIncludesTieredBillingModel(t *testing.T) {
 	require.NotContains(t, ids, "zz-token-tiered-empty-expr-model")
 	require.NotContains(t, ids, "zz-token-tiered-missing-expr-model")
 	require.NotContains(t, ids, "zz-token-unpriced-model")
+}
+
+func TestListModelsSmartGroupRoutes(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	withSelfUseModeDisabled(t)
+	withTieredBillingConfig(t, map[string]string{
+		"zz-default": "tiered_expr", "zz-route": "tiered_expr",
+		"zz-present": "tiered_expr", "zz-absent": "tiered_expr",
+		"zz-default-present": "tiered_expr", "zz-default-absent": "tiered_expr",
+		"zz-shared": "tiered_expr", "zz-private": "tiered_expr",
+		"zz-protected": "tiered_expr", "zz-granted": "tiered_expr",
+		"zz-removed": "tiered_expr", "zz-disabled": "tiered_expr",
+	}, map[string]string{
+		"zz-default": `tier("base", p)`, "zz-route": `tier("base", p)`,
+		"zz-present": `tier("base", p)`, "zz-absent": `tier("base", p)`,
+		"zz-default-present": `tier("base", p)`, "zz-default-absent": `tier("base", p)`,
+		"zz-shared": `tier("base", p)`, "zz-private": `tier("base", p)`,
+		"zz-protected": `tier("base", p)`, "zz-granted": `tier("base", p)`,
+		"zz-removed": `tier("base", p)`, "zz-disabled": `tier("base", p)`,
+	})
+
+	savedRatios := ratio_setting.GroupRatio2JSONString()
+	savedUsable := setting.UserUsableGroups2JSONString()
+	savedAuthorization := setting.AuthorizationRequiredGroups2JSONString()
+	common.OptionMapRWMutex.Lock()
+	if common.OptionMap == nil {
+		common.OptionMap = make(map[string]string)
+	}
+	savedSmartGroups, hadSmartGroups := common.OptionMap[model.SmartGroupsOption]
+	common.OptionMapRWMutex.Unlock()
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(savedRatios))
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(savedUsable))
+		require.NoError(t, setting.UpdateAuthorizationRequiredGroupsByJSONString(savedAuthorization))
+		common.OptionMapRWMutex.Lock()
+		defer common.OptionMapRWMutex.Unlock()
+		if hadSmartGroups {
+			common.OptionMap[model.SmartGroupsOption] = savedSmartGroups
+		} else {
+			delete(common.OptionMap, model.SmartGroupsOption)
+		}
+	})
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"route":1,"present":1,"absent":1,"default-present":1,"default-absent":1,"private":1,"protected":1,"granted":1}`))
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"","route":"","present":"","absent":"","default-present":"","default-absent":"","protected":""}`))
+	require.NoError(t, setting.UpdateAuthorizationRequiredGroupsByJSONString(`{"protected":true,"granted":true}`))
+	userSetting, err := common.Marshal(dto.UserSetting{SmartGroupPricingGroups: []string{"granted"}})
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&model.User{
+		Id: 1020, Username: "smart-model-user", Password: "password",
+		Group: "default", Status: common.UserStatusEnabled, Setting: string(userSetting),
+	}).Error)
+	abilities := []model.Ability{}
+	for _, group := range []string{"default", "route", "present", "absent", "default-present", "default-absent", "private", "protected", "granted", "removed"} {
+		abilities = append(abilities, model.Ability{Group: group, Model: "zz-" + group, ChannelId: 1, Enabled: true})
+	}
+	abilities = append(abilities,
+		model.Ability{Group: "route", Model: "zz-shared", ChannelId: 1, Enabled: true},
+		model.Ability{Group: "present", Model: "zz-shared", ChannelId: 2, Enabled: true},
+		model.Ability{Group: "route", Model: "zz-unpriced", ChannelId: 1, Enabled: true},
+		model.Ability{Group: "route", Model: "zz-disabled", ChannelId: 1, Enabled: false},
+	)
+	require.NoError(t, db.Create(&abilities).Error)
+
+	smart := model.SmartGroup{
+		Parameter: "resolution", DefaultGroup: "default",
+		Routes: []model.SmartGroupRoute{
+			{Values: []string{"480p"}, Group: "route"},
+			{Values: []string{"720p"}, Presence: &model.SmartGroupPresenceRoute{Parameter: "video_url", PresentGroup: "present", AbsentGroup: "absent"}},
+			{Values: []string{"1080p"}, Group: "private"},
+			{Values: []string{"4k"}, Group: "protected"},
+			{Values: []string{"granted"}, Group: "granted"},
+			{Values: []string{"removed"}, Group: "removed"},
+		},
+	}
+	tests := []struct {
+		name          string
+		defaultBranch *model.SmartGroupPresenceRoute
+		limit         map[string]bool
+		noPermissions bool
+		want          []string
+	}{
+		{name: "all routes with permissions and deduplication", want: []string{"zz-default", "zz-route", "zz-present", "zz-absent", "zz-shared", "zz-granted"}},
+		{name: "secondary default includes both branches", defaultBranch: &model.SmartGroupPresenceRoute{Parameter: "video_url", PresentGroup: "default-present", AbsentGroup: "default-absent"}, want: []string{"zz-default-present", "zz-default-absent", "zz-route", "zz-present", "zz-absent", "zz-shared", "zz-granted"}},
+		{name: "token limits intersect reachable permitted models", limit: map[string]bool{"zz-route": true, "zz-present": false, "zz-private": true, "zz-protected": true, "zz-removed": true}, want: []string{"zz-route"}},
+		{name: "empty token limit returns empty list", limit: map[string]bool{}, want: []string{}},
+		{name: "no permitted targets returns empty list", noPermissions: true, want: []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			configured := smart
+			configured.DefaultPresence = tt.defaultBranch
+			if tt.noPermissions {
+				configured.DefaultGroup = "private"
+				configured.Routes = nil
+			}
+			raw, err := common.Marshal(model.SmartGroupMap{"smart": configured})
+			require.NoError(t, err)
+			common.OptionMapRWMutex.Lock()
+			common.OptionMap[model.SmartGroupsOption] = string(raw)
+			common.OptionMapRWMutex.Unlock()
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+			ctx.Set("id", 1020)
+			common.SetContextKey(ctx, constant.ContextKeyTokenGroup, "smart")
+			if tt.limit != nil {
+				common.SetContextKey(ctx, constant.ContextKeyTokenModelLimitEnabled, true)
+				common.SetContextKey(ctx, constant.ContextKeyTokenModelLimit, tt.limit)
+			}
+			ListModels(ctx, constant.ChannelTypeOpenAI)
+			var payload listModelsResponse
+			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &payload))
+			require.True(t, payload.Success)
+			require.NotNil(t, payload.Data)
+			ids := make([]string, 0, len(payload.Data))
+			for _, item := range payload.Data {
+				ids = append(ids, item.Id)
+			}
+			require.ElementsMatch(t, tt.want, ids)
+			if len(tt.want) == 0 {
+				anthropicRecorder := httptest.NewRecorder()
+				anthropicContext, _ := gin.CreateTestContext(anthropicRecorder)
+				anthropicContext.Request = ctx.Request
+				anthropicContext.Set("id", 1020)
+				common.SetContextKey(anthropicContext, constant.ContextKeyTokenGroup, "smart")
+				common.SetContextKey(anthropicContext, constant.ContextKeyTokenModelLimitEnabled, true)
+				common.SetContextKey(anthropicContext, constant.ContextKeyTokenModelLimit, tt.limit)
+				require.NotPanics(t, func() { ListModels(anthropicContext, constant.ChannelTypeAnthropic) })
+				var anthropicPayload struct {
+					Data    []dto.AnthropicModel `json:"data"`
+					FirstID string               `json:"first_id"`
+					LastID  string               `json:"last_id"`
+				}
+				require.NoError(t, common.Unmarshal(anthropicRecorder.Body.Bytes(), &anthropicPayload))
+				require.NotNil(t, anthropicPayload.Data)
+				require.Empty(t, anthropicPayload.Data)
+				require.Empty(t, anthropicPayload.FirstID)
+				require.Empty(t, anthropicPayload.LastID)
+			}
+		})
+	}
+}
+
+func TestFetchModelsEmptyUpstreamList(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
+		assert.Equal(t, "Bearer test-key", r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/json")
+		_, err := w.Write([]byte(`{"object":"list","data":[]}`))
+		assert.NoError(t, err)
+	}))
+	defer upstream.Close()
+	body, err := common.Marshal(gin.H{"type": constant.ChannelTypeOpenAI, "key": "test-key", "base_url": upstream.URL})
+	require.NoError(t, err)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/channel/fetch_models", strings.NewReader(string(body)))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	FetchModels(ctx)
+	var payload userModelsResponse
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &payload))
+	require.True(t, payload.Success)
+	require.NotNil(t, payload.Data)
+	require.Empty(t, payload.Data)
 }

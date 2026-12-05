@@ -6,6 +6,12 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Search users to add or remove": "Tìm người dùng để thêm hoặc xóa",
+    "Copy smart group without assigned users": "Sao chép nhóm thông minh không kèm danh sách người dùng",
+    "{{name}} (copy)": "{{name}} (bản sao)",
+    "Save smart group renames or deletions separately from additions or copies to preserve API key bindings.": "Hãy lưu việc đổi tên hoặc xóa nhóm thông minh riêng với việc thêm hoặc sao chép để giữ đúng liên kết khóa API.",
+    "Referral link": "Liên kết giới thiệu",
+    "Referral link unavailable": "Không thể lấy liên kết giới thiệu",
     "Group descriptions": "Mô tả nhóm",
     "Smart group access": "Quyền qua nhóm thông minh",
     "You have access to this pricing group through a smart group. When using a smart-group API key, request parameters determine the final pricing group and its billing multiplier.": "Bạn có quyền sử dụng nhóm giá này thông qua nhóm thông minh. Khi dùng khóa API của nhóm thông minh, các tham số yêu cầu sẽ quyết định nhóm giá cuối cùng và hệ số tính phí.",

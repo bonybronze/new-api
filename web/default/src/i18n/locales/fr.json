@@ -6,6 +6,12 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Search users to add or remove": "Rechercher des utilisateurs à ajouter ou retirer",
+    "Copy smart group without assigned users": "Dupliquer le groupe intelligent sans les utilisateurs affectés",
+    "{{name}} (copy)": "{{name}} (copie)",
+    "Save smart group renames or deletions separately from additions or copies to preserve API key bindings.": "Enregistrez les renommages ou suppressions de groupes intelligents séparément des ajouts ou copies afin de préserver les associations des clés API.",
+    "Referral link": "Lien de parrainage",
+    "Referral link unavailable": "Lien de parrainage indisponible",
     "Group descriptions": "Descriptions des groupes",
     "Smart group access": "Accès via un groupe intelligent",
     "You have access to this pricing group through a smart group. When using a smart-group API key, request parameters determine the final pricing group and its billing multiplier.": "Vous avez accès à ce groupe tarifaire via un groupe intelligent. Avec une clé API de groupe intelligent, les paramètres de la requête déterminent le groupe tarifaire final et son multiplicateur de facturation.",
