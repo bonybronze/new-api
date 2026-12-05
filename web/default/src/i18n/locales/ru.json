@@ -6,6 +6,10 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Search users to add or remove": "Поиск пользователей для добавления или удаления",
+    "Copy smart group without assigned users": "Копировать умную группу без назначенных пользователей",
+    "{{name}} (copy)": "{{name}} (копия)",
+    "Save smart group renames or deletions separately from additions or copies to preserve API key bindings.": "Сохраняйте переименование или удаление умных групп отдельно от добавления или копирования, чтобы сохранить привязки API-ключей.",
     "Referral link": "Пригласительная ссылка",
     "Referral link unavailable": "Пригласительная ссылка недоступна",
     "Group descriptions": "Описания групп",

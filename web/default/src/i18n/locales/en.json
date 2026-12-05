@@ -6,6 +6,10 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Search users to add or remove": "Search users to add or remove",
+    "Copy smart group without assigned users": "Copy smart group without assigned users",
+    "{{name}} (copy)": "{{name}} (copy)",
+    "Save smart group renames or deletions separately from additions or copies to preserve API key bindings.": "Save smart group renames or deletions separately from additions or copies to preserve API key bindings.",
     "Referral link": "Referral link",
     "Referral link unavailable": "Referral link unavailable",
     "Group descriptions": "Group descriptions",
