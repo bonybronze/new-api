@@ -67,6 +67,12 @@ func SetApiRouter(router *gin.Engine) {
 		// Universal secure verification routes
 		apiRouter.POST("/verify", middleware.UserAuth(), middleware.CriticalRateLimit(), controller.UniversalVerify)
 
+		// SSO：www 后端凭证换一次性票据 → 浏览器消费票据建立独立控制台会话。
+		apiRouter.POST("/sso/ticket", middleware.UserAuth(), controller.CreateSSOTicket)
+		apiRouter.GET("/sso/consume", controller.ConsumeSSOTicket)
+		apiRouter.GET("/sso/ticket/:id", middleware.UserAuth(), controller.GetSSOTicket)
+		apiRouter.DELETE("/sso/ticket/:id", middleware.UserAuth(), controller.RevokeSSOTicket)
+
 		userRoute := apiRouter.Group("/user")
 		{
 			userRoute.POST("/register", middleware.CriticalRateLimit(), anonymousRequestBodyLimit, middleware.TurnstileCheck(), controller.Register)

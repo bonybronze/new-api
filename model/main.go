@@ -348,6 +348,7 @@ func migrateDB() error {
 		&ProcessedEvent{},
 		&ModelConcurrency{},
 		&UserAsyncConcurrency{},
+		&SSOTicket{},
 	)
 	if err != nil {
 		return err

@@ -40,6 +40,32 @@ func authHelper(c *gin.Context, minRole int) {
 	role := session.Get("role")
 	id := session.Get("id")
 	status := session.Get("status")
+	// 通过 SSO 票据建立的控制台会话在 www 退出时会被标记吊销；Cookie 会话
+	// 本身无服务端状态，这里按票据记录补上精确失效检查。
+	if username != nil {
+		if ticketId, ok := session.Get("sso_ticket_id").(int); ok && ticketId > 0 {
+			revoked, err := model.IsSSOTicketRevoked(ticketId)
+			if err != nil {
+				common.SysLog("check sso ticket failed: " + err.Error())
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"message": common.TranslateMessage(c, i18n.MsgDatabaseError),
+				})
+				c.Abort()
+				return
+			}
+			if revoked {
+				session.Clear()
+				_ = session.Save()
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"message": common.TranslateMessage(c, i18n.MsgAuthNotLoggedIn),
+				})
+				c.Abort()
+				return
+			}
+		}
+	}
 	useAccessToken := false
 	if username == nil {
 		// Check access token

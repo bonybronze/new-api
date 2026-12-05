@@ -111,6 +111,8 @@ func loginMethodFromContext(c *gin.Context) string {
 			return "oauth:" + provider
 		}
 		return "oauth"
+	case "/api/sso/consume":
+		return "sso"
 	default:
 		return "unknown"
 	}
