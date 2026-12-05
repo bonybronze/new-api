@@ -6,6 +6,8 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Referral link": "招待リンク",
+    "Referral link unavailable": "招待リンクを取得できません",
     "Group descriptions": "グループの説明",
     "Smart group access": "スマートグループ経由の利用権限",
     "You have access to this pricing group through a smart group. When using a smart-group API key, request parameters determine the final pricing group and its billing multiplier.": "スマートグループを通じてこの料金グループを利用できます。スマートグループの API キーを使用する場合、リクエストのパラメーターに応じて最終的な料金グループと課金倍率が決まります。",

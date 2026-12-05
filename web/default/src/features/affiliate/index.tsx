@@ -20,6 +20,7 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
 import { SectionPageLayout } from '@/components/layout'
 import { MultiSelect } from '@/components/multi-select'
@@ -36,6 +37,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { UserConsumptionDialog } from '@/features/users/components/user-consumption-dialog'
 import type { User } from '@/features/users/types'
+import { getAffiliateCode } from '@/features/wallet/api'
+import { generateAffiliateLink } from '@/features/wallet/lib/affiliate'
 import { api } from '@/lib/api'
 import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth-store'
@@ -87,6 +90,17 @@ export function Affiliate() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const authUser = useAuthStore((s) => s.auth.user)
+  const { data: affiliateCodeResponse, isLoading: affiliateLinkLoading } =
+    useQuery({
+      queryKey: ['affiliate-code', authUser?.id],
+      queryFn: getAffiliateCode,
+      enabled: Boolean(authUser?.id),
+      staleTime: 5 * 60 * 1000,
+    })
+  const affiliateLink =
+    affiliateCodeResponse?.success && affiliateCodeResponse.data
+      ? generateAffiliateLink(affiliateCodeResponse.data)
+      : ''
   const [keyword, setKeyword] = useState('')
   const [filter, setFilter] = useState('')
   const [usersPage, setUsersPage] = useState(1)
@@ -704,6 +718,40 @@ export function Affiliate() {
           {t('My direct subordinates')}
         </SectionPageLayout.Title>
         <SectionPageLayout.Content>
+          <div className='mb-4 flex min-w-0 items-center gap-2 rounded-md border px-3 py-2'>
+            <span className='shrink-0 text-xs font-medium'>
+              {t('Referral link')}
+            </span>
+            <Input
+              value={affiliateLink}
+              readOnly
+              aria-label={t('Referral link')}
+              placeholder={
+                affiliateLinkLoading
+                  ? t('Loading...')
+                  : t('Referral link unavailable')
+              }
+              className='h-8 min-w-0 flex-1 font-mono text-xs'
+            />
+            {affiliateLink ? (
+              <CopyButton
+                value={affiliateLink}
+                variant='outline'
+                className='size-8 shrink-0'
+                tooltip={t('Copy referral link')}
+                aria-label={t('Copy referral link')}
+              />
+            ) : (
+              <Button
+                variant='outline'
+                size='sm'
+                disabled
+                className='h-8 shrink-0'
+              >
+                {t('Copy')}
+              </Button>
+            )}
+          </div>
           {isRoot && (
             <Tabs
               value={activeTab}
@@ -1311,7 +1359,172 @@ export function Affiliate() {
                   {t('Search')}
                 </Button>
               </div>
-              <div className='mb-4 rounded-md border p-3'>
+              <div className='hidden overflow-auto rounded-md border lg:block'>
+                <table className='w-full min-w-[1320px] text-sm'>
+                  <thead>
+                    <tr className='border-b text-left'>
+                      <th className='p-3'>{t('User ID')}</th>
+                      <th className='p-3'>{t('Username')}</th>
+                      <th>{t('Subordinate remark')}</th>
+                      <th>{t('Status')}</th>
+                      <th>{t('Quota')}</th>
+                      <th>{t('Consumption')}</th>
+                      <th>{t('Group')}</th>
+                      <th>{t('Role')}</th>
+                      <th>{t('Invitation information')}</th>
+                      <th>{t('Created at')}</th>
+                      <th>{t('Last login')}</th>
+                      <th>{t('Actions')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>{tableBody}</tbody>
+                </table>
+              </div>
+              <div className='space-y-3 lg:hidden'>
+                {isLoading && (
+                  <div className='text-muted-foreground rounded-md border p-6 text-center'>
+                    {t('Loading...')}
+                  </div>
+                )}
+                {!isLoading && users.length === 0 && (
+                  <div className='text-muted-foreground rounded-md border p-6 text-center'>
+                    {t('No direct subordinates')}
+                  </div>
+                )}
+                {!isLoading &&
+                  users.length > 0 &&
+                  users.map((user) => (
+                    <article
+                      key={user.id}
+                      className='space-y-3 rounded-lg border p-3'
+                    >
+                      <div className='flex items-start justify-between gap-3'>
+                        <div className='min-w-0'>
+                          <div className='font-semibold break-all'>
+                            {user.display_name || user.username}
+                          </div>
+                          <div className='text-muted-foreground text-xs break-all'>
+                            {user.display_name && `${user.username} · `}
+                            {t('User ID')}: {user.id}
+                          </div>
+                        </div>
+                        <span className='shrink-0 rounded-full border px-2 py-1 text-xs'>
+                          {user.status === 1 ? t('Enabled') : t('Disabled')}
+                        </span>
+                      </div>
+                      <div className='grid grid-cols-2 gap-2'>
+                        <div className='bg-muted/40 rounded-md p-2'>
+                          <div className='text-muted-foreground text-xs'>
+                            {t('Quota')}
+                          </div>
+                          <div className='font-medium'>
+                            {formatQuota(user.quota)}
+                          </div>
+                        </div>
+                        <div className='bg-muted/40 rounded-md p-2'>
+                          <div className='text-muted-foreground text-xs'>
+                            {t('Consumption')}
+                          </div>
+                          <Button
+                            variant='ghost'
+                            size='sm'
+                            className='h-auto p-0 font-medium'
+                            onClick={() =>
+                              setDialog({ type: 'consumption', user })
+                            }
+                          >
+                            {formatQuota(user.used_quota)}
+                            <BarChart3 className='ml-1 size-4' />
+                          </Button>
+                        </div>
+                      </div>
+                      <div className='text-sm break-all'>
+                        <span className='text-muted-foreground'>
+                          {t('Group')}:
+                        </span>{' '}
+                        {user.group || '-'}
+                      </div>
+                      <button
+                        type='button'
+                        className='bg-muted/30 hover:bg-muted/60 flex w-full items-start justify-between gap-2 rounded-md p-2 text-left text-sm'
+                        onClick={() => openRemark(user)}
+                      >
+                        <span className='min-w-0'>
+                          <span className='text-muted-foreground block text-xs'>
+                            {t('Subordinate remark')}
+                          </span>
+                          <span className='block break-words'>
+                            {user.sales_remark || '-'}
+                          </span>
+                        </span>
+                        <Pencil className='mt-0.5 size-4 shrink-0' />
+                      </button>
+                      <div className='grid grid-cols-2 gap-x-3 gap-y-1 text-xs'>
+                        <div>
+                          <span className='text-muted-foreground'>
+                            {t('Role')}:
+                          </span>{' '}
+                          {user.role}
+                        </div>
+                        <div>
+                          <span className='text-muted-foreground'>
+                            {t('Invitation information')}:
+                          </span>{' '}
+                          {t('{{count}} invited', { count: user.aff_count })}
+                        </div>
+                        <div className='col-span-2'>
+                          <span className='text-muted-foreground'>
+                            {t('Created at')}:
+                          </span>{' '}
+                          {new Date(user.created_at * 1000).toLocaleString()}
+                        </div>
+                        <div className='col-span-2'>
+                          <span className='text-muted-foreground'>
+                            {t('Last login')}:
+                          </span>{' '}
+                          {user.last_login_at
+                            ? new Date(
+                                user.last_login_at * 1000
+                              ).toLocaleString()
+                            : '-'}
+                        </div>
+                      </div>
+                      {renderUserActions(user, true)}
+                    </article>
+                  ))}
+              </div>
+              {usersTotal > AFFILIATE_USER_PAGE_SIZE && (
+                <div className='mt-4 flex flex-wrap items-center justify-between gap-2'>
+                  <span className='text-muted-foreground text-sm'>
+                    {t('Page {{current}} of {{total}}', {
+                      current: usersPage,
+                      total: usersPageCount,
+                    })}{' '}
+                    · {t('{{count}} records', { count: usersTotal })}
+                  </span>
+                  <div className='flex gap-2'>
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      disabled={usersPage <= 1}
+                      onClick={() => setUsersPage((page) => page - 1)}
+                    >
+                      <ChevronLeft />
+                      {t('Previous page')}
+                    </Button>
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      disabled={usersPage >= usersPageCount}
+                      onClick={() => setUsersPage((page) => page + 1)}
+                    >
+                      {t('Next page')}
+                      <ChevronRight />
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <div className='mt-5 mb-4 rounded-md border p-3'>
                 <div className='mb-2 font-medium'>
                   {t('Settlement applications')}
                   {isRoot && (
@@ -1544,171 +1757,6 @@ export function Affiliate() {
                       size='sm'
                       disabled={settlementsPage >= settlementsPageCount}
                       onClick={() => setSettlementsPage((page) => page + 1)}
-                    >
-                      {t('Next page')}
-                      <ChevronRight />
-                    </Button>
-                  </div>
-                </div>
-              )}
-              <div className='hidden overflow-auto rounded-md border lg:block'>
-                <table className='w-full min-w-[1320px] text-sm'>
-                  <thead>
-                    <tr className='border-b text-left'>
-                      <th className='p-3'>{t('User ID')}</th>
-                      <th className='p-3'>{t('Username')}</th>
-                      <th>{t('Subordinate remark')}</th>
-                      <th>{t('Status')}</th>
-                      <th>{t('Quota')}</th>
-                      <th>{t('Consumption')}</th>
-                      <th>{t('Group')}</th>
-                      <th>{t('Role')}</th>
-                      <th>{t('Invitation information')}</th>
-                      <th>{t('Created at')}</th>
-                      <th>{t('Last login')}</th>
-                      <th>{t('Actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>{tableBody}</tbody>
-                </table>
-              </div>
-              <div className='space-y-3 lg:hidden'>
-                {isLoading && (
-                  <div className='text-muted-foreground rounded-md border p-6 text-center'>
-                    {t('Loading...')}
-                  </div>
-                )}
-                {!isLoading && users.length === 0 && (
-                  <div className='text-muted-foreground rounded-md border p-6 text-center'>
-                    {t('No direct subordinates')}
-                  </div>
-                )}
-                {!isLoading &&
-                  users.length > 0 &&
-                  users.map((user) => (
-                    <article
-                      key={user.id}
-                      className='space-y-3 rounded-lg border p-3'
-                    >
-                      <div className='flex items-start justify-between gap-3'>
-                        <div className='min-w-0'>
-                          <div className='font-semibold break-all'>
-                            {user.display_name || user.username}
-                          </div>
-                          <div className='text-muted-foreground text-xs break-all'>
-                            {user.display_name && `${user.username} · `}
-                            {t('User ID')}: {user.id}
-                          </div>
-                        </div>
-                        <span className='shrink-0 rounded-full border px-2 py-1 text-xs'>
-                          {user.status === 1 ? t('Enabled') : t('Disabled')}
-                        </span>
-                      </div>
-                      <div className='grid grid-cols-2 gap-2'>
-                        <div className='bg-muted/40 rounded-md p-2'>
-                          <div className='text-muted-foreground text-xs'>
-                            {t('Quota')}
-                          </div>
-                          <div className='font-medium'>
-                            {formatQuota(user.quota)}
-                          </div>
-                        </div>
-                        <div className='bg-muted/40 rounded-md p-2'>
-                          <div className='text-muted-foreground text-xs'>
-                            {t('Consumption')}
-                          </div>
-                          <Button
-                            variant='ghost'
-                            size='sm'
-                            className='h-auto p-0 font-medium'
-                            onClick={() =>
-                              setDialog({ type: 'consumption', user })
-                            }
-                          >
-                            {formatQuota(user.used_quota)}
-                            <BarChart3 className='ml-1 size-4' />
-                          </Button>
-                        </div>
-                      </div>
-                      <div className='text-sm break-all'>
-                        <span className='text-muted-foreground'>
-                          {t('Group')}:
-                        </span>{' '}
-                        {user.group || '-'}
-                      </div>
-                      <button
-                        type='button'
-                        className='bg-muted/30 hover:bg-muted/60 flex w-full items-start justify-between gap-2 rounded-md p-2 text-left text-sm'
-                        onClick={() => openRemark(user)}
-                      >
-                        <span className='min-w-0'>
-                          <span className='text-muted-foreground block text-xs'>
-                            {t('Subordinate remark')}
-                          </span>
-                          <span className='block break-words'>
-                            {user.sales_remark || '-'}
-                          </span>
-                        </span>
-                        <Pencil className='mt-0.5 size-4 shrink-0' />
-                      </button>
-                      <div className='grid grid-cols-2 gap-x-3 gap-y-1 text-xs'>
-                        <div>
-                          <span className='text-muted-foreground'>
-                            {t('Role')}:
-                          </span>{' '}
-                          {user.role}
-                        </div>
-                        <div>
-                          <span className='text-muted-foreground'>
-                            {t('Invitation information')}:
-                          </span>{' '}
-                          {t('{{count}} invited', { count: user.aff_count })}
-                        </div>
-                        <div className='col-span-2'>
-                          <span className='text-muted-foreground'>
-                            {t('Created at')}:
-                          </span>{' '}
-                          {new Date(user.created_at * 1000).toLocaleString()}
-                        </div>
-                        <div className='col-span-2'>
-                          <span className='text-muted-foreground'>
-                            {t('Last login')}:
-                          </span>{' '}
-                          {user.last_login_at
-                            ? new Date(
-                                user.last_login_at * 1000
-                              ).toLocaleString()
-                            : '-'}
-                        </div>
-                      </div>
-                      {renderUserActions(user, true)}
-                    </article>
-                  ))}
-              </div>
-              {usersTotal > AFFILIATE_USER_PAGE_SIZE && (
-                <div className='mt-4 flex flex-wrap items-center justify-between gap-2'>
-                  <span className='text-muted-foreground text-sm'>
-                    {t('Page {{current}} of {{total}}', {
-                      current: usersPage,
-                      total: usersPageCount,
-                    })}{' '}
-                    · {t('{{count}} records', { count: usersTotal })}
-                  </span>
-                  <div className='flex gap-2'>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      disabled={usersPage <= 1}
-                      onClick={() => setUsersPage((page) => page - 1)}
-                    >
-                      <ChevronLeft />
-                      {t('Previous page')}
-                    </Button>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      disabled={usersPage >= usersPageCount}
-                      onClick={() => setUsersPage((page) => page + 1)}
                     >
                       {t('Next page')}
                       <ChevronRight />

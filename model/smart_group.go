@@ -39,6 +39,34 @@ type SmartGroup struct {
 
 type SmartGroupMap map[string]SmartGroup
 
+// TargetPricingGroups returns every possible destination, including both
+// branches of secondary routes. Model discovery has no task body to route.
+func (group SmartGroup) TargetPricingGroups() []string {
+	targets := []string{group.DefaultGroup}
+	if group.DefaultPresence != nil {
+		targets = []string{group.DefaultPresence.PresentGroup, group.DefaultPresence.AbsentGroup}
+	}
+	for _, route := range group.Routes {
+		if route.Presence != nil {
+			targets = append(targets, route.Presence.PresentGroup, route.Presence.AbsentGroup)
+		} else {
+			targets = append(targets, route.Group)
+		}
+	}
+	unique := make(map[string]struct{}, len(targets))
+	for _, target := range targets {
+		if target != "" {
+			unique[target] = struct{}{}
+		}
+	}
+	result := make([]string, 0, len(unique))
+	for target := range unique {
+		result = append(result, target)
+	}
+	sort.Strings(result)
+	return result
+}
+
 func GetSmartGroups() SmartGroupMap {
 	common.OptionMapRWMutex.RLock()
 	raw := common.OptionMap[SmartGroupsOption]
