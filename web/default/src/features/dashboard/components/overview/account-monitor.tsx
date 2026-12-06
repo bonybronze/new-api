@@ -20,10 +20,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeftRight,
   Check,
-  CircleUserRound,
   Eye,
   EyeOff,
-  Link2,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -31,7 +29,6 @@ import {
   WalletCards,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { useTranslation } from '@/hooks/use-user-display-translation'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -45,6 +42,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { saveUserId } from '@/features/auth/lib/storage'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 import { api, getSelf } from '@/lib/api'
 import { formatQuota } from '@/lib/user-display-format'
 import { useAuthStore } from '@/stores/auth-store'
@@ -176,24 +174,24 @@ export function AccountMonitor() {
 
   return (
     <section
-      className='bg-card overflow-hidden rounded-xl border shadow-xs'
+      className='bg-card flex flex-col overflow-hidden rounded-xl border shadow-xs xl:flex-row xl:items-center'
       aria-labelledby='account-monitor-title'
     >
-      <div className='flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5'>
+      <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 xl:order-last xl:justify-end xl:border-b-0 xl:border-l'>
         <div className='flex min-w-0 items-center gap-3'>
-          <span className='bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg'>
+          <span
+            className='bg-primary/10 text-primary flex size-7 shrink-0 items-center justify-center rounded-lg'
+            title={t('Account balance monitor')}
+          >
             <WalletCards className='size-4' aria-hidden='true' />
           </span>
-          <div className='min-w-0'>
+          <div className='min-w-0 xl:sr-only'>
             <h2 id='account-monitor-title' className='text-sm font-semibold'>
               {t('Account balance monitor')}
             </h2>
-            <p className='text-muted-foreground text-xs'>
-              {t('Check both balances and switch the active account')}
-            </p>
           </div>
         </div>
-        <div className='flex flex-wrap items-center justify-end gap-x-3 gap-y-1'>
+        <div className='flex flex-wrap items-center justify-end gap-2'>
           <div className='text-muted-foreground text-right text-[10px] leading-relaxed sm:text-[11px]'>
             {linkedAccount.dataUpdatedAt > 0 && (
               <>
@@ -248,24 +246,22 @@ export function AccountMonitor() {
       </div>
 
       {accounts.length > 0 ? (
-        <div className='grid divide-y md:grid-cols-2 md:divide-x md:divide-y-0'>
+        <div className='grid min-w-0 flex-1 divide-y md:grid-cols-2 md:divide-x md:divide-y-0'>
           {accounts.map((account) => {
             const active = account.id === currentUser?.id
             return (
               <div
                 key={account.id}
-                className='flex min-w-0 flex-col gap-4 p-4 sm:p-5'
+                className='flex min-w-0 items-center justify-between gap-3 px-3 py-2.5'
               >
-                <div className='flex items-start justify-between gap-3'>
+                <div className='flex min-w-0 items-start justify-between gap-3'>
                   <div className='flex min-w-0 items-center gap-3'>
-                    <span
-                      className={`flex size-10 shrink-0 items-center justify-center rounded-full ${active ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}
-                    >
-                      <CircleUserRound className='size-5' aria-hidden='true' />
-                    </span>
                     <div className='min-w-0'>
                       <div className='flex flex-wrap items-center gap-2'>
-                        <span className='truncate text-sm font-semibold'>
+                        <span
+                          className='truncate text-sm font-semibold'
+                          title={account.display_name || account.username}
+                        >
                           {account.display_name || account.username}
                         </span>
                         <span
@@ -281,31 +277,37 @@ export function AccountMonitor() {
                             : t('Read-only monitor')}
                         </span>
                       </div>
-                      <div className='text-muted-foreground truncate text-xs'>
+                      <div
+                        className='text-muted-foreground truncate text-xs'
+                        title={account.username}
+                      >
                         @{account.username}
                       </div>
                     </div>
                   </div>
                 </div>
-                <div className='flex flex-wrap items-end justify-between gap-3'>
+                <div className='flex shrink-0 items-center gap-2'>
                   <div>
-                    <div className='text-muted-foreground mb-1 text-xs'>
+                    <div className='text-muted-foreground text-[10px]'>
                       {t('Balance')}
                     </div>
-                    <div className='font-mono text-2xl font-semibold tabular-nums'>
+                    <div className='font-mono text-lg font-semibold tabular-nums'>
                       {formatQuota(Number(account.quota) || 0)}
                     </div>
                   </div>
                   {!active && (
                     <Button
-                      size='sm'
+                      size='icon-sm'
+                      title={t('Switch to this account')}
+                      aria-label={
+                        switchAccount.isPending
+                          ? t('Switching...')
+                          : t('Switch to this account')
+                      }
                       onClick={() => switchAccount.mutate()}
                       disabled={switchAccount.isPending}
                     >
                       <ArrowLeftRight data-icon='inline-start' />
-                      {switchAccount.isPending
-                        ? t('Switching...')
-                        : t('Switch to this account')}
                     </Button>
                   )}
                 </div>
@@ -313,17 +315,14 @@ export function AccountMonitor() {
             )
           })}
           {!secondary && (
-            <div className='bg-muted/20 flex min-h-40 flex-col items-center justify-center p-5 text-center md:border-l-0'>
-              <span className='bg-muted text-muted-foreground mb-2 flex size-9 items-center justify-center rounded-full'>
-                <Link2 className='size-4' />
-              </span>
-              <p className='text-sm font-medium'>
+            <div
+              className='bg-muted/20 flex items-center justify-center px-3 py-2.5 text-center'
+              title={t(
+                'Link a second account to view its live balance here. Only the active account can use other pages.'
+              )}
+            >
+              <p className='text-muted-foreground text-xs'>
                 {t('Monitor another account')}
-              </p>
-              <p className='text-muted-foreground mt-1 max-w-xs text-xs leading-relaxed'>
-                {t(
-                  'Link a second account to view its live balance here. Only the active account can use other pages.'
-                )}
               </p>
             </div>
           )}

@@ -39,6 +39,7 @@ import { ModelsChartPreferences } from './components/models/models-chart-prefere
 import { ModelsFilter } from './components/models/models-filter-dialog'
 import { PendingApprovals } from './components/models/pending-approvals'
 import { OverviewDashboard } from './components/overview/overview-dashboard'
+import { AccountMonitor } from './components/overview/account-monitor'
 import { DEFAULT_TIME_GRANULARITY } from './constants'
 import {
   buildDefaultDashboardFilters,
@@ -299,6 +300,7 @@ export function Dashboard() {
       <SectionPageLayout.Content>
         {(activeSection === 'overview' || activeSection === 'models') && <UserCurrencyNote />}
         <div className='space-y-3 sm:space-y-4'>
+          {activeSection === 'models' && <AccountMonitor />}
           {activeSection !== 'overview' && (
             <div className='flex flex-wrap items-center justify-between gap-1.5 sm:gap-2'>
               {showSectionTabs ? (
