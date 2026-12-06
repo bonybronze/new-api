@@ -18,12 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Label } from '@/components/ui/label'
-import { formatQuota, formatCompactNumber } from '@/lib/format'
+import { formatQuota, formatCompactNumber } from '@/lib/user-display-format'
 
 import { getUserInfo } from '../../api'
 import type { UserInfo } from '../../types'

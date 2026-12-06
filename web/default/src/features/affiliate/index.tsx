@@ -17,7 +17,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 import { toast } from 'sonner'
 
 import { CopyButton } from '@/components/copy-button'
@@ -40,7 +40,11 @@ import type { User } from '@/features/users/types'
 import { getAffiliateCode } from '@/features/wallet/api'
 import { generateAffiliateLink } from '@/features/wallet/lib/affiliate'
 import { api } from '@/lib/api'
-import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
+import { formatQuota, parseQuotaFromDollars } from '@/lib/user-display-format'
+import { formatQuota as formatSettlementQuota } from '@/lib/format'
+import { getCurrencyLabel as getSettlementCurrencyLabel } from '@/lib/currency'
+import { isUserUSDDisplay } from '@/lib/user-display-currency'
+import { UserCurrencyNote } from '@/components/user-currency-note'
 import { useAuthStore } from '@/stores/auth-store'
 
 type AffiliateUser = {
@@ -718,6 +722,7 @@ export function Affiliate() {
           {t('My direct subordinates')}
         </SectionPageLayout.Title>
         <SectionPageLayout.Content>
+          <UserCurrencyNote />
           <div className='mb-4 flex min-w-0 items-center gap-2 rounded-md border px-3 py-2'>
             <span className='shrink-0 text-xs font-medium'>
               {t('Referral link')}
@@ -1921,7 +1926,9 @@ export function Affiliate() {
               ))}
               <div className='flex justify-between pt-2 font-semibold'>
                 <span>{t('Total')}</span>
-                <span>{formatQuota(selectedSettlement.total_commission)}</span>
+                <span>{formatQuota(selectedSettlement.total_commission)}
+                  {isUserUSDDisplay() && <span className='block text-xs text-muted-foreground'>{t('Settlement amount (CNY)')}: {formatSettlementQuota(selectedSettlement.total_commission)}</span>}
+                </span>
               </div>
             </div>
             {(selectedSettlement.payment_type ||
@@ -2006,7 +2013,7 @@ export function Affiliate() {
         }
       >
         <div className='space-y-2'>
-          <label className='text-sm font-medium'>{t('Transfer amount')}</label>
+          <label className='text-sm font-medium'>{t('Transfer amount')} ({getSettlementCurrencyLabel()})</label>
           <Input
             type='number'
             min='0'
@@ -2075,6 +2082,7 @@ export function Affiliate() {
               ))}
               <div className='pt-2 text-right font-semibold'>
                 {t('Total')}: {formatQuota(settlementPreview.total_commission)}
+                {isUserUSDDisplay() && <p className='text-muted-foreground text-xs'>{t('Settlement amount (CNY)')}: {formatSettlementQuota(settlementPreview.total_commission)}</p>}
               </div>
             </div>
           ) : (

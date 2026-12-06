@@ -6,6 +6,10 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "User-facing USD/CNY display rate": "Taux d’affichage USD/CNY pour les utilisateurs",
+    "CNY per USD. Non-Chinese user pages show CNY amounts divided by this rate in USD. Display only; billing, payments and settlements are unchanged.": "CNY pour 1 USD. Hors chinois simplifié, les montants CNY sont divisés par ce taux pour être affichés en USD. La facturation, les paiements et les règlements restent inchangés.",
+    "USD display only · 1 USD = {{rate}} CNY. Billing and payments are unchanged.": "Affichage USD uniquement · 1 USD = {{rate}} CNY. Facturation et paiements inchangés.",
+    "Settlement amount (CNY)": "Montant du règlement (CNY)",
     "Price per 1M tokens.": "Prix par million de tokens.",
     "Price per 1M input tokens.": "Prix par million de tokens d’entrée.",
     "Price per request, regardless of tokens used.": "Prix par requête, quel que soit le nombre de tokens utilisés.",

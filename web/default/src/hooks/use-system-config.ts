@@ -45,6 +45,7 @@ interface StatusApiResponse {
     quota_display_type?: CurrencyDisplayType
     quota_per_unit?: number
     usd_exchange_rate?: number
+    frontend_usd_cny_exchange_rate?: number
     custom_currency_symbol?: string
     custom_currency_exchange_rate?: number
   }
@@ -72,6 +73,7 @@ export function mapStatusDataToConfig(
     DEFAULT_CURRENCY_CONFIG.quotaDisplayType
 
   const currency: CurrencyConfig = {
+    frontendUsdCnyExchangeRate: toNumber(data.frontend_usd_cny_exchange_rate, 6.7),
     displayInCurrency:
       data.display_in_currency ?? DEFAULT_CURRENCY_CONFIG.displayInCurrency,
     quotaDisplayType,

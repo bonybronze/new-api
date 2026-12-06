@@ -18,11 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 
 import { Skeleton } from '@/components/ui/skeleton'
 import { useIsRoot } from '@/hooks/use-root'
-import { formatLogQuota } from '@/lib/format'
+import { formatLogQuota } from '@/lib/user-display-format'
 import { cn } from '@/lib/utils'
 
 import { getLogStats, getUserLogStats } from '../api'

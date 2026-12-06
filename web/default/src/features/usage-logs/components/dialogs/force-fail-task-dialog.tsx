@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle } from 'lucide-react'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 import { toast } from 'sonner'
 
 import {
@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { formatLogQuota } from '@/lib/format'
+import { formatLogQuota } from '@/lib/user-display-format'
 
 import { TASK_STATUS } from '../../constants'
 import { forceFailTask } from '../../task-api'

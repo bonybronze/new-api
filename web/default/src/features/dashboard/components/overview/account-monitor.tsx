@@ -31,7 +31,7 @@ import {
   WalletCards,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -46,7 +46,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { saveUserId } from '@/features/auth/lib/storage'
 import { api, getSelf } from '@/lib/api'
-import { formatQuota } from '@/lib/format'
+import { formatQuota } from '@/lib/user-display-format'
 import { useAuthStore } from '@/stores/auth-store'
 
 interface MonitorAccount {

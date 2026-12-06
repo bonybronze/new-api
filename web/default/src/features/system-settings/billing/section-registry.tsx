@@ -98,6 +98,8 @@ const BILLING_SECTIONS = [
               settings['general_setting.custom_currency_symbol'] ?? '¤',
             custom_currency_exchange_rate:
               settings['general_setting.custom_currency_exchange_rate'] ?? 1,
+            frontend_usd_cny_exchange_rate:
+              settings['general_setting.frontend_usd_cny_exchange_rate'] ?? 6.7,
           },
         }}
       />

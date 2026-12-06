@@ -66,7 +66,8 @@ export function useFilters(models: PricingModel[], route: MarketplaceRoute) {
   const tokenUnit: TokenUnit =
     filterState.tokenUnit === 'K' ? 'K' : DEFAULT_TOKEN_UNIT
   const viewMode = normalizeViewMode(filterState.view)
-  const showRechargePrice = filterState.rechargePrice === true
+  // Legacy rechargePrice URL parameters no longer alter marketplace pricing.
+  const showRechargePrice = false
 
   const updateFilters = useCallback((updates: Record<string, unknown>) => {
     setFilterState((prev) => {

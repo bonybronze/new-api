@@ -3,6 +3,7 @@ package controller
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -140,6 +141,12 @@ func UpdateOption(c *gin.Context) {
 		option.Value = fmt.Sprintf("%v", option.Value)
 	}
 	switch option.Key {
+	case "general_setting.frontend_usd_cny_exchange_rate":
+		rate, err := strconv.ParseFloat(option.Value.(string), 64)
+		if err != nil || rate <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
+			common.ApiErrorMsg(c, "Exchange rate must be a finite number greater than 0")
+			return
+		}
 	case model.SmartGroupsOption:
 		if c.GetInt("role") != common.RoleRootUser {
 			common.ApiErrorMsg(c, "root permission required")

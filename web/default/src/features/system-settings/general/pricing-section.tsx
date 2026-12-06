@@ -65,6 +65,7 @@ const createPricingSchema = (t: (key: string) => string) =>
       DisplayInCurrencyEnabled: z.boolean(),
       DisplayTokenStatEnabled: z.boolean(),
       general_setting: z.object({
+        frontend_usd_cny_exchange_rate: z.coerce.number().finite().positive(t('Exchange rate must be greater than 0')),
         quota_display_type: z.enum(['USD', 'CNY', 'TOKENS', 'CUSTOM']),
         custom_currency_symbol: z.string().max(8).optional(),
         custom_currency_exchange_rate: z.coerce
@@ -260,6 +261,24 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
               />
             )}
 
+            {displayType === 'CNY' && (
+              <FormField
+                control={form.control}
+                name='general_setting.frontend_usd_cny_exchange_rate'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('User-facing USD/CNY display rate')}</FormLabel>
+                    <FormControl>
+                      <Input type='number' step='0.01' min='0.0001' {...safeNumberFieldProps(field)} />
+                    </FormControl>
+                    <FormDescription>
+                      {t('CNY per USD. Non-Chinese user pages show CNY amounts divided by this rate in USD. Display only; billing, payments and settlements are unchanged.')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             {displayType === 'CUSTOM' && (
               <div className='grid gap-4 sm:grid-cols-2'>
                 <FormField

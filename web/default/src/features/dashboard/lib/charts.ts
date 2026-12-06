@@ -25,6 +25,7 @@ import type {
   ProcessedUserChartData,
 } from '@/features/dashboard/types'
 import { getCurrencyDisplay } from '@/lib/currency'
+import { getCurrencyDisplay as getUserCurrencyDisplay } from '@/lib/user-display-currency'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
 
 type TFunction = (key: string) => string
@@ -50,8 +51,8 @@ export function getDashboardChartColors(domainLength: number): string[] {
   )
 }
 
-function renderQuotaCompat(rawQuota: number, digits = 4): string {
-  const { config, meta } = getCurrencyDisplay()
+function renderQuotaCompat(rawQuota: number, digits = 4, userDisplay = false): string {
+  const { config, meta } = userDisplay ? getUserCurrencyDisplay() : getCurrencyDisplay()
   if (meta.kind === 'tokens') return rawQuota.toLocaleString()
   const usd = rawQuota / config.quotaPerUnit
   const rate = 'exchangeRate' in meta ? meta.exchangeRate : 1
@@ -78,8 +79,8 @@ export function processChartData(
 
   const formatInt = (value: number) =>
     Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value)
-  const formatQuotaValue = (value: number) => renderQuotaCompat(value, 4)
-  const formatQuotaTotal = (value: number) => renderQuotaCompat(value, 2)
+  const formatQuotaValue = (value: number) => renderQuotaCompat(value, 4, true)
+  const formatQuotaTotal = (value: number) => renderQuotaCompat(value, 2, true)
 
   const MAX_TOOLTIP_MODELS = 15
   const isOtherTooltipKey = (key: string) =>
@@ -221,8 +222,9 @@ export function processChartData(
     }
   }
 
-  const { config } = getCurrencyDisplay()
-  const quotaPerUnit = config.quotaPerUnit
+  const { config, meta } = getUserCurrencyDisplay()
+  const displayRate = 'exchangeRate' in meta ? meta.exchangeRate : config.quotaPerUnit
+  const quotaPerUnit = config.quotaPerUnit / displayRate
 
   // Aggregate all metrics by time and model
   const timeModelMap = new Map<
@@ -532,6 +534,7 @@ export function processChartData(
     spec_line: {
       type: 'bar',
       data: [{ id: 'barData', values: lineValues }],
+      axes: [{ orient: 'left', title: { visible: true, text: 'symbol' in meta ? meta.symbol : tt('Tokens') } }],
       xField: 'Time',
       yField: 'Usage',
       seriesField: 'Model',
@@ -570,6 +573,7 @@ export function processChartData(
     spec_area: {
       type: 'area',
       data: [{ id: 'areaData', values: areaValues }],
+      axes: [{ orient: 'left', title: { visible: true, text: 'symbol' in meta ? meta.symbol : tt('Tokens') } }],
       xField: 'Time',
       yField: 'Usage',
       seriesField: 'Model',
@@ -618,6 +622,7 @@ export function processChartData(
     spec_group: {
       type: 'bar',
       data: [{ id: 'groupData', values: groupValues }],
+      axes: [{ orient: 'left', title: { visible: true, text: 'symbol' in meta ? meta.symbol : tt('Tokens') } }],
       xField: 'Time',
       yField: 'Usage',
       seriesField: 'Group',

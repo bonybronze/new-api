@@ -112,7 +112,7 @@ type ResolvedCurrencyFormatOptions = Omit<
   locale: Intl.LocalesArgument | undefined
 }
 
-type DisplayMeta =
+export type DisplayMeta =
   | {
       kind: 'currency'
       symbol: string
@@ -346,6 +346,16 @@ export function getCurrencyDisplay() {
   const config = getConfig()
   const meta = getDisplayMeta(config)
   return { config, meta }
+}
+
+// Explicit display context for read-only UI amounts. Does not change global settings.
+export function formatAmountForDisplay(
+  amount: number | null | undefined,
+  meta: DisplayMeta,
+  options?: CurrencyFormatOptions
+): string {
+  if (amount == null || !Number.isFinite(amount)) return '-'
+  return formatCurrencyValue(amount, mergeOptions(options), meta)
 }
 
 /**

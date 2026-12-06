@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { ChevronRight, Copy, Crown, Lock } from "lucide-react";
 import { memo } from "react";
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "@/hooks/use-user-display-translation";
 
 import { StatusBadge } from "@/components/status-badge";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";

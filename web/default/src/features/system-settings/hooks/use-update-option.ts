@@ -32,6 +32,7 @@ const STATUS_RELATED_KEYS = [
   'LogConsumeEnabled',
   'QuotaPerUnit',
   'USDExchangeRate',
+  'general_setting.frontend_usd_cny_exchange_rate',
   'DisplayInCurrencyEnabled',
   'DisplayTokenStatEnabled',
   'general_setting.quota_display_type',

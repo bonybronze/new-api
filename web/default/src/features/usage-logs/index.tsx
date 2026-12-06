@@ -21,6 +21,7 @@ import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
+import { UserCurrencyNote } from '@/components/user-currency-note'
 import type { NavGroup } from '@/components/layout/types'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CacheStatsDialog } from '@/features/system-settings/general/channel-affinity/cache-stats-dialog'
@@ -121,6 +122,7 @@ function UsageLogsContent() {
           <UsageExportButton />
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
+          {(activeCategory === 'common' || activeCategory === 'task') && <UserCurrencyNote />}
           <div className='flex h-full min-h-0 flex-col gap-4'>
             {showTaskSwitcher && (
               <Tabs value={activeCategory} onValueChange={handleSectionChange}>

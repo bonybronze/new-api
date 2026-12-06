@@ -31,7 +31,7 @@ import {
   Info,
   LogIn,
 } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 
 import { Dialog } from '@/components/dialog'
 import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
@@ -39,8 +39,8 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { DynamicPricingBreakdown } from '@/features/pricing/components/dynamic-pricing-breakdown'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { formatBillingCurrencyFromUSD } from '@/lib/currency'
-import { formatLogQuota, formatTokens, formatUseTime } from '@/lib/format'
+import { formatBillingCurrencyFromUSD } from '@/lib/user-display-currency'
+import { formatLogQuota, formatTokens, formatUseTime } from '@/lib/user-display-format'
 import { cn } from '@/lib/utils'
 
 import type { UsageLog } from '../../data/schema'

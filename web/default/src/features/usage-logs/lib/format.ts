@@ -23,7 +23,7 @@ import {
   parseTiersFromExpr,
   type ParsedTier,
 } from '@/features/pricing/lib/billing-expr'
-import { formatQuota } from '@/lib/format'
+import { formatQuota } from '@/lib/user-display-format'
 
 import type { UsageLog } from '../data/schema'
 import type { LogOtherData } from '../types'
