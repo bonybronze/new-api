@@ -18,11 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { useTranslation } from '@/hooks/use-user-display-translation'
 import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Label } from '@/components/ui/label'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 import { formatQuota, formatCompactNumber } from '@/lib/user-display-format'
 
 import { getUserInfo } from '../../api'
@@ -32,6 +32,15 @@ interface UserInfoDialogProps {
   userId: number | null
   open: boolean
   onOpenChange: (open: boolean) => void
+}
+
+function InfoItem({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className='space-y-1.5'>
+      <Label className='text-muted-foreground text-xs'>{label}</Label>
+      <div className='text-sm font-semibold'>{value}</div>
+    </div>
+  )
 }
 
 export function UserInfoDialog({
@@ -46,6 +55,7 @@ export function UserInfoDialog({
   const fetchUserInfo = useCallback(
     async (id: number) => {
       setIsLoading(true)
+      setUserInfo(null)
       try {
         const result = await getUserInfo(id)
         if (result.success) {
@@ -70,19 +80,6 @@ export function UserInfoDialog({
     }
   }, [open, userId, fetchUserInfo])
 
-  const InfoItem = ({
-    label,
-    value,
-  }: {
-    label: string
-    value: string | number
-  }) => (
-    <div className='space-y-1.5'>
-      <Label className='text-muted-foreground text-xs'>{label}</Label>
-      <div className='text-sm font-semibold'>{value}</div>
-    </div>
-  )
-
   return (
     <Dialog
       open={open}
@@ -95,11 +92,12 @@ export function UserInfoDialog({
       contentHeight='auto'
       bodyClassName='space-y-4'
     >
-      {isLoading ? (
+      {isLoading && (
         <div className='flex items-center justify-center py-8'>
           <Loader2 className='text-muted-foreground size-6 animate-spin' />
         </div>
-      ) : userInfo ? (
+      )}
+      {!isLoading && userInfo && (
         <div className='space-y-4 py-4'>
           {/* Basic Info */}
           <div className='grid grid-cols-2 gap-4'>
@@ -132,6 +130,28 @@ export function UserInfoDialog({
             />
             {userInfo.group && (
               <InfoItem label={t('User Group')} value={userInfo.group} />
+            )}
+          </div>
+
+          <div className='space-y-2'>
+            <Label className='text-muted-foreground text-xs'>
+              {t('Assigned private smart groups')}
+            </Label>
+            {userInfo.assigned_private_smart_groups?.length ? (
+              <div className='flex flex-wrap gap-1.5'>
+                {userInfo.assigned_private_smart_groups.map((name) => (
+                  <span
+                    key={name}
+                    className='bg-muted max-w-full rounded-md border px-2 py-1 text-xs font-medium break-words'
+                  >
+                    {name}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className='text-muted-foreground text-sm'>
+                {t('No private smart groups assigned')}
+              </p>
             )}
           </div>
 
@@ -188,7 +208,8 @@ export function UserInfoDialog({
             </div>
           )}
         </div>
-      ) : (
+      )}
+      {!isLoading && !userInfo && (
         <div className='text-muted-foreground py-8 text-center text-sm'>
           {t('No user information available')}
         </div>

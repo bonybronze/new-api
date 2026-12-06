@@ -404,6 +404,7 @@ export interface FetchLogsConfig {
 // ============================================================================
 
 export interface UserInfo {
+  assigned_private_smart_groups?: string[]
   id: number
   username: string
   display_name?: string

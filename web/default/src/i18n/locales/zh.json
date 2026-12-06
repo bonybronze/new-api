@@ -6,6 +6,8 @@
   "Example: Server maintenance, please try again later.": "例如：服务器网络升级，停机维护30分钟",
   "Failed to update channel pause state": "更新渠道暂停状态失败",
   "translation": {
+    "Assigned private smart groups": "已分配的非公开智能分组",
+    "No private smart groups assigned": "未分配非公开智能分组",
     "User-facing USD/CNY display rate": "用户前端美元和人民币显示汇率",
     "CNY per USD. Non-Chinese user pages show CNY amounts divided by this rate in USD. Display only; billing, payments and settlements are unchanged.": "1 美元对应的人民币金额。非简体中文用户页面将人民币金额除以此汇率显示为美元。仅用于展示，不改变扣费、支付和结算。",
     "USD display only · 1 USD = {{rate}} CNY. Billing and payments are unchanged.": "仅美元参考显示 · 1 USD = {{rate}} CNY，不影响扣费和支付。",

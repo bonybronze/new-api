@@ -6,6 +6,8 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Assigned private smart groups": "Назначенные закрытые смарт-группы",
+    "No private smart groups assigned": "Закрытые смарт-группы не назначены",
     "User-facing USD/CNY display rate": "Курс отображения USD/CNY для пользователей",
     "CNY per USD. Non-Chinese user pages show CNY amounts divided by this rate in USD. Display only; billing, payments and settlements are unchanged.": "CNY за 1 USD. В интерфейсах не на упрощённом китайском суммы CNY делятся на этот курс для отображения в USD. Списания, платежи и расчёты не меняются.",
     "USD display only · 1 USD = {{rate}} CNY. Billing and payments are unchanged.": "Только отображение USD · 1 USD = {{rate}} CNY. Списания и платежи не меняются.",

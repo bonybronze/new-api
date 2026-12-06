@@ -6,6 +6,8 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Assigned private smart groups": "Nhóm thông minh riêng tư được chỉ định",
+    "No private smart groups assigned": "Chưa được chỉ định nhóm thông minh riêng tư",
     "User-facing USD/CNY display rate": "Tỷ giá hiển thị USD/CNY cho người dùng",
     "CNY per USD. Non-Chinese user pages show CNY amounts divided by this rate in USD. Display only; billing, payments and settlements are unchanged.": "Số CNY cho 1 USD. Giao diện không dùng tiếng Trung giản thể chia số tiền CNY cho tỷ giá này để hiển thị USD. Chỉ đổi hiển thị, không đổi tính phí, thanh toán hay quyết toán.",
     "USD display only · 1 USD = {{rate}} CNY. Billing and payments are unchanged.": "Chỉ hiển thị USD · 1 USD = {{rate}} CNY. Tính phí và thanh toán không đổi.",

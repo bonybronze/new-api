@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -373,11 +374,20 @@ func GetUser(c *gin.Context) {
 	user.RestrictedPublicGroups = user.GetSetting().RestrictedPublicGroups
 	user.AuthorizedGroups = user.GetSetting().AuthorizedGroups
 	user.SmartGroupPricingGroups = user.GetSetting().SmartGroupPricingGroups
+	// Display-only membership summary; do not expose routing rules or other users.
+	assignedPrivateSmartGroups := make([]string, 0)
+	for name, group := range model.GetSmartGroups() {
+		if !group.IsUserSelectable() && group.CanBeSelectedBy(user.Id) {
+			assignedPrivateSmartGroups = append(assignedPrivateSmartGroups, name)
+		}
+	}
+	sort.Strings(assignedPrivateSmartGroups)
 	response := struct {
 		*model.User
-		InviterUsername     string `json:"inviter_username,omitempty"`
-		InviterDisplayName  string `json:"inviter_display_name,omitempty"`
-	}{User: user}
+		InviterUsername            string   `json:"inviter_username,omitempty"`
+		InviterDisplayName         string   `json:"inviter_display_name,omitempty"`
+		AssignedPrivateSmartGroups []string `json:"assigned_private_smart_groups"`
+	}{User: user, AssignedPrivateSmartGroups: assignedPrivateSmartGroups}
 	if user.InviterId > 0 {
 		var inviter struct {
 			Username    string
