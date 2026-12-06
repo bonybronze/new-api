@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
 import { useUpdateOption } from '../hooks/use-update-option'
+import { usePricingSymbol } from './use-pricing-symbol'
 
 const OPTION_KEY = 'tool_price_setting.prices'
 
@@ -95,6 +96,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
 }: ToolPriceSettingsProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
+  const symbol = usePricingSymbol()
   const [editMode, setEditMode] = useState<'visual' | 'json'>('visual')
   const [rows, setRows] = useState<ToolPriceRow[]>([])
   const [jsonText, setJsonText] = useState('')
@@ -198,7 +200,8 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
         <AlertDescription className='space-y-1 text-sm'>
           <div>
             {t(
-              'Configure per-tool unit prices ($/1K calls). Per-request models do not incur additional tool fees.'
+              'Configure per-tool unit prices ({{symbol}}/1K calls). Per-request models do not incur additional tool fees.',
+              { symbol }
             )}
           </div>
           <div>
@@ -274,7 +277,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
             },
             {
               id: 'price',
-              header: t('Price ($/1K calls)'),
+              header: t('Price ({{symbol}}/1K calls)', { symbol }),
               className: 'w-[200px]',
               cell: (row) => (
                 <Input

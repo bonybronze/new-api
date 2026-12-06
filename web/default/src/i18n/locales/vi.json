@@ -6,6 +6,11 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Price per 1M tokens.": "Giá cho 1 triệu token.",
+    "Price per 1M input tokens.": "Giá cho 1 triệu token đầu vào.",
+    "Price per request, regardless of tokens used.": "Giá mỗi yêu cầu, không phụ thuộc số token sử dụng.",
+    "Configure per-tool unit prices ({{symbol}}/1K calls). Per-request models do not incur additional tool fees.": "Cấu hình đơn giá công cụ ({{symbol}}/1.000 lượt gọi). Mô hình tính theo yêu cầu không thu thêm phí công cụ.",
+    "Price ({{symbol}}/1K calls)": "Giá ({{symbol}}/1.000 lượt gọi)",
     "Search users to add or remove": "Tìm người dùng để thêm hoặc xóa",
     "Copy smart group without assigned users": "Sao chép nhóm thông minh không kèm danh sách người dùng",
     "{{name}} (copy)": "{{name}} (bản sao)",

@@ -6,6 +6,11 @@
   "Example: Server maintenance, please try again later.": "例如：服务器网络升级，停机维护30分钟",
   "Failed to update channel pause state": "更新渠道暂停状态失败",
   "translation": {
+    "Price per 1M tokens.": "每 100 万 token 的价格。",
+    "Price per 1M input tokens.": "每 100 万输入 token 的价格。",
+    "Price per request, regardless of tokens used.": "每次请求的价格，与使用的 token 数量无关。",
+    "Configure per-tool unit prices ({{symbol}}/1K calls). Per-request models do not incur additional tool fees.": "配置各工具的单价（{{symbol}}/千次调用）。按次计费模型不额外收取工具费用。",
+    "Price ({{symbol}}/1K calls)": "价格（{{symbol}}/千次调用）",
     "Search users to add or remove": "搜索用户以添加或移除",
     "Copy smart group without assigned users": "复制智能分组（不复制用户名单）",
     "{{name}} (copy)": "{{name}}（副本）",

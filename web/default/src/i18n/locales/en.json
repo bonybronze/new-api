@@ -6,6 +6,11 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Price per 1M tokens.": "Price per 1M tokens.",
+    "Price per 1M input tokens.": "Price per 1M input tokens.",
+    "Price per request, regardless of tokens used.": "Price per request, regardless of tokens used.",
+    "Configure per-tool unit prices ({{symbol}}/1K calls). Per-request models do not incur additional tool fees.": "Configure per-tool unit prices ({{symbol}}/1K calls). Per-request models do not incur additional tool fees.",
+    "Price ({{symbol}}/1K calls)": "Price ({{symbol}}/1K calls)",
     "Search users to add or remove": "Search users to add or remove",
     "Copy smart group without assigned users": "Copy smart group without assigned users",
     "{{name}} (copy)": "{{name}} (copy)",
