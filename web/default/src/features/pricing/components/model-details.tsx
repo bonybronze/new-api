@@ -31,7 +31,6 @@ import {
   Timer,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useTranslation } from '@/hooks/use-user-display-translation'
 
 import { CopyButton } from '@/components/copy-button'
 import { StaticDataTable } from '@/components/data-table'
@@ -57,6 +56,7 @@ import {
   getSuccessRateTextClass,
 } from '@/features/performance-metrics/lib/format'
 import { useIsAdmin } from '@/hooks/use-admin'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 
@@ -862,9 +862,18 @@ function DoubaoVideoPricingSection(props: {
     props.usableGroup[activeGroup]?.smart_group_assigned
   const tokenUnitLabel = props.tokenUnit === 'K' ? '1K' : '1M'
   const savingsPercent = Math.round((1 - activeGroupRatio) * 10000) / 100
-  const baseTier = tiers[0]
+  const baseTier = tiers.find((tier) => tier.resolution === '720p') ?? tiers[0]
 
   if (!baseTier) return null
+
+  const baseResolutions = tiers
+    .filter(
+      (tier) =>
+        tier.without_video_ratio === baseTier.without_video_ratio &&
+        tier.with_video_ratio === baseTier.with_video_ratio
+    )
+    .map((tier) => tier.resolution)
+    .join(' / ')
 
   const formatOutputPrice = (resolutionRatio: number, groupRatio: number) =>
     formatDoubaoOutputPrice(
@@ -885,7 +894,8 @@ function DoubaoVideoPricingSection(props: {
             {t('Official original price')}
           </span>
           <span className='text-muted-foreground text-[11px]'>
-            480p / 720p · {t('Output price')} / {tokenUnitLabel} {t('tokens')}
+            {baseResolutions} · {t('Output price')} / {tokenUnitLabel}{' '}
+            {t('tokens')}
           </span>
         </div>
         <div className='mt-1.5 flex flex-wrap gap-x-6 gap-y-1 text-xs'>
