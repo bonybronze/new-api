@@ -66,6 +66,8 @@ func Distribute() func(c *gin.Context) {
 				return
 			}
 			common.SetContextKey(c, constant.ContextKeyUsingGroup, pricingGroup)
+			// Preserve submission metadata without changing the resolved billing group.
+			common.SetContextKey(c, constant.ContextKeyTaskSmartGroupName, tokenGroup)
 			common.SetContextKey(c, constant.ContextKeyTokenGroup, pricingGroup)
 		}
 		if ok {

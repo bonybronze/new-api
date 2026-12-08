@@ -188,6 +188,11 @@ export function useTaskLogsColumns(
           useUsageLogsContext()
         const log = row.original
         const displayName = log.username || String(log.user_id || '?')
+        const properties = log.properties as Record<string, unknown> | null
+        const smartGroupName =
+          properties && typeof properties.smart_group_name === 'string'
+            ? properties.smart_group_name
+            : ''
 
         return (
           <button
@@ -219,6 +224,14 @@ export function useTaskLogsColumns(
               {sensitiveVisible && log.display_name && (
                 <span className='text-muted-foreground/70 max-w-[160px] truncate text-xs'>
                   {log.display_name}
+                </span>
+              )}
+              {sensitiveVisible && smartGroupName && (
+                <span
+                  className='text-muted-foreground/70 max-w-[160px] truncate text-[11px]'
+                  title={`${t('Smart group')}: ${smartGroupName}`}
+                >
+                  {t('Smart group')}: {smartGroupName}
                 </span>
               )}
             </span>
