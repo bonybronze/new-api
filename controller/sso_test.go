@@ -252,6 +252,33 @@ func TestSSOTicketExpiredAndInvalidRedirectToLogin(t *testing.T) {
 	}
 }
 
+func TestConsumeSSOTicketAppliesAccountLanguage(t *testing.T) {
+	router, db := setupSSOControllerTest(t)
+	for index, testCase := range []struct {
+		setting string
+		want    string
+	}{
+		{`{"language":"zh"}`, "zh-CN"},
+		{`{"language":"zh-CN"}`, "zh-CN"},
+		{`{"language":"zh-TW"}`, "zh-TW"},
+		{`{"language":"en-US"}`, "en"},
+	} {
+		alice := &model.User{Id: index + 1, Username: fmt.Sprintf("alice%d", index), Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default", Setting: testCase.setting}
+		seedSSOUser(t, db, alice.Id, alice.Username, alice.Status)
+		require.NoError(t, db.Model(&model.User{}).Where("id = ?", alice.Id).Update("setting", alice.Setting).Error)
+		www := newTestClient(t, router)
+		www.login(t, alice)
+		created := www.createTicket(t, alice)
+		console := newTestClient(t, router)
+		response, err := console.http.Get(fmt.Sprintf("%s/api/sso/consume?ticket=%s", console.server.URL, created.Data.Ticket))
+		require.NoError(t, err)
+		body, err := io.ReadAll(response.Body)
+		require.NoError(t, err)
+		response.Body.Close()
+		assert.Contains(t, string(body), "localStorage.setItem('i18nextLng', "+strconv.Quote(testCase.want)+")", "setting %s", testCase.setting)
+	}
+}
+
 func TestConsumeSSOTicketHonorsRedirectWhitelist(t *testing.T) {
 	router, db := setupSSOControllerTest(t)
 	alice := &model.User{Id: 1, Username: "alice", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default"}

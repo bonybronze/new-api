@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"strconv"
@@ -58,6 +59,37 @@ func ssoRedirectPath(requested string) string {
 		return strings.TrimSpace(requested)
 	default:
 		return ssoConsolePath()
+	}
+}
+
+// ssoUserLanguage 从用户 setting JSON 中取界面语言并归一化到目标前端支持的
+// 值；空值或未知值不覆盖浏览器现有语言。
+func ssoUserLanguage(setting string) string {
+	var payload struct {
+		Language string `json:"language"`
+	}
+	if err := json.Unmarshal([]byte(setting), &payload); err != nil {
+		return ""
+	}
+	language := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(payload.Language), "_", "-"))
+	switch {
+	case language == "zh" || strings.HasPrefix(language, "zh-"):
+		if strings.Contains(language, "tw") || strings.Contains(language, "hk") || strings.Contains(language, "mo") || strings.Contains(language, "hant") {
+			return "zh-TW"
+		}
+		return "zh-CN"
+	case language == "en" || strings.HasPrefix(language, "en-"):
+		return "en"
+	case language == "fr" || strings.HasPrefix(language, "fr-"):
+		return "fr"
+	case language == "ru" || strings.HasPrefix(language, "ru-"):
+		return "ru"
+	case language == "ja" || strings.HasPrefix(language, "ja-"):
+		return "ja"
+	case language == "vi" || strings.HasPrefix(language, "vi-"):
+		return "vi"
+	default:
+		return ""
 	}
 }
 
@@ -156,9 +188,14 @@ func ssoBootstrapPage(user *model.User, redirectPath string) string {
 	escaped = strings.ReplaceAll(escaped, " ", `\u2028`)
 	escaped = strings.ReplaceAll(escaped, " ", `\u2029`)
 	uid := strconv.Itoa(user.Id)
+	language := ssoUserLanguage(user.Setting)
+	languageScript := ""
+	if language != "" {
+		languageScript = "localStorage.setItem('i18nextLng', " + strconv.Quote(language) + ");"
+	}
 	return "<!doctype html><html><head><meta charset=\"utf-8\"><title>Redirecting…</title></head><body>" +
 		"<script>try{localStorage.setItem('user', JSON.stringify(" + escaped + "));" +
-		"localStorage.setItem('uid', " + strconv.Quote(uid) + ");}catch(e){}" +
+		"localStorage.setItem('uid', " + strconv.Quote(uid) + ");" + languageScript + "}catch(e){}" +
 		"location.replace(" + strconv.Quote(redirectPath) + ");</script>" +
 		"<noscript><a href=\"" + redirectPath + "\">Continue</a></noscript></body></html>"
 }
