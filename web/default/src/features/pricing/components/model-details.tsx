@@ -862,7 +862,8 @@ function DoubaoVideoPricingSection(props: {
     props.usableGroup[activeGroup]?.smart_group_assigned
   const tokenUnitLabel = props.tokenUnit === 'K' ? '1K' : '1M'
   const savingsPercent = Math.round((1 - activeGroupRatio) * 10000) / 100
-  const baseTier = tiers.find((tier) => tier.resolution === '720p') ?? tiers[0]
+  const baseTier =
+    tiers.find((tier) => tier.without_video_ratio === 1) ?? tiers[0]
 
   if (!baseTier) return null
 
