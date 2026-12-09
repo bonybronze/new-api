@@ -694,6 +694,18 @@ func truncateBase64(s string) string {
 //  2. taskResult.TotalTokens > 0 → 按 token 重算
 //  3. 都不满足 → 保持预扣额度不变
 func settleTaskBillingOnComplete(ctx context.Context, adaptor TaskPollingAdaptor, task *model.Task, taskResult *relaycommon.TaskInfo) {
+	if bc := task.PrivateData.BillingContext; bc != nil && bc.HappyWanSecondBilling {
+		if taskResult.HappyWanUsage == nil || !taskResult.HappyWanUsage.Valid {
+			logger.LogWarn(ctx, fmt.Sprintf("task %s succeeded without complete HappyWan usage; keeping pre-consumed quota", task.TaskID))
+			return
+		}
+		if actualQuota := adaptor.AdjustBillingOnComplete(task, taskResult); actualQuota > 0 {
+			RecalculateTaskQuota(ctx, task, actualQuota, "HappyWan 按秒计费调账")
+		} else {
+			logger.LogWarn(ctx, fmt.Sprintf("task %s returned HappyWan usage that could not be priced; keeping pre-consumed quota", task.TaskID))
+		}
+		return
+	}
 	if bc := task.PrivateData.BillingContext; bc != nil && bc.ReferenceVideoTokenBilling {
 		if taskResult.TotalTokens <= 0 {
 			logger.LogWarn(ctx, fmt.Sprintf("任务 %s 成功但未返回 total_tokens，保留预扣额度", task.TaskID))

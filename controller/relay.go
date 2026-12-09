@@ -619,6 +619,14 @@ func RelayTask(c *gin.Context) {
 			ReferenceVideoTokenPrice:   relayInfo.PriceData.ModelRatio,
 			QuotaPerUnit:               common.QuotaPerUnit,
 		}
+		if relayInfo.ChannelType == constant.ChannelTypeHappyWan {
+			task.PrivateData.BillingContext.HappyWanSecondBilling = true
+			task.PrivateData.BillingContext.HappyWanResolution = relayInfo.HappyWanResolution
+			task.PrivateData.BillingContext.HappyWanInputPrice = relayInfo.HappyWanInputPrice
+			task.PrivateData.BillingContext.HappyWanOutputPrice = relayInfo.HappyWanOutputPrice
+			task.PrivateData.BillingContext.HappyWanPrices = relayInfo.HappyWanPrices
+			task.PrivateData.BillingContext.HappyWanUsdExchangeRate = relayInfo.HappyWanUsdExchangeRate
+		}
 		task.Quota = result.Quota
 		task.Data = result.TaskData
 		task.Action = relayInfo.Action
@@ -644,6 +652,14 @@ func respondTaskError(c *gin.Context, taskErr *dto.TaskError) {
 	// 已经携带了准确的原因，不能被覆盖。
 	if taskErr.StatusCode == http.StatusTooManyRequests && !taskErr.LocalError {
 		taskErr.Message = "当前分组上游负载已饱和，请稍后再试"
+	}
+	if c.Request.URL.Path == "/api/v1/services/aigc/video-generation/video-synthesis" {
+		c.JSON(taskErr.StatusCode, gin.H{
+			"code":       taskErr.Code,
+			"message":    taskErr.Message,
+			"request_id": fmt.Sprintf("newapi-%d", time.Now().UnixNano()),
+		})
+		return
 	}
 	c.JSON(taskErr.StatusCode, taskErr)
 }

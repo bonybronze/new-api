@@ -58,6 +58,7 @@ import {
 import { useIsAdmin } from '@/hooks/use-admin'
 import { useTranslation } from '@/hooks/use-user-display-translation'
 import { getLobeIcon } from '@/lib/lobe-icon'
+import { formatCurrencyFromUSD } from '@/lib/user-display-currency'
 import { cn } from '@/lib/utils'
 
 import { DEFAULT_TOKEN_UNIT, QUOTA_TYPE_VALUES } from '../constants'
@@ -1029,6 +1030,50 @@ function DoubaoVideoPricingSection(props: {
   )
 }
 
+function HappyWanPricingSection(props: {
+  model: PricingModel
+  groupRatio: Record<string, number>
+  usableGroup: Record<string, { desc: string; ratio: number; smart_group_assigned?: boolean }>
+  usdExchangeRate: number
+  priceRate: number
+  showRechargePrice: boolean
+}) {
+  const { t } = useTranslation()
+  const groups = useMemo(() => getVisibleModelGroups(props.model, props.usableGroup), [props.model, props.usableGroup])
+  const [selectedGroup, setSelectedGroup] = useState('')
+  const fallbackGroup = [...groups].sort((a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1))[0] ?? ''
+  const group = groups.includes(selectedGroup) ? selectedGroup : fallbackGroup
+  const ratio = group ? (props.groupRatio[group] ?? 1) : 1
+  const prices = props.model.happywan_pricing?.resolutions ?? {}
+  const format = (cnyPerSecond: number) => {
+    const retailMultiplier = props.showRechargePrice ? props.priceRate : 1
+    const usd = (cnyPerSecond * ratio * retailMultiplier) / Math.max(props.usdExchangeRate, 0.000001)
+    return `${formatCurrencyFromUSD(usd, { digitsLarge: 4, digitsSmall: 6, abbreviate: false })} / ${t('second')}`
+  }
+
+  return (
+    <section className='space-y-3'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <span className='text-sm font-medium'>{t('Pricing group')}</span>
+        {groups.map((name) => (
+          <Button key={name} size='sm' variant={group === name ? 'default' : 'outline'} onClick={() => setSelectedGroup(name)}>
+            {props.usableGroup[name]?.desc || name}
+          </Button>
+        ))}
+      </div>
+      <p className='text-muted-foreground text-xs'>{t('HappyWan input and output video prices are billed by actual seconds. The configured source price is CNY per second; selected group multiplier is included.')}</p>
+      <div className='overflow-x-auto rounded-lg border'>
+        <table className='w-full text-sm'>
+          <thead><tr className='bg-muted/40 text-left'><th className='p-2'>{t('Resolution')}</th><th className='p-2'>{t('Reference video input / second')}</th><th className='p-2'>{t('Generated video / second')}</th></tr></thead>
+          <tbody>{Object.entries(prices).sort(([a], [b]) => a.localeCompare(b)).map(([resolution, price]) => (
+            <tr key={resolution} className='border-t'><td className='p-2'>{resolution}</td><td className='p-2 font-mono'>{format(price.input_price)}</td><td className='p-2 font-mono'>{format(price.output_price)}</td></tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
 // ----------------------------------------------------------------------------
 // Auto group chain (used inside group pricing section)
 // ----------------------------------------------------------------------------
@@ -1424,7 +1469,16 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
 
           <section className='bg-card/60 space-y-5 rounded-xl border p-4 shadow-sm'>
             <SectionTitle>{t('Pricing')}</SectionTitle>
-            {(props.model.doubao_video_output_pricing?.length ?? 0) > 0 ? (
+            {props.model.happywan_pricing ? (
+              <HappyWanPricingSection
+                model={props.model}
+                groupRatio={props.groupRatio}
+                usableGroup={props.usableGroup}
+                usdExchangeRate={props.usdExchangeRate}
+                priceRate={props.priceRate}
+                showRechargePrice={showRechargePrice}
+              />
+            ) : (props.model.doubao_video_output_pricing?.length ?? 0) > 0 ? (
               <DoubaoVideoPricingSection
                 model={props.model}
                 groupRatio={props.groupRatio}
@@ -1446,7 +1500,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
             {isDynamic && (
               <DynamicPricingBreakdown billingExpr={props.model.billing_expr} />
             )}
-            {(props.model.doubao_video_output_pricing?.length ?? 0) === 0 && (
+            {!props.model.happywan_pricing && (props.model.doubao_video_output_pricing?.length ?? 0) === 0 && (
               <GroupPricingSection
                 model={props.model}
                 groupRatio={props.groupRatio}

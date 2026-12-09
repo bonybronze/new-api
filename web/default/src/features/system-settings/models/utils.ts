@@ -16,21 +16,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-export function formatJsonForTextarea(value: string) {
-  if (!value || !value.trim()) {
+export function formatJsonForTextarea(value?: string | null) {
+  const safeValue = String(value ?? '')
+  if (!safeValue.trim()) {
     return ''
   }
 
   try {
-    const parsed = JSON.parse(value)
+    const parsed = JSON.parse(safeValue)
     return JSON.stringify(parsed, null, 2)
   } catch {
-    return value
+    return safeValue
   }
 }
 
-export function normalizeJsonString(value: string) {
-  const trimmed = value.trim()
+export function normalizeJsonString(value?: string | null) {
+  const trimmed = String(value ?? '').trim()
   if (!trimmed) {
     return ''
   }

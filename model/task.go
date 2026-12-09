@@ -124,6 +124,12 @@ type TaskBillingContext struct {
 	ReferenceVideoTokenBilling bool               `json:"reference_video_token_billing,omitempty"` // /v1/videos 携带 extra_videos 时按 token 结算
 	ReferenceVideoTokenPrice   float64            `json:"reference_video_token_price,omitempty"`   // 美元/百万 token
 	QuotaPerUnit               float64            `json:"quota_per_unit,omitempty"`                // 创建任务时的额度汇率快照
+	HappyWanSecondBilling      bool               `json:"happywan_second_billing,omitempty"`
+	HappyWanResolution         string             `json:"happywan_resolution,omitempty"`
+	HappyWanInputPrice         float64            `json:"happywan_input_price,omitempty"`
+	HappyWanOutputPrice        float64            `json:"happywan_output_price,omitempty"`
+	HappyWanPrices             map[string]commonRelay.HappyWanPrice `json:"happywan_prices,omitempty"`
+	HappyWanUsdExchangeRate    float64                              `json:"happywan_usd_exchange_rate,omitempty"`
 }
 
 // GetUpstreamTaskID 获取上游真实 task ID（用于与 provider 通信）

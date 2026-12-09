@@ -83,6 +83,7 @@ import { PriceInput, PriceLane } from './model-pricing-inputs'
 import { formatPricingNumber } from './pricing-format'
 import { TieredPricingEditor } from './tiered-pricing-editor'
 import { usePricingSymbol } from './use-pricing-symbol'
+import { HappyWanPricingFields } from './happywan-pricing-fields'
 
 export type { ModelRatioData } from './model-pricing-core'
 
@@ -92,6 +93,7 @@ type ModelPricingSheetProps = {
   editData?: ModelRatioData | null
   onSave?: () => void | Promise<void>
   isSaving?: boolean
+  onHappyWanPricingChange?: (modelName: string, pricing: NonNullable<ModelRatioData['happyWanPricing']>) => void
 }
 
 type ModelPricingEditorPanelProps = Omit<
@@ -142,7 +144,7 @@ export const ModelPricingEditorPanel = forwardRef<
   ModelPricingEditorPanelHandle,
   ModelPricingEditorPanelProps
 >(function ModelPricingEditorPanel(
-  { editData, className, onSave, isSaving },
+  { editData, className, onSave, isSaving, onHappyWanPricingChange },
   ref
 ) {
   const { t } = useTranslation()
@@ -157,6 +159,7 @@ export const ModelPricingEditorPanel = forwardRef<
   })
   const [billingExpr, setBillingExpr] = useState('')
   const [requestRuleExpr, setRequestRuleExpr] = useState('')
+  const [happyWanDraft, setHappyWanDraft] = useState<NonNullable<ModelRatioData['happyWanPricing']> | undefined>(editData?.happyWanPricing)
   const [editorReloadToken, setEditorReloadToken] = useState(0)
   const isEditMode = !!editData
 
@@ -177,6 +180,7 @@ export const ModelPricingEditorPanel = forwardRef<
   })
 
   useEffect(() => {
+    setHappyWanDraft(editData?.happyWanPricing)
     const nextLaneState = createInitialLaneState(editData)
 
     if (editData) {
@@ -485,7 +489,9 @@ export const ModelPricingEditorPanel = forwardRef<
   const buildSubmitData = useCallback(
     (values: ModelPricingFormValues) => {
       const data: ModelRatioData = {
-        name: values.name.trim(),
+        // The editor can be opened while its async reset is in flight. Keep
+        // incomplete form state from crashing the whole billing settings page.
+        name: String(values.name ?? '').trim(),
         billingMode:
           pricingMode === 'per-request' && values.referenceVideoTokenPrice
             ? 'per_request_reference_video'
@@ -741,6 +747,19 @@ export const ModelPricingEditorPanel = forwardRef<
                     </FieldGroup>
                   </TabsContent>
                 </Tabs>
+                {(watchedValues.name === 'happywan' || watchedValues.name === 'happywan-prime') && (
+                  <div className='rounded-lg border p-3'>
+                    <FieldLabel className='mb-3 block'>{t('HappyWan second-based pricing (CNY)')}</FieldLabel>
+                    <HappyWanPricingFields
+                      modelName={watchedValues.name}
+                      value={happyWanDraft}
+                      onChange={(pricing) => {
+                        setHappyWanDraft(pricing)
+                        onHappyWanPricingChange?.(watchedValues.name, pricing)
+                      }}
+                    />
+                  </div>
+                )}
               </FieldGroup>
 
               <aside className='bg-muted/20 sticky top-0 rounded-lg border'>

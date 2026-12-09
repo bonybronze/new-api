@@ -31,6 +31,18 @@ func SetVideoRouter(router *gin.Engine) {
 		videoV1Router.GET("/videos/:task_id", controller.RelayTaskFetch)
 	}
 
+	happyWanSubmitRouter := router.Group("/api/v1/services/aigc/video-generation")
+	happyWanSubmitRouter.Use(middleware.RouteTag("relay"))
+	happyWanSubmitRouter.Use(middleware.TokenAuth(), middleware.ChannelPause(), middleware.Distribute())
+	{
+		happyWanSubmitRouter.POST("/video-synthesis", controller.RelayTask)
+	}
+	happyWanTaskRouter := router.Group("/happywan/api/v1/tasks")
+	happyWanTaskRouter.Use(middleware.RouteTag("relay"), middleware.TokenAuth())
+	{
+		happyWanTaskRouter.GET("/:task_id", controller.RelayHappyWanTaskFetch)
+	}
+
 	// Volcengine content-generation compatibility routes. These reuse the
 	// existing task relay and storage pipeline while preserving the official
 	// request/response contract expected by a DoubaoVideo downstream channel.

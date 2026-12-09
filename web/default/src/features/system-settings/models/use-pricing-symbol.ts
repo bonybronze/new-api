@@ -6,7 +6,7 @@ export function usePricingSymbol(): string {
     const currency = state.config.currency
     if (currency.quotaDisplayType === 'CNY') return '¥'
     if (currency.quotaDisplayType === 'CUSTOM') {
-      return currency.customCurrencySymbol.trim() || '¤'
+      return (currency.customCurrencySymbol ?? '').trim() || '¤'
     }
     return '$'
   })

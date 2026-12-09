@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relay/channel"
+	taskhappywan "github.com/QuantumNous/new-api/relay/channel/task/happywan"
 	"github.com/QuantumNous/new-api/relay/channel/task/taskcommon"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
@@ -184,7 +185,9 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		return nil, service.TaskErrorWrapper(err, "model_price_error", http.StatusBadRequest)
 	}
 	info.PriceData = priceData
-	helper.ApplyReferenceImagePricing(c, info, nil)
+	if info.ChannelType != constant.ChannelTypeHappyWan {
+		helper.ApplyReferenceImagePricing(c, info, nil)
+	}
 
 	// 5. 计费估算：让适配器根据用户请求提供 OtherRatios（时长、分辨率等）
 	//    必须在 ModelPriceHelperPerCall 之后调用（它会重建 PriceData）。
@@ -193,6 +196,14 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		for k, v := range estimatedRatios {
 			info.PriceData.AddOtherRatio(k, v)
 		}
+	}
+	if info.ChannelType == constant.ChannelTypeHappyWan {
+		if !info.HappyWanPricingReady {
+			return nil, service.TaskErrorWrapperLocal(fmt.Errorf("HappyWan pricing is not configured"), "pricing_not_configured", http.StatusBadRequest)
+		}
+		info.PriceData.Quota = taskhappywan.CalculateQuota(0, 20, 0, info.HappyWanOutputPrice, info.PriceData.GroupRatioInfo.GroupRatio, common.QuotaPerUnit, info.HappyWanUsdExchangeRate)
+		info.PriceData.FreeModel = info.PriceData.Quota == 0
+		info.PriceData.OtherRatios = nil
 	}
 
 	// 6. 将 OtherRatios 应用到基础额度
@@ -226,6 +237,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	}
 	if resp != nil && resp.StatusCode != http.StatusOK {
 		responseBody, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
 		return nil, service.TaskErrorWrapper(fmt.Errorf("%s", string(responseBody)), "fail_to_fetch_task", resp.StatusCode)
 	}
 
@@ -285,6 +297,34 @@ var fetchRespBuilders = map[int]func(c *gin.Context) (respBody []byte, taskResp 
 	relayconstant.RelayModeSunoFetchByID:  sunoFetchByIDRespBodyBuilder,
 	relayconstant.RelayModeSunoFetch:      sunoFetchRespBodyBuilder,
 	relayconstant.RelayModeVideoFetchByID: videoFetchByIDRespBodyBuilder,
+}
+
+func RelayHappyWanTaskFetch(c *gin.Context) *dto.TaskError {
+	respBody, taskErr := happyWanFetchRespBodyBuilder(c)
+	if taskErr != nil {
+		return taskErr
+	}
+	c.Writer.Header().Set("Content-Type", "application/json")
+	_, err := io.Copy(c.Writer, bytes.NewBuffer(respBody))
+	if err != nil {
+		return service.TaskErrorWrapper(err, "copy_response_body_failed", http.StatusInternalServerError)
+	}
+	return nil
+}
+
+func happyWanFetchRespBodyBuilder(c *gin.Context) ([]byte, *dto.TaskError) {
+	task, exists, err := model.GetByTaskId(c.GetInt("id"), c.Param("task_id"))
+	if err != nil {
+		return nil, service.TaskErrorWrapper(err, "get_task_failed", http.StatusInternalServerError)
+	}
+	if !exists || task.Platform != constant.TaskPlatform(strconv.Itoa(constant.ChannelTypeHappyWan)) {
+		return nil, service.TaskErrorWrapperLocal(errors.New("task_not_exist"), "task_not_exist", http.StatusNotFound)
+	}
+	body, err := taskhappywan.BuildPublicTaskResponse(task.TaskID, task.Status, task.FailReason, task.Data)
+	if err != nil {
+		return nil, service.TaskErrorWrapper(err, "build_task_response_failed", http.StatusInternalServerError)
+	}
+	return body, nil
 }
 
 func RelayTaskFetch(c *gin.Context, relayMode int) (taskResp *dto.TaskError) {

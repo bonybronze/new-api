@@ -144,6 +144,19 @@ export const CHANNEL_TYPE_CONFIGS: Record<number, ChannelTypeConfig> = {
       models: 'Models exposed by this channel',
     },
   },
+  60: {
+    id: 60,
+    name: CHANNEL_TYPES[60],
+    icon: 'ali',
+    defaultBaseUrl:
+      'https://aiopenapi.kuaizi.cn/ai-open-platform-api/happywan',
+    hints: {
+      baseUrl:
+        'Base URL ends at /ai-open-platform-api/happywan; New API appends /api/v1/... paths.',
+      key: 'HappyWan upstream API key',
+      models: 'happywan,happywan-prime',
+    },
+  },
 }
 
 /**

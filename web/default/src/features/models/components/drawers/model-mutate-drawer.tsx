@@ -81,6 +81,7 @@ import { normalizeJsonString } from '@/features/system-settings/models/utils'
 import type { ModelSettings } from '@/features/system-settings/types'
 import { safeJsonParse } from '@/features/system-settings/utils/json-parser'
 import { getCurrencyDisplay } from '@/lib/currency'
+import { HappyWanPricingFields, parseHappyWanPricing, type HappyWanPricing } from '@/features/system-settings/models/happywan-pricing-fields'
 
 import { createModel, updateModel, getModel, getVendors } from '../../api'
 import { getNameRuleOptions, ENDPOINT_TEMPLATES } from '../../constants'
@@ -151,6 +152,7 @@ export function ModelMutateDrawer({
   const [promptPrice, setPromptPrice] = useState('')
   const [completionPrice, setCompletionPrice] = useState('')
   const [oldModelName, setOldModelName] = useState<string>('')
+  const [happyWanPricing, setHappyWanPricing] = useState<Record<string, HappyWanPricing>>({})
 
   // Fetch vendors for dropdown
   const { data: vendorsData } = useQuery({
@@ -202,6 +204,7 @@ export function ModelMutateDrawer({
       'claude.thinking_adapter_enabled': true,
       'claude.thinking_adapter_budget_tokens_percentage': 0.8,
       ModelPrice: '',
+      HappyWanPricing: '{}',
       ModelRatio: '',
       CacheRatio: '',
       CompletionRatio: '',
@@ -350,6 +353,7 @@ export function ModelMutateDrawer({
 
       // Parse ratio configurations from system settings if available
       if (modelSettings) {
+        setHappyWanPricing(parseHappyWanPricing(modelSettings.HappyWanPricing))
         const priceMap = safeJsonParse<Record<string, number>>(
           modelSettings.ModelPrice,
           { fallback: {}, silent: true }
@@ -805,6 +809,18 @@ export function ModelMutateDrawer({
               })
             }
 
+            const happyWanMap = parseHappyWanPricing(modelSettings.HappyWanPricing)
+            const originalModelName = isEditing && oldModelName ? oldModelName : finalModelName
+            if (originalModelName !== finalModelName) delete happyWanMap[originalModelName]
+            if (finalModelName === 'happywan' || finalModelName === 'happywan-prime') {
+              const editedPricing = happyWanPricing[finalModelName] ?? happyWanPricing[originalModelName]
+              if (editedPricing) happyWanMap[finalModelName] = editedPricing
+            }
+            const newHappyWanPricing = normalizeJsonString(JSON.stringify(happyWanMap))
+            if (newHappyWanPricing !== normalizeJsonString(modelSettings.HappyWanPricing)) {
+              updates.push({ key: 'HappyWanPricing', value: newHappyWanPricing })
+            }
+
             // Apply all updates (including deletions when clearing fields)
             for (const update of updates) {
               await updateOption.mutateAsync(update)
@@ -837,6 +853,7 @@ export function ModelMutateDrawer({
       oldModelName,
       modelSettings,
       updateOption,
+      happyWanPricing,
     ]
   )
 
@@ -1137,6 +1154,11 @@ export function ModelMutateDrawer({
               </h3>
 
               <div className='space-y-4'>
+                <HappyWanPricingFields
+                  modelName={form.watch('model_name')}
+                  value={happyWanPricing[form.watch('model_name')]}
+                  onChange={(value) => setHappyWanPricing((current) => ({ ...current, [form.getValues('model_name')]: value }))}
+                />
                 <Label>{t('Pricing mode')}</Label>
                 <RadioGroup
                   value={pricingMode}

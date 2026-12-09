@@ -85,6 +85,7 @@ type ModelRatioVisualEditorProps = {
   audioCompletionRatio: string
   billingMode: string
   billingExpr: string
+  happyWanPricing: string
   onChange: (field: string, value: string) => void
   onSave: () => void | Promise<void>
   isSaving: boolean
@@ -121,6 +122,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     audioCompletionRatio,
     billingMode,
     billingExpr,
+    happyWanPricing,
     onChange,
     onSave,
     isSaving,
@@ -306,11 +308,12 @@ const ModelRatioVisualEditorComponent = forwardRef<
         billingMode: editableBillingMode,
         billingExpr: editableModel.billingExpr,
         requestRuleExpr: editableModel.requestRuleExpr,
+        happyWanPricing: safeJsonParse<Record<string, NonNullable<ModelRatioData['happyWanPricing']>>>(happyWanPricing, { fallback: {}, silent: true })[editableModel.name],
       })
       setEditorOpen(true)
       if (isMobile) setSheetOpen(true)
     },
-    [isMobile]
+    [isMobile, happyWanPricing]
   )
 
   const handleAdd = useCallback(() => {
@@ -387,7 +390,8 @@ const ModelRatioVisualEditorComponent = forwardRef<
       delete audioCompletionMap[name]
       delete billingModeMap[name]
       delete billingExprMap[name]
-
+      const happyWanPricingMap = safeJsonParse<Record<string, NonNullable<ModelRatioData['happyWanPricing']>>>(happyWanPricing, { fallback: {}, silent: true })
+      delete happyWanPricingMap[name]
       onChange('ModelPrice', JSON.stringify(priceMap, null, 2))
       onChange('ModelRatio', JSON.stringify(ratioMap, null, 2))
       onChange('CacheRatio', JSON.stringify(cacheMap, null, 2))
@@ -407,6 +411,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         'billing_setting.billing_expr',
         JSON.stringify(billingExprMap, null, 2)
       )
+      onChange('HappyWanPricing', JSON.stringify(happyWanPricingMap, null, 2))
 
       if (editData?.name === name) {
         setEditData(null)
@@ -505,6 +510,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         billingExpr,
         { fallback: {}, silent: true }
       )
+      const happyWanPricingMap = safeJsonParse<Record<string, NonNullable<ModelRatioData['happyWanPricing']>>>(happyWanPricing, { fallback: {}, silent: true })
 
       const setIfPresent = (
         target: Record<string, number>,
@@ -566,6 +572,12 @@ const ModelRatioVisualEditorComponent = forwardRef<
         }
       })
 
+      if (data.happyWanPricing) {
+        targetNames.forEach((name) => {
+          happyWanPricingMap[name] = data.happyWanPricing!
+        })
+      }
+
       onChange('ModelPrice', JSON.stringify(priceMap, null, 2))
       onChange('ModelRatio', JSON.stringify(ratioMap, null, 2))
       onChange('CacheRatio', JSON.stringify(cacheMap, null, 2))
@@ -585,6 +597,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         'billing_setting.billing_expr',
         JSON.stringify(billingExprMap, null, 2)
       )
+      onChange('HappyWanPricing', JSON.stringify(happyWanPricingMap, null, 2))
     },
     [
       modelPrice,
@@ -597,9 +610,16 @@ const ModelRatioVisualEditorComponent = forwardRef<
       audioCompletionRatio,
       billingMode,
       billingExpr,
+      happyWanPricing,
       onChange,
     ]
   )
+
+  const updateHappyWanPricing = useCallback((modelName: string, pricing: NonNullable<ModelRatioData['happyWanPricing']>) => {
+    const map = safeJsonParse<Record<string, NonNullable<ModelRatioData['happyWanPricing']>>>(happyWanPricing, { fallback: {}, silent: true })
+    map[modelName] = pricing
+    onChange('HappyWanPricing', JSON.stringify(map, null, 2))
+  }, [happyWanPricing, onChange])
 
   const handleBatchCopy = useCallback(() => {
     if (!editData) {
@@ -748,6 +768,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
               onSave={onSave}
               isSaving={isSaving}
               className='h-full min-h-0'
+              onHappyWanPricingChange={updateHappyWanPricing}
             />
           ) : (
             <div className='bg-card text-muted-foreground flex h-full min-h-0 flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-6 text-center'>
@@ -785,6 +806,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
           editData={editData}
           onSave={onSave}
           isSaving={isSaving}
+          onHappyWanPricingChange={updateHappyWanPricing}
         />
       )}
     </div>
@@ -806,6 +828,7 @@ export const ModelRatioVisualEditor = memo(
       prevProps.audioCompletionRatio === nextProps.audioCompletionRatio &&
       prevProps.billingMode === nextProps.billingMode &&
       prevProps.billingExpr === nextProps.billingExpr &&
+      prevProps.happyWanPricing === nextProps.happyWanPricing &&
       prevProps.onChange === nextProps.onChange &&
       prevProps.onSave === nextProps.onSave &&
       prevProps.isSaving === nextProps.isSaving

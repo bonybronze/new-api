@@ -190,6 +190,7 @@ const createModelSchema = (t: Translate) =>
     ExposeRatioEnabled: z.boolean(),
     BillingMode: createJsonStringField(t),
     BillingExpr: createJsonStringField(t),
+    HappyWanPricing: createJsonStringField(t),
   })
 
 const createGroupSchema = (t: Translate) =>
@@ -265,6 +266,7 @@ export function RatioSettingsCard({
     ExposeRatioEnabled: modelDefaults.ExposeRatioEnabled,
     BillingMode: normalizeJsonString(modelDefaults.BillingMode),
     BillingExpr: normalizeJsonString(modelDefaults.BillingExpr),
+    HappyWanPricing: normalizeJsonString(modelDefaults.HappyWanPricing),
   })
   const [savedModelValues, setSavedModelValues] = useState(
     modelNormalizedDefaults.current
@@ -305,6 +307,7 @@ export function RatioSettingsCard({
       ),
       BillingMode: formatJsonForTextarea(modelDefaults.BillingMode),
       BillingExpr: formatJsonForTextarea(modelDefaults.BillingExpr),
+      HappyWanPricing: formatJsonForTextarea(modelDefaults.HappyWanPricing),
     },
   })
 
@@ -343,6 +346,7 @@ export function RatioSettingsCard({
       ExposeRatioEnabled: modelDefaults.ExposeRatioEnabled,
       BillingMode: normalizeJsonString(modelDefaults.BillingMode),
       BillingExpr: normalizeJsonString(modelDefaults.BillingExpr),
+      HappyWanPricing: normalizeJsonString(modelDefaults.HappyWanPricing),
     }
     setSavedModelValues(modelNormalizedDefaults.current)
 
@@ -360,6 +364,7 @@ export function RatioSettingsCard({
       ),
       BillingMode: formatJsonForTextarea(modelDefaults.BillingMode),
       BillingExpr: formatJsonForTextarea(modelDefaults.BillingExpr),
+      HappyWanPricing: formatJsonForTextarea(modelDefaults.HappyWanPricing),
     })
   }, [modelDefaults, modelForm])
 
@@ -411,6 +416,7 @@ export function RatioSettingsCard({
         ExposeRatioEnabled: values.ExposeRatioEnabled,
         BillingMode: normalizeJsonString(values.BillingMode),
         BillingExpr: normalizeJsonString(values.BillingExpr),
+        HappyWanPricing: normalizeJsonString(values.HappyWanPricing),
       }
 
       const apiKeyMap: Record<string, string> = {

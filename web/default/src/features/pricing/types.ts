@@ -61,6 +61,9 @@ export type PricingModel = {
   /** Raw expression describing dynamic / tiered billing */
   billing_expr?: string
   doubao_video_output_pricing?: DoubaoVideoOutputPricingTier[]
+  happywan_pricing?: {
+    resolutions: Record<string, { input_price: number; output_price: number }>
+  }
   /** Pricing version returned by backend, useful for cache busting */
   pricing_version?: string
   /**

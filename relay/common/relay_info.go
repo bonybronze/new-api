@@ -86,6 +86,12 @@ type TokenCountMeta struct {
 }
 
 type RelayInfo struct {
+	HappyWanResolution   string
+	HappyWanInputPrice   float64
+	HappyWanOutputPrice  float64
+	HappyWanPrices       map[string]HappyWanPrice
+	HappyWanPricingReady bool
+	HappyWanUsdExchangeRate float64
 	TokenId            int
 	TokenKey           string
 	TokenGroup         string
@@ -777,6 +783,19 @@ type TaskInfo struct {
 	Progress         string `json:"progress,omitempty"`
 	CompletionTokens int    `json:"completion_tokens,omitempty"` // 用于按倍率计费
 	TotalTokens      int    `json:"total_tokens,omitempty"`      // 用于按倍率计费
+	HappyWanUsage    *HappyWanUsage `json:"-"`
+}
+
+type HappyWanUsage struct {
+	InputVideoDuration  float64
+	OutputVideoDuration float64
+	Resolution          string
+	Valid               bool
+}
+
+type HappyWanPrice struct {
+	InputPrice  float64 `json:"input_price"`
+	OutputPrice float64 `json:"output_price"`
 }
 
 func FailTaskInfo(reason string) *TaskInfo {
