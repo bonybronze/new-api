@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"strconv"
@@ -50,6 +51,48 @@ func ssoFrontendPath(envKey, classicPath, defaultPath string) string {
 func ssoLoginPath() string   { return ssoFrontendPath("SSO_LOGIN_PATH", "/login", "/sign-in") }
 func ssoConsolePath() string { return ssoFrontendPath("SSO_CONSOLE_PATH", "/console", "/dashboard") }
 
+// ssoRedirectPath 只接受固定白名单内的站内路径；任何外部地址或未知路径都
+// 回落到配置的控制台路径，避免票据入口变成开放重定向。
+func ssoRedirectPath(requested string) string {
+	switch strings.TrimSpace(requested) {
+	case "/wallet", "/dashboard", "/console":
+		return strings.TrimSpace(requested)
+	default:
+		return ssoConsolePath()
+	}
+}
+
+// ssoUserLanguage 从用户 setting JSON 中取界面语言并归一化到目标前端支持的
+// 值；空值或未知值不覆盖浏览器现有语言。
+func ssoUserLanguage(setting string) string {
+	var payload struct {
+		Language string `json:"language"`
+	}
+	if err := json.Unmarshal([]byte(setting), &payload); err != nil {
+		return ""
+	}
+	language := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(payload.Language), "_", "-"))
+	switch {
+	case language == "zh" || strings.HasPrefix(language, "zh-"):
+		if strings.Contains(language, "tw") || strings.Contains(language, "hk") || strings.Contains(language, "mo") || strings.Contains(language, "hant") {
+			return "zh-TW"
+		}
+		return "zh-CN"
+	case language == "en" || strings.HasPrefix(language, "en-"):
+		return "en"
+	case language == "fr" || strings.HasPrefix(language, "fr-"):
+		return "fr"
+	case language == "ru" || strings.HasPrefix(language, "ru-"):
+		return "ru"
+	case language == "ja" || strings.HasPrefix(language, "ja-"):
+		return "ja"
+	case language == "vi" || strings.HasPrefix(language, "vi-"):
+		return "vi"
+	default:
+		return ""
+	}
+}
+
 // CreateSSOTicket 为已登录用户生成一次性控制台免登录票据。
 func CreateSSOTicket(c *gin.Context) {
 	userId := c.GetInt("id")
@@ -80,7 +123,8 @@ func CreateSSOTicket(c *gin.Context) {
 }
 
 // ConsumeSSOTicket 公开消费一次性票据：为浏览器建立独立的控制台会话并跳转
-// 控制台首页。票据过期、已消费、无效或账号不可用时统一回到登录页。
+// 白名单落地页（控制台或钱包）。票据过期、已消费、无效或账号不可用时统一
+// 回到登录页。
 func ConsumeSSOTicket(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	redirectLogin := func() {
@@ -121,12 +165,12 @@ func ConsumeSSOTicket(c *gin.Context) {
 	// 控制台前端从 localStorage.user 恢复登录态；CONSUME 直接 302 会让控制台
 	// 认为未登录并跳回登录页，因此返回一个不缓存的引导页，写入同一份用户信息
 	// 后立即替换到控制台首页。响应中只有用户公开资料，不含任何令牌。
-	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(ssoBootstrapPage(user, ssoConsolePath())))
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(ssoBootstrapPage(user, ssoRedirectPath(c.Query("redirect")))))
 }
 
 // ssoBootstrapPage 生成控制台登录态引导页。用户资料按 JSON 写入脚本上下文，
 // 并转义脚本敏感字符，避免用户名/显示名注入。
-func ssoBootstrapPage(user *model.User, consolePath string) string {
+func ssoBootstrapPage(user *model.User, redirectPath string) string {
 	payload, err := common.Marshal(map[string]any{
 		"id":                   user.Id,
 		"username":             user.Username,
@@ -138,15 +182,22 @@ func ssoBootstrapPage(user *model.User, consolePath string) string {
 	})
 	if err != nil {
 		common.SysLog("encode sso bootstrap user failed: " + err.Error())
-		return "<!doctype html><meta http-equiv=\"refresh\" content=\"0;url=" + consolePath + "\">"
+		return "<!doctype html><meta http-equiv=\"refresh\" content=\"0;url=" + redirectPath + "\">"
 	}
 	escaped := strings.NewReplacer("<", `\u003c`, ">", `\u003e`, "&", `\u0026`).Replace(string(payload))
 	escaped = strings.ReplaceAll(escaped, " ", `\u2028`)
 	escaped = strings.ReplaceAll(escaped, " ", `\u2029`)
+	uid := strconv.Itoa(user.Id)
+	language := ssoUserLanguage(user.Setting)
+	languageScript := ""
+	if language != "" {
+		languageScript = "localStorage.setItem('i18nextLng', " + strconv.Quote(language) + ");"
+	}
 	return "<!doctype html><html><head><meta charset=\"utf-8\"><title>Redirecting…</title></head><body>" +
-		"<script>try{localStorage.setItem('user', JSON.stringify(" + escaped + "));}catch(e){}" +
-		"location.replace(" + strconv.Quote(consolePath) + ");</script>" +
-		"<noscript><a href=\"" + consolePath + "\">Continue</a></noscript></body></html>"
+		"<script>try{localStorage.setItem('user', JSON.stringify(" + escaped + "));" +
+		"localStorage.setItem('uid', " + strconv.Quote(uid) + ");" + languageScript + "}catch(e){}" +
+		"location.replace(" + strconv.Quote(redirectPath) + ");</script>" +
+		"<noscript><a href=\"" + redirectPath + "\">Continue</a></noscript></body></html>"
 }
 
 // GetSSOTicket 供 www 退出前查询票据是否已消费及对应的控制台会话 SID。

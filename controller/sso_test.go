@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -171,6 +172,7 @@ func TestSSOTicketLifecycle(t *testing.T) {
 	assert.Contains(t, response.Header.Get("Content-Type"), "text/html")
 	assert.Equal(t, "no-store", response.Header.Get("Cache-Control"))
 	assert.Contains(t, string(body), "localStorage.setItem('user'")
+	assert.Contains(t, string(body), "localStorage.setItem('uid', \"1\")")
 	assert.Contains(t, string(body), "location.replace(\"/console\")")
 	var sessionCookieValue *http.Cookie
 	for _, cookie := range response.Cookies() {
@@ -247,6 +249,64 @@ func TestSSOTicketExpiredAndInvalidRedirectToLogin(t *testing.T) {
 		response.Body.Close()
 		assert.Equal(t, http.StatusFound, response.StatusCode)
 		assert.Equal(t, "/login", response.Header.Get("Location"))
+	}
+}
+
+func TestConsumeSSOTicketAppliesAccountLanguage(t *testing.T) {
+	router, db := setupSSOControllerTest(t)
+	for index, testCase := range []struct {
+		setting string
+		want    string
+	}{
+		{`{"language":"zh"}`, "zh-CN"},
+		{`{"language":"zh-CN"}`, "zh-CN"},
+		{`{"language":"zh-TW"}`, "zh-TW"},
+		{`{"language":"en-US"}`, "en"},
+	} {
+		alice := &model.User{Id: index + 1, Username: fmt.Sprintf("alice%d", index), Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default", Setting: testCase.setting}
+		seedSSOUser(t, db, alice.Id, alice.Username, alice.Status)
+		require.NoError(t, db.Model(&model.User{}).Where("id = ?", alice.Id).Update("setting", alice.Setting).Error)
+		www := newTestClient(t, router)
+		www.login(t, alice)
+		created := www.createTicket(t, alice)
+		console := newTestClient(t, router)
+		response, err := console.http.Get(fmt.Sprintf("%s/api/sso/consume?ticket=%s", console.server.URL, created.Data.Ticket))
+		require.NoError(t, err)
+		body, err := io.ReadAll(response.Body)
+		require.NoError(t, err)
+		response.Body.Close()
+		assert.Contains(t, string(body), "localStorage.setItem('i18nextLng', "+strconv.Quote(testCase.want)+")", "setting %s", testCase.setting)
+	}
+}
+
+func TestConsumeSSOTicketHonorsRedirectWhitelist(t *testing.T) {
+	router, db := setupSSOControllerTest(t)
+	alice := &model.User{Id: 1, Username: "alice", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default"}
+	seedSSOUser(t, db, alice.Id, alice.Username, alice.Status)
+	www := newTestClient(t, router)
+	www.login(t, alice)
+
+	for _, testCase := range []struct {
+		redirect string
+		want     string
+	}{
+		{"/wallet", "/wallet"},
+		{"/dashboard", "/dashboard"},
+		{"/console", "/console"},
+		{"/admin", "/console"},
+		{"https://evil.example", "/console"},
+		{"//evil.example", "/console"},
+		{"", "/console"},
+	} {
+		created := www.createTicket(t, alice)
+		console := newTestClient(t, router)
+		response, err := console.http.Get(fmt.Sprintf("%s/api/sso/consume?ticket=%s&redirect=%s", console.server.URL, created.Data.Ticket, url.QueryEscape(testCase.redirect)))
+		require.NoError(t, err)
+		body, err := io.ReadAll(response.Body)
+		require.NoError(t, err)
+		response.Body.Close()
+		assert.Equal(t, http.StatusOK, response.StatusCode)
+		assert.Contains(t, string(body), "location.replace("+strconv.Quote(testCase.want)+")", "redirect %q", testCase.redirect)
 	}
 }
 
