@@ -37,7 +37,7 @@ func SetVideoRouter(router *gin.Engine) {
 	{
 		happyWanSubmitRouter.POST("/video-synthesis", controller.RelayTask)
 	}
-	happyWanTaskRouter := router.Group("/happywan/api/v1/tasks")
+	happyWanTaskRouter := router.Group("/api/v1/tasks")
 	happyWanTaskRouter.Use(middleware.RouteTag("relay"), middleware.TokenAuth())
 	{
 		happyWanTaskRouter.GET("/:task_id", controller.RelayHappyWanTaskFetch)

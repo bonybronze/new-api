@@ -837,6 +837,8 @@ function DoubaoVideoPricingSection(props: {
   usdExchangeRate: number
   tokenUnit: TokenUnit
   showRechargePrice: boolean
+  selectedPricingGroup?: string
+  showGroupSelector?: boolean
 }) {
   const { t } = useTranslation()
   const tiers = props.model.doubao_video_output_pricing ?? []
@@ -852,8 +854,9 @@ function DoubaoVideoPricingSection(props: {
       )[0] ?? '',
     [groups, props.groupRatio]
   )
-  const activeGroup = groups.includes(selectedGroup)
-    ? selectedGroup
+  const requestedGroup = props.selectedPricingGroup ?? selectedGroup
+  const activeGroup = groups.includes(requestedGroup)
+    ? requestedGroup
     : defaultGroup
   const activeGroupRatio = activeGroup
     ? (props.groupRatio[activeGroup] ?? 1)
@@ -920,56 +923,58 @@ function DoubaoVideoPricingSection(props: {
           )}
         </p>
       </div>
-      <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
-        <div className='min-w-0 flex-1'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <span className='text-muted-foreground text-xs'>
-              {t('Pricing group')}
-            </span>
-            <select
-              aria-label={t('Pricing group')}
-              aria-describedby={
-                groupDescription || !hasSmartGroupAccess
-                  ? 'doubao-pricing-group-description'
-                  : undefined
-              }
-              value={activeGroup}
-              disabled={groups.length === 0}
-              onChange={(event) => setSelectedGroup(event.target.value)}
-              className='bg-background border-input h-8 max-w-full min-w-0 rounded-md border px-2 text-xs sm:max-w-[320px]'
-            >
-              {groups.length === 0 && (
-                <option value=''>{t('Base Price')}</option>
-              )}
-              {groups.map((group) => (
-                <option key={group} value={group}>
-                  {group}
-                  {props.usableGroup[group]?.desc
-                    ? ` — ${props.usableGroup[group].desc}`
-                    : ''}
-                </option>
-              ))}
-            </select>
-            <span className='text-muted-foreground font-mono text-xs'>
-              {activeGroupRatio}x
-            </span>
-            {hasSmartGroupAccess && <SmartGroupAssignmentBadge />}
+      {props.showGroupSelector !== false && (
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+          <div className='min-w-0 flex-1'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='text-muted-foreground text-xs'>
+                {t('Pricing group')}
+              </span>
+              <select
+                aria-label={t('Pricing group')}
+                aria-describedby={
+                  groupDescription || !hasSmartGroupAccess
+                    ? 'doubao-pricing-group-description'
+                    : undefined
+                }
+                value={activeGroup}
+                disabled={groups.length === 0}
+                onChange={(event) => setSelectedGroup(event.target.value)}
+                className='bg-background border-input h-8 max-w-full min-w-0 rounded-md border px-2 text-xs sm:max-w-[320px]'
+              >
+                {groups.length === 0 && (
+                  <option value=''>{t('Base Price')}</option>
+                )}
+                {groups.map((group) => (
+                  <option key={group} value={group}>
+                    {group}
+                    {props.usableGroup[group]?.desc
+                      ? ` — ${props.usableGroup[group].desc}`
+                      : ''}
+                  </option>
+                ))}
+              </select>
+              <span className='text-muted-foreground font-mono text-xs'>
+                {activeGroupRatio}x
+              </span>
+              {hasSmartGroupAccess && <SmartGroupAssignmentBadge />}
+            </div>
+            {(groupDescription || !hasSmartGroupAccess) && (
+              <p
+                id='doubao-pricing-group-description'
+                className='text-muted-foreground mt-1 text-xs leading-relaxed'
+              >
+                {groupDescription || t('No group description')}
+              </p>
+            )}
           </div>
-          {(groupDescription || !hasSmartGroupAccess) && (
-            <p
-              id='doubao-pricing-group-description'
-              className='text-muted-foreground mt-1 text-xs leading-relaxed'
-            >
-              {groupDescription || t('No group description')}
-            </p>
+          {savingsPercent > 0 && (
+            <span className='shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'>
+              {t('Save {{percent}}%', { percent: savingsPercent })}
+            </span>
           )}
         </div>
-        {savingsPercent > 0 && (
-          <span className='shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'>
-            {t('Save {{percent}}%', { percent: savingsPercent })}
-          </span>
-        )}
-      </div>
+      )}
       <div className='overflow-x-auto rounded-lg border'>
         <table className='w-full min-w-[420px] text-sm'>
           <thead className='bg-muted/30'>
@@ -1033,43 +1038,202 @@ function DoubaoVideoPricingSection(props: {
 function HappyWanPricingSection(props: {
   model: PricingModel
   groupRatio: Record<string, number>
-  usableGroup: Record<string, { desc: string; ratio: number; smart_group_assigned?: boolean }>
+  usableGroup: Record<
+    string,
+    { desc: string; ratio: number; smart_group_assigned?: boolean }
+  >
   usdExchangeRate: number
   priceRate: number
   showRechargePrice: boolean
+  selectedPricingGroup?: string
+  showGroupSelector?: boolean
 }) {
   const { t } = useTranslation()
-  const groups = useMemo(() => getVisibleModelGroups(props.model, props.usableGroup), [props.model, props.usableGroup])
+  const groups = useMemo(
+    () => getVisibleModelGroups(props.model, props.usableGroup),
+    [props.model, props.usableGroup]
+  )
   const [selectedGroup, setSelectedGroup] = useState('')
-  const fallbackGroup = [...groups].sort((a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1))[0] ?? ''
-  const group = groups.includes(selectedGroup) ? selectedGroup : fallbackGroup
+  const fallbackGroup =
+    [...groups].sort(
+      (a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1)
+    )[0] ?? ''
+  const requestedGroup = props.selectedPricingGroup ?? selectedGroup
+  const group = groups.includes(requestedGroup) ? requestedGroup : fallbackGroup
   const ratio = group ? (props.groupRatio[group] ?? 1) : 1
   const prices = props.model.happywan_pricing?.resolutions ?? {}
   const format = (cnyPerSecond: number) => {
     const retailMultiplier = props.showRechargePrice ? props.priceRate : 1
-    const usd = (cnyPerSecond * ratio * retailMultiplier) / Math.max(props.usdExchangeRate, 0.000001)
+    const usd =
+      (cnyPerSecond * ratio * retailMultiplier) /
+      Math.max(props.usdExchangeRate, 0.000001)
     return `${formatCurrencyFromUSD(usd, { digitsLarge: 4, digitsSmall: 6, abbreviate: false })} / ${t('second')}`
   }
 
   return (
     <section className='space-y-3'>
-      <div className='flex flex-wrap items-center gap-2'>
-        <span className='text-sm font-medium'>{t('Pricing group')}</span>
-        {groups.map((name) => (
-          <Button key={name} size='sm' variant={group === name ? 'default' : 'outline'} onClick={() => setSelectedGroup(name)}>
-            {props.usableGroup[name]?.desc || name}
-          </Button>
-        ))}
-      </div>
-      <p className='text-muted-foreground text-xs'>{t('HappyWan input and output video prices are billed by actual seconds. The configured source price is CNY per second; selected group multiplier is included.')}</p>
+      {props.showGroupSelector !== false && (
+        <div className='flex flex-wrap items-center gap-2'>
+          <span className='text-sm font-medium'>{t('Pricing group')}</span>
+          {groups.map((name) => (
+            <Button
+              key={name}
+              size='sm'
+              variant={group === name ? 'default' : 'outline'}
+              onClick={() => setSelectedGroup(name)}
+            >
+              {props.usableGroup[name]?.desc || name}
+            </Button>
+          ))}
+        </div>
+      )}
+      <p className='text-muted-foreground text-xs'>
+        {t(
+          'HappyWan input and output video prices are billed by actual seconds. The configured source price is CNY per second; selected group multiplier is included.'
+        )}
+      </p>
       <div className='overflow-x-auto rounded-lg border'>
         <table className='w-full text-sm'>
-          <thead><tr className='bg-muted/40 text-left'><th className='p-2'>{t('Resolution')}</th><th className='p-2'>{t('Reference video input / second')}</th><th className='p-2'>{t('Generated video / second')}</th></tr></thead>
-          <tbody>{Object.entries(prices).sort(([a], [b]) => a.localeCompare(b)).map(([resolution, price]) => (
-            <tr key={resolution} className='border-t'><td className='p-2'>{resolution}</td><td className='p-2 font-mono'>{format(price.input_price)}</td><td className='p-2 font-mono'>{format(price.output_price)}</td></tr>
-          ))}</tbody>
+          <thead>
+            <tr className='bg-muted/40 text-left'>
+              <th className='p-2'>{t('Resolution')}</th>
+              <th className='p-2'>{t('Reference video input / second')}</th>
+              <th className='p-2'>{t('Generated video / second')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(prices)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([resolution, price]) => (
+                <tr key={resolution} className='border-t'>
+                  <td className='p-2'>{resolution}</td>
+                  <td className='p-2 font-mono'>{format(price.input_price)}</td>
+                  <td className='p-2 font-mono'>
+                    {format(price.output_price)}
+                  </td>
+                </tr>
+              ))}
+          </tbody>
         </table>
       </div>
+    </section>
+  )
+}
+
+function VideoProtocolPricingSection(props: {
+  model: PricingModel
+  groupRatio: Record<string, number>
+  usableGroup: Record<
+    string,
+    { desc: string; ratio: number; smart_group_assigned?: boolean }
+  >
+  priceRate: number
+  usdExchangeRate: number
+  tokenUnit: TokenUnit
+  showRechargePrice: boolean
+}) {
+  const { t } = useTranslation()
+  const groups = useMemo(
+    () => getVisibleModelGroups(props.model, props.usableGroup),
+    [props.model, props.usableGroup]
+  )
+  const [selectedGroup, setSelectedGroup] = useState('')
+  const fallbackGroup =
+    [...groups].sort(
+      (a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1)
+    )[0] ?? ''
+  const activeGroup = groups.includes(selectedGroup)
+    ? selectedGroup
+    : fallbackGroup
+  const activeTypes = props.model.group_channel_types?.[activeGroup] ?? []
+  const isHappyWanGroup = activeTypes.includes(60)
+  const isDoubaoGroup = activeTypes.includes(45) || activeTypes.includes(54)
+  const hasDoubaoPrices =
+    (props.model.doubao_video_output_pricing?.length ?? 0) > 0
+  const showHappyWan =
+    isHappyWanGroup ||
+    (!activeTypes.length &&
+      Boolean(props.model.happywan_pricing) &&
+      !hasDoubaoPrices)
+  const showDoubao =
+    isDoubaoGroup ||
+    (!activeTypes.length && !props.model.happywan_pricing && hasDoubaoPrices)
+  const groupDescription = props.usableGroup[activeGroup]?.desc
+
+  return (
+    <section className='space-y-4'>
+      <div className='flex flex-wrap items-center gap-3'>
+        <label className='text-sm font-medium' htmlFor='video-pricing-group'>
+          {t('Pricing group')}
+        </label>
+        <select
+          id='video-pricing-group'
+          aria-label={t('Pricing group')}
+          value={activeGroup}
+          disabled={groups.length === 0}
+          onChange={(event) => setSelectedGroup(event.target.value)}
+          className='bg-background border-input h-9 max-w-full min-w-0 rounded-md border px-2 text-sm'
+        >
+          {groups.map((group) => (
+            <option key={group} value={group}>
+              {props.usableGroup[group]?.desc || group}
+            </option>
+          ))}
+        </select>
+        {activeGroup && (
+          <span className='text-muted-foreground text-xs'>
+            {props.groupRatio[activeGroup] ?? 1}x
+          </span>
+        )}
+      </div>
+      {groupDescription && (
+        <p className='text-muted-foreground -mt-3 text-xs'>
+          {groupDescription}
+        </p>
+      )}
+      <div className='bg-muted/20 rounded-md border px-3 py-2 text-xs'>
+        <div className='font-medium'>
+          {showHappyWan
+            ? t('HappyWan compatible API · second-based billing')
+            : t('Doubao video API · token-based billing')}
+        </div>
+        <div className='text-muted-foreground mt-1 font-mono break-all'>
+          {showHappyWan
+            ? 'POST /api/v1/services/aigc/video-generation/video-synthesis · GET /api/v1/tasks/{task_id}'
+            : 'POST /api/v3/contents/generations/tasks · GET /api/v3/contents/generations/tasks/{task_id}'}
+        </div>
+      </div>
+      {showHappyWan && props.model.happywan_pricing && (
+        <HappyWanPricingSection
+          model={props.model}
+          groupRatio={props.groupRatio}
+          usableGroup={props.usableGroup}
+          usdExchangeRate={props.usdExchangeRate}
+          priceRate={props.priceRate}
+          showRechargePrice={props.showRechargePrice}
+          selectedPricingGroup={activeGroup}
+          showGroupSelector={false}
+        />
+      )}
+      {!showHappyWan && showDoubao && hasDoubaoPrices && (
+        <DoubaoVideoPricingSection
+          model={props.model}
+          groupRatio={props.groupRatio}
+          usableGroup={props.usableGroup}
+          priceRate={props.priceRate}
+          usdExchangeRate={props.usdExchangeRate}
+          tokenUnit={props.tokenUnit}
+          showRechargePrice={props.showRechargePrice}
+          selectedPricingGroup={activeGroup}
+          showGroupSelector={false}
+        />
+      )}
+      {!(showHappyWan && props.model.happywan_pricing) &&
+        !(showDoubao && hasDoubaoPrices) && (
+          <p className='text-muted-foreground text-sm'>
+            {t('Pricing is not configured for this group.')}
+          </p>
+        )}
     </section>
   )
 }
@@ -1469,17 +1633,9 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
 
           <section className='bg-card/60 space-y-5 rounded-xl border p-4 shadow-sm'>
             <SectionTitle>{t('Pricing')}</SectionTitle>
-            {props.model.happywan_pricing ? (
-              <HappyWanPricingSection
-                model={props.model}
-                groupRatio={props.groupRatio}
-                usableGroup={props.usableGroup}
-                usdExchangeRate={props.usdExchangeRate}
-                priceRate={props.priceRate}
-                showRechargePrice={showRechargePrice}
-              />
-            ) : (props.model.doubao_video_output_pricing?.length ?? 0) > 0 ? (
-              <DoubaoVideoPricingSection
+            {props.model.happywan_pricing ||
+            (props.model.doubao_video_output_pricing?.length ?? 0) > 0 ? (
+              <VideoProtocolPricingSection
                 model={props.model}
                 groupRatio={props.groupRatio}
                 usableGroup={props.usableGroup}
@@ -1500,18 +1656,19 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
             {isDynamic && (
               <DynamicPricingBreakdown billingExpr={props.model.billing_expr} />
             )}
-            {!props.model.happywan_pricing && (props.model.doubao_video_output_pricing?.length ?? 0) === 0 && (
-              <GroupPricingSection
-                model={props.model}
-                groupRatio={props.groupRatio}
-                usableGroup={props.usableGroup}
-                autoGroups={props.autoGroups}
-                priceRate={props.priceRate}
-                usdExchangeRate={props.usdExchangeRate}
-                tokenUnit={props.tokenUnit}
-                showRechargePrice={showRechargePrice}
-              />
-            )}
+            {!props.model.happywan_pricing &&
+              (props.model.doubao_video_output_pricing?.length ?? 0) === 0 && (
+                <GroupPricingSection
+                  model={props.model}
+                  groupRatio={props.groupRatio}
+                  usableGroup={props.usableGroup}
+                  autoGroups={props.autoGroups}
+                  priceRate={props.priceRate}
+                  usdExchangeRate={props.usdExchangeRate}
+                  tokenUnit={props.tokenUnit}
+                  showRechargePrice={showRechargePrice}
+                />
+              )}
           </section>
 
           <ModelBackendDetailsSection

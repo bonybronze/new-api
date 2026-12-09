@@ -52,6 +52,7 @@ export type PricingModel = {
   audio_ratio?: number | null
   audio_completion_ratio?: number | null
   enable_groups: string[]
+  group_channel_types?: Record<string, number[]>
   tags?: string
   supported_endpoint_types?: string[]
   key?: string

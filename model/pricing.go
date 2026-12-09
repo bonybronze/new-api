@@ -37,6 +37,7 @@ type Pricing struct {
 	AudioRatio              *float64                `json:"audio_ratio,omitempty"`
 	AudioCompletionRatio    *float64                `json:"audio_completion_ratio,omitempty"`
 	EnableGroup             []string                `json:"enable_groups"`
+	GroupChannelTypes       map[string][]int        `json:"group_channel_types,omitempty"`
 	SupportedEndpointTypes  []constant.EndpointType `json:"supported_endpoint_types"`
 	Endpoints               string                  `json:"endpoints,omitempty"`
 	BillingMode             string                  `json:"billing_mode,omitempty"`
@@ -195,6 +196,7 @@ func updatePricing() {
 	}
 
 	modelGroupsMap := make(map[string]*types.Set[string])
+	modelGroupChannelTypes := make(map[string]map[string][]int)
 
 	for _, ability := range enableAbilities {
 		groups, ok := modelGroupsMap[ability.Model]
@@ -203,6 +205,20 @@ func updatePricing() {
 			modelGroupsMap[ability.Model] = groups
 		}
 		groups.Add(ability.Group)
+		if modelGroupChannelTypes[ability.Model] == nil {
+			modelGroupChannelTypes[ability.Model] = make(map[string][]int)
+		}
+		channelTypes := modelGroupChannelTypes[ability.Model][ability.Group]
+		channelTypeExists := false
+		for _, channelType := range channelTypes {
+			if channelType == ability.ChannelType {
+				channelTypeExists = true
+				break
+			}
+		}
+		if !channelTypeExists {
+			modelGroupChannelTypes[ability.Model][ability.Group] = append(channelTypes, ability.ChannelType)
+		}
 	}
 
 	//这里使用切片而不是Set，因为一个模型可能支持多个端点类型，并且第一个端点是优先使用端点
@@ -296,6 +312,7 @@ func updatePricing() {
 		pricing := Pricing{
 			ModelName:              model,
 			EnableGroup:            groups.Items(),
+			GroupChannelTypes:      modelGroupChannelTypes[model],
 			SupportedEndpointTypes: modelSupportEndpointTypes[model],
 		}
 

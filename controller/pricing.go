@@ -33,6 +33,23 @@ func toPricingResponse(item model.Pricing) pricingResponseModel {
 	}
 }
 
+func restrictGroupChannelTypes(item *model.Pricing) {
+	if item == nil {
+		return
+	}
+	visible := make(map[string]struct{}, len(item.EnableGroup))
+	for _, group := range item.EnableGroup {
+		visible[group] = struct{}{}
+	}
+	visibleChannelTypes := make(map[string][]int, len(item.GroupChannelTypes))
+	for group, channelTypes := range item.GroupChannelTypes {
+		if _, ok := visible[group]; ok {
+			visibleChannelTypes[group] = channelTypes
+		}
+	}
+	item.GroupChannelTypes = visibleChannelTypes
+}
+
 func GetPricingModel(c *gin.Context) {
 	modelName := c.Query("model")
 	for _, item := range model.GetPricing() {
@@ -49,6 +66,7 @@ func GetPricingModel(c *gin.Context) {
 					if _, ok := usable[g]; ok { visible = append(visible, g) }
 				}
 				item.EnableGroup = visible
+				restrictGroupChannelTypes(&item)
 				if len(visible) == 0 { c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "model metadata not found"}); return }
 			}
 		}
@@ -129,6 +147,7 @@ func GetPricing(c *gin.Context) {
 	pricing = filterPricingByUsableGroups(pricing, usableGroup)
 	pricingResponse := make([]pricingResponseModel, 0, len(pricing))
 	for _, item := range pricing {
+		restrictGroupChannelTypes(&item)
 		pricingResponse = append(pricingResponse, toPricingResponse(item))
 	}
 	// check groupRatio contains usableGroup
