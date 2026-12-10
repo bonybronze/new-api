@@ -1120,6 +1120,52 @@ function HappyWanPricingSection(props: {
   )
 }
 
+function SeedAudioPricingSection(props: {
+  model: PricingModel
+  groupRatio: Record<string, number>
+  usableGroup: Record<string, { desc: string; ratio: number; smart_group_assigned?: boolean }>
+  usdExchangeRate: number
+  priceRate: number
+  showRechargePrice: boolean
+}) {
+  const { t } = useTranslation()
+  const groups = useMemo(() => {
+    const visible = getVisibleModelGroups(props.model, props.usableGroup)
+    const typedGroups = visible.filter((name) => (props.model.group_channel_types?.[name] ?? []).length > 0)
+    return typedGroups.length > 0
+      ? visible.filter((name) => (props.model.group_channel_types?.[name] ?? []).includes(61))
+      : visible
+  }, [props.model, props.usableGroup])
+  const [selectedGroup, setSelectedGroup] = useState('')
+  const fallbackGroup = [...groups].sort((a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1))[0] ?? ''
+  const group = groups.includes(selectedGroup) ? selectedGroup : fallbackGroup
+  const ratio = group ? (props.groupRatio[group] ?? 1) : 1
+  const prices = props.model.seedaudio_pricing
+  const multiplier = (props.showRechargePrice ? props.priceRate : 1) * ratio / Math.max(props.usdExchangeRate, 0.000001)
+  const rows = [
+    [t('Audio generation'), prices?.audio_generation],
+    [t('Audio separation'), prices?.audio_separation],
+    [t('Reference video audio'), prices?.video_reference],
+    [t('Video dubbing'), prices?.video_dubbing],
+  ] as const
+  return <section className='space-y-3'>
+    <label className='flex max-w-sm items-center gap-3 text-sm'>
+      <span className='shrink-0 font-medium'>{t('Pricing group')}</span>
+      <select value={group} onChange={(event) => setSelectedGroup(event.target.value)} className='bg-background border-input h-9 min-w-0 flex-1 rounded-md border px-2'>
+        {groups.map((name) => <option key={name} value={name}>{props.usableGroup[name]?.desc || name}</option>)}
+      </select>
+      <span className='text-muted-foreground text-xs'>{ratio}x</span>
+    </label>
+    {group && props.usableGroup[group]?.desc && <p className='text-muted-foreground text-xs'>{props.usableGroup[group].desc}</p>}
+    <p className='text-muted-foreground text-xs'>{t('SeedAudio charges by returned usage.duration_ms. Prices below include the selected group multiplier.')}</p>
+    <div className='overflow-x-auto rounded-md border'>
+      <table className='w-full text-sm'><thead><tr className='bg-muted/40 text-left'><th className='p-2'>{t('Task type')}</th><th className='p-2'>{t('Price per minute')}</th></tr></thead>
+        <tbody>{rows.map(([name, price]) => <tr key={name} className='border-t'><td className='p-2'>{name}</td><td className='p-2 font-mono'>{formatCurrencyFromUSD(((price ?? 0) * multiplier), { digitsLarge: 4, digitsSmall: 6, abbreviate: false })} / {t('minute')}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </section>
+}
+
 function VideoProtocolPricingSection(props: {
   model: PricingModel
   groupRatio: Record<string, number>
@@ -1633,7 +1679,9 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
 
           <section className='bg-card/60 space-y-5 rounded-xl border p-4 shadow-sm'>
             <SectionTitle>{t('Pricing')}</SectionTitle>
-            {props.model.happywan_pricing ||
+            {props.model.seedaudio_pricing ? (
+              <SeedAudioPricingSection model={props.model} groupRatio={props.groupRatio} usableGroup={props.usableGroup} usdExchangeRate={props.usdExchangeRate} priceRate={props.priceRate} showRechargePrice={showRechargePrice} />
+            ) : props.model.happywan_pricing ||
             (props.model.doubao_video_output_pricing?.length ?? 0) > 0 ? (
               <VideoProtocolPricingSection
                 model={props.model}
@@ -1656,7 +1704,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
             {isDynamic && (
               <DynamicPricingBreakdown billingExpr={props.model.billing_expr} />
             )}
-            {!props.model.happywan_pricing &&
+            {!props.model.seedaudio_pricing && !props.model.happywan_pricing &&
               (props.model.doubao_video_output_pricing?.length ?? 0) === 0 && (
                 <GroupPricingSection
                   model={props.model}

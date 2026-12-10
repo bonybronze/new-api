@@ -50,6 +50,7 @@ const defaultBillingSettings: BillingSettings = {
   AudioCompletionRatio: '',
   ReferenceImagePricing: '{}',
   HappyWanPricing: '{}',
+  SeedAudioPricing: '{}',
   ExposeRatioEnabled: false,
   'billing_setting.billing_mode': '{}',
   'billing_setting.billing_expr': '{}',

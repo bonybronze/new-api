@@ -24,6 +24,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { getLobeIcon } from "@/lib/lobe-icon";
 import { cn } from "@/lib/utils";
+import { formatCurrencyFromUSD } from "@/lib/user-display-currency";
 
 import { DEFAULT_TOKEN_UNIT } from "../constants";
 import {
@@ -66,6 +67,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const hasDoubaoVideoPricing =
     (props.model.doubao_video_output_pricing?.length ?? 0) > 0;
   const isRecommended = props.model.recommended === 1;
+  const hasSeedAudioPricing = Boolean(props.model.seedaudio_pricing);
   const requestPriceUnitLabel =
     props.model.request_price_display_unit === "second" ? "s" : t("request");
   const tokenUnitLabel = tokenUnit === "K" ? "1K" : "1M";
@@ -73,6 +75,11 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const groups = props.usableGroup
     ? getVisibleModelGroups(props.model, props.usableGroup)
     : props.model.enable_groups || [];
+  const seedAudioGroupRatio = groups.reduce((minRatio, group) => {
+    const types = props.model.group_channel_types?.[group] ?? [];
+    const ratio = props.model.group_ratio?.[group];
+    return types.includes(61) && ratio !== undefined ? Math.min(minRatio, ratio) : minRatio;
+  }, Number.POSITIVE_INFINITY);
   const lockedGroups = groups.filter(
     (group) => props.usableGroup?.[group]?.authorized === false,
   );
@@ -182,6 +189,20 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                     {t("Dynamic Pricing")}
                   </span>
                 )
+              ) : hasSeedAudioPricing ? (
+                <span className="text-muted-foreground whitespace-nowrap">
+                  {t("Audio generation")} {" "}
+                  <span className="text-foreground font-mono font-semibold">
+                    {formatCurrencyFromUSD(
+                      (props.model.seedaudio_pricing?.audio_generation ?? 0) *
+                        (Number.isFinite(seedAudioGroupRatio) ? seedAudioGroupRatio : 1) *
+                        (showRechargePrice ? priceRate : 1) /
+                        Math.max(usdExchangeRate, 0.000001),
+                      { digitsLarge: 4, digitsSmall: 6, abbreviate: false },
+                    )}
+                  </span>
+                  /{t("minute")}
+                </span>
               ) : hasDoubaoVideoPricing ? (
                 <span className="text-muted-foreground whitespace-nowrap">
                   {t("Output price")}{" "}

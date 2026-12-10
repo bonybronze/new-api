@@ -65,6 +65,12 @@ export type PricingModel = {
   happywan_pricing?: {
     resolutions: Record<string, { input_price: number; output_price: number }>
   }
+  seedaudio_pricing?: {
+    audio_generation: number
+    audio_separation: number
+    video_reference: number
+    video_dubbing: number
+  }
   /** Pricing version returned by backend, useful for cache busting */
   pricing_version?: string
   /**

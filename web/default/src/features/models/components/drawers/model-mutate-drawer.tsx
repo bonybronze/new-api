@@ -82,6 +82,7 @@ import type { ModelSettings } from '@/features/system-settings/types'
 import { safeJsonParse } from '@/features/system-settings/utils/json-parser'
 import { getCurrencyDisplay } from '@/lib/currency'
 import { HappyWanPricingFields, parseHappyWanPricing, type HappyWanPricing } from '@/features/system-settings/models/happywan-pricing-fields'
+import { SeedAudioPricingFields, parseSeedAudioPricing, type SeedAudioPricing } from '@/features/system-settings/models/seedaudio-pricing-fields'
 
 import { createModel, updateModel, getModel, getVendors } from '../../api'
 import { getNameRuleOptions, ENDPOINT_TEMPLATES } from '../../constants'
@@ -153,6 +154,7 @@ export function ModelMutateDrawer({
   const [completionPrice, setCompletionPrice] = useState('')
   const [oldModelName, setOldModelName] = useState<string>('')
   const [happyWanPricing, setHappyWanPricing] = useState<Record<string, HappyWanPricing>>({})
+  const [seedAudioPricing, setSeedAudioPricing] = useState<Record<string, SeedAudioPricing>>({})
 
   // Fetch vendors for dropdown
   const { data: vendorsData } = useQuery({
@@ -205,6 +207,7 @@ export function ModelMutateDrawer({
       'claude.thinking_adapter_budget_tokens_percentage': 0.8,
       ModelPrice: '',
       HappyWanPricing: '{}',
+      SeedAudioPricing: '{}',
       ModelRatio: '',
       CacheRatio: '',
       CompletionRatio: '',
@@ -354,6 +357,7 @@ export function ModelMutateDrawer({
       // Parse ratio configurations from system settings if available
       if (modelSettings) {
         setHappyWanPricing(parseHappyWanPricing(modelSettings.HappyWanPricing))
+        setSeedAudioPricing(parseSeedAudioPricing(modelSettings.SeedAudioPricing).models)
         const priceMap = safeJsonParse<Record<string, number>>(
           modelSettings.ModelPrice,
           { fallback: {}, silent: true }
@@ -820,6 +824,17 @@ export function ModelMutateDrawer({
             if (newHappyWanPricing !== normalizeJsonString(modelSettings.HappyWanPricing)) {
               updates.push({ key: 'HappyWanPricing', value: newHappyWanPricing })
             }
+            const seedAudioSettings = parseSeedAudioPricing(modelSettings.SeedAudioPricing)
+            const originalSeedModelName = isEditing && oldModelName ? oldModelName : finalModelName
+            if (originalSeedModelName !== finalModelName) delete seedAudioSettings.models[originalSeedModelName]
+            if (finalModelName.toLowerCase().includes('seed-audio')) {
+              const editedSeedPricing = seedAudioPricing[finalModelName] ?? seedAudioPricing[originalSeedModelName]
+              if (editedSeedPricing) seedAudioSettings.models[finalModelName] = editedSeedPricing
+            }
+            const newSeedAudioPricing = normalizeJsonString(JSON.stringify(seedAudioSettings))
+            if (newSeedAudioPricing !== normalizeJsonString(modelSettings.SeedAudioPricing)) {
+              updates.push({ key: 'SeedAudioPricing', value: newSeedAudioPricing })
+            }
 
             // Apply all updates (including deletions when clearing fields)
             for (const update of updates) {
@@ -1158,6 +1173,11 @@ export function ModelMutateDrawer({
                   modelName={form.watch('model_name')}
                   value={happyWanPricing[form.watch('model_name')]}
                   onChange={(value) => setHappyWanPricing((current) => ({ ...current, [form.getValues('model_name')]: value }))}
+                />
+                <SeedAudioPricingFields
+                  modelName={form.watch('model_name')}
+                  value={seedAudioPricing[form.watch('model_name')]}
+                  onChange={(value) => setSeedAudioPricing((current) => ({ ...current, [form.getValues('model_name')]: value }))}
                 />
                 <Label>{t('Pricing mode')}</Label>
                 <RadioGroup

@@ -261,6 +261,12 @@ func filterChannelsByRequestPath(channels []int, requestPath string) []int {
 			filtered = append(filtered, channelId)
 			continue
 		}
+		if channel.Type == constant.ChannelTypeSeedAudio {
+			if requestPath == "/api/v3/contents/generations" {
+				filtered = append(filtered, channelId)
+			}
+			continue
+		}
 		if channel.Type != constant.ChannelTypeAdvancedCustom {
 			filtered = append(filtered, channelId)
 			continue

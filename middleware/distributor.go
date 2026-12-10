@@ -214,6 +214,10 @@ func Distribute() func(c *gin.Context) {
 				}
 			}
 		}
+		if channel != nil && channel.Type == constant.ChannelTypeSeedAudio && !channelSupportsRequestPath(channel, c.Request.URL.Path) {
+			abortWithOpenAiMessage(c, http.StatusNotFound, "SeedAudio channels only support /api/v3/contents/generations")
+			return
+		}
 		common.SetContextKey(c, constant.ContextKeyRequestStartTime, time.Now())
 		SetupContextForSelectedChannel(c, channel, modelRequest.Model)
 		c.Next()
@@ -229,6 +233,9 @@ func Distribute() func(c *gin.Context) {
 func channelSupportsRequestPath(channel *model.Channel, requestPath string) bool {
 	if channel == nil {
 		return false
+	}
+	if channel.Type == constant.ChannelTypeSeedAudio {
+		return requestPath == "/api/v3/contents/generations"
 	}
 	if channel.Type != constant.ChannelTypeAdvancedCustom {
 		return true

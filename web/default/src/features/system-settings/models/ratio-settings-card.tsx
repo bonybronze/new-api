@@ -191,6 +191,7 @@ const createModelSchema = (t: Translate) =>
     BillingMode: createJsonStringField(t),
     BillingExpr: createJsonStringField(t),
     HappyWanPricing: createJsonStringField(t),
+    SeedAudioPricing: createJsonStringField(t),
   })
 
 const createGroupSchema = (t: Translate) =>
@@ -267,6 +268,7 @@ export function RatioSettingsCard({
     BillingMode: normalizeJsonString(modelDefaults.BillingMode),
     BillingExpr: normalizeJsonString(modelDefaults.BillingExpr),
     HappyWanPricing: normalizeJsonString(modelDefaults.HappyWanPricing),
+    SeedAudioPricing: normalizeJsonString(modelDefaults.SeedAudioPricing),
   })
   const [savedModelValues, setSavedModelValues] = useState(
     modelNormalizedDefaults.current
@@ -308,6 +310,7 @@ export function RatioSettingsCard({
       BillingMode: formatJsonForTextarea(modelDefaults.BillingMode),
       BillingExpr: formatJsonForTextarea(modelDefaults.BillingExpr),
       HappyWanPricing: formatJsonForTextarea(modelDefaults.HappyWanPricing),
+      SeedAudioPricing: formatJsonForTextarea(modelDefaults.SeedAudioPricing),
     },
   })
 
@@ -347,6 +350,7 @@ export function RatioSettingsCard({
       BillingMode: normalizeJsonString(modelDefaults.BillingMode),
       BillingExpr: normalizeJsonString(modelDefaults.BillingExpr),
       HappyWanPricing: normalizeJsonString(modelDefaults.HappyWanPricing),
+      SeedAudioPricing: normalizeJsonString(modelDefaults.SeedAudioPricing),
     }
     setSavedModelValues(modelNormalizedDefaults.current)
 
@@ -365,6 +369,7 @@ export function RatioSettingsCard({
       BillingMode: formatJsonForTextarea(modelDefaults.BillingMode),
       BillingExpr: formatJsonForTextarea(modelDefaults.BillingExpr),
       HappyWanPricing: formatJsonForTextarea(modelDefaults.HappyWanPricing),
+      SeedAudioPricing: formatJsonForTextarea(modelDefaults.SeedAudioPricing),
     })
   }, [modelDefaults, modelForm])
 

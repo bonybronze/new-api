@@ -84,6 +84,11 @@ func SetRelayRouter(router *gin.Engine) {
 			controller.Relay(c, types.RelayFormatOpenAIRealtime)
 		})
 	}
+	seedAudioRouter := router.Group("/api/v3")
+	seedAudioRouter.Use(middleware.RouteTag("relay"))
+	seedAudioRouter.Use(middleware.SystemPerformanceCheck())
+	seedAudioRouter.Use(middleware.TokenAuth(), middleware.ChannelPause(), middleware.Distribute())
+	seedAudioRouter.POST("/contents/generations", controller.SeedAudioGenerate)
 	{
 		//http router
 		httpRouter := relayV1Router.Group("")

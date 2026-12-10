@@ -17,19 +17,25 @@ type pricingResponseModel struct {
 	model.Pricing
 	DoubaoVideoOutputPricing []doubao.VideoOutputPricingTier `json:"doubao_video_output_pricing,omitempty"`
 	HappyWanPricing          *ratio_setting.HappyWanModelPricing `json:"happywan_pricing,omitempty"`
+	SeedAudioPricing         *ratio_setting.SeedAudioModelPricing `json:"seedaudio_pricing,omitempty"`
 }
 
 func toPricingResponse(item model.Pricing) pricingResponseModel {
 	var happyWanPricing *ratio_setting.HappyWanModelPricing
+	var seedAudioPricing *ratio_setting.SeedAudioModelPricing
 	if item.ModelName == "happywan" || item.ModelName == "happywan-prime" {
 		if pricing, ok := ratio_setting.GetHappyWanPricing(item.ModelName); ok {
 			happyWanPricing = &pricing
 		}
 	}
+	if _, pricing, ok := ratio_setting.GetSeedAudioPricing(item.ModelName); ok {
+		seedAudioPricing = &pricing
+	}
 	return pricingResponseModel{
 		Pricing:                  item,
 		DoubaoVideoOutputPricing: doubao.GetVideoOutputPricing(item.ModelName),
 		HappyWanPricing:          happyWanPricing,
+		SeedAudioPricing:         seedAudioPricing,
 	}
 }
 

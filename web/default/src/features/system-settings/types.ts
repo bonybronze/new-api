@@ -215,6 +215,7 @@ export type ModelSettings = {
   AudioCompletionRatio: string
   ReferenceImagePricing: string
   HappyWanPricing: string
+  SeedAudioPricing: string
   ExposeRatioEnabled: boolean
   'billing_setting.billing_mode': string
   'billing_setting.billing_expr': string
@@ -274,6 +275,7 @@ export type BillingSettings = {
   AudioCompletionRatio: string
   ReferenceImagePricing: string
   HappyWanPricing: string
+  SeedAudioPricing: string
   ExposeRatioEnabled: boolean
   'billing_setting.billing_mode': string
   'billing_setting.billing_expr': string

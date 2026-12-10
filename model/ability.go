@@ -226,14 +226,23 @@ func filterAbilitiesByRequestPath(abilities []Ability, requestPath string) []Abi
 	}
 
 	advancedConfigs := make(map[int]*dto.AdvancedCustomConfig)
+	seedAudioChannels := make(map[int]bool)
 	for _, channel := range channels {
 		if channel.Type == constant.ChannelTypeAdvancedCustom {
 			advancedConfigs[channel.Id] = channel.GetOtherSettings().AdvancedCustom
+		} else if channel.Type == constant.ChannelTypeSeedAudio {
+			seedAudioChannels[channel.Id] = true
 		}
 	}
 
 	filtered := make([]Ability, 0, len(abilities))
 	for _, ability := range abilities {
+		if seedAudioChannels[ability.ChannelId] {
+			if requestPath == "/api/v3/contents/generations" {
+				filtered = append(filtered, ability)
+			}
+			continue
+		}
 		config, isAdvancedCustom := advancedConfigs[ability.ChannelId]
 		if !isAdvancedCustom {
 			filtered = append(filtered, ability)

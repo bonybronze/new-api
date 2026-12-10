@@ -58,6 +58,7 @@ const (
 	ChannelTypeAdvancedCustom = 58
 	ChannelTypeMarketplace    = 59
 	ChannelTypeHappyWan       = 60
+	ChannelTypeSeedAudio      = 61
 	ChannelTypeDummy          // this one is only for count, do not add any channel after this
 
 )
@@ -124,6 +125,7 @@ var ChannelBaseURLs = []string{
 	"",                                          //58
 	"",                                          //59 marketplace (in-process E2EE bridge; no upstream base URL)
 	"https://aiopenapi.kuaizi.cn/ai-open-platform-api/happywan", // 60 HappyWan compatible upstream
+	"https://ark.cn-beijing.volces.com",                         // 61 SeedAudio
 }
 
 var ChannelTypeNames = map[int]string{
@@ -184,6 +186,7 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeAdvancedCustom: "Advanced Custom",
 	ChannelTypeMarketplace:    "AiToken Marketplace",
 	ChannelTypeHappyWan:       "HappyWan",
+	ChannelTypeSeedAudio:      "SeedAudio",
 }
 
 func GetChannelTypeName(channelType int) string {

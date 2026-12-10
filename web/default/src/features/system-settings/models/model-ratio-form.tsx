@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
 import { HappyWanPricingFields, parseHappyWanPricing } from './happywan-pricing-fields'
+import { SeedAudioPricingFields, parseSeedAudioPricing } from './seedaudio-pricing-fields'
 
 import {
   SettingsForm,
@@ -58,6 +59,7 @@ type ModelFormValues = {
   BillingMode: string
   BillingExpr: string
   HappyWanPricing: string
+  SeedAudioPricing: string
 }
 
 type ModelRatioFormProps = {
@@ -266,6 +268,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   'billing_setting.billing_mode': 'BillingMode',
                   'billing_setting.billing_expr': 'BillingExpr',
                   HappyWanPricing: 'HappyWanPricing',
+                  SeedAudioPricing: 'SeedAudioPricing',
                 }
                 const formField =
                   fieldMap[field] || (field as keyof ModelFormValues)
@@ -289,6 +292,13 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   />
                 )
               })}
+            </div>
+            <div className='space-y-4 rounded-lg border p-4'>
+              <h3 className='text-sm font-semibold'>{t('SeedAudio per-minute prices (CNY)')}</h3>
+              {(() => {
+                const settings = parseSeedAudioPricing(form.watch('SeedAudioPricing'))
+                return <SeedAudioPricingFields settings={settings} onChange={() => {}} onSettingsChange={(next) => handleFieldChange('SeedAudioPricing', JSON.stringify(next, null, 2))} />
+              })()}
             </div>
 
             <FormField

@@ -155,6 +155,7 @@ func InitOptionMap() {
 	common.OptionMap["AudioCompletionRatio"] = ratio_setting.AudioCompletionRatio2JSONString()
 	common.OptionMap["ReferenceImagePricing"] = ratio_setting.ReferenceImagePricing2JSONString()
 	common.OptionMap[ratio_setting.HappyWanPricingOption] = ratio_setting.HappyWanPricing2JSONString()
+	common.OptionMap[ratio_setting.SeedAudioPricingOption] = ratio_setting.SeedAudioPricing2JSONString()
 	common.OptionMap["TopUpLink"] = common.TopUpLink
 	//common.OptionMap["ChatLink"] = common.ChatLink
 	//common.OptionMap["ChatLink2"] = common.ChatLink2
@@ -597,6 +598,8 @@ func updateOptionMap(key string, value string) (err error) {
 		err = ratio_setting.UpdateReferenceImagePricingByJSONString(value)
 	case ratio_setting.HappyWanPricingOption:
 		err = ratio_setting.UpdateHappyWanPricingByJSONString(value)
+	case ratio_setting.SeedAudioPricingOption:
+		err = ratio_setting.UpdateSeedAudioPricingByJSONString(value)
 	case "CacheRatio":
 		err = ratio_setting.UpdateCacheRatioByJSONString(value)
 	case "CreateCacheRatio":
