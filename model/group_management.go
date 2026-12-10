@@ -249,7 +249,7 @@ func ensureGroupUnused(db *gorm.DB, name string) error {
 		}
 	}
 	checks := []struct{ table, column string }{
-		{"tokens", commonGroupCol},
+		// Existing API keys may retain this group; relay authorization rejects it after deletion.
 		{"subscription_plans", "upgrade_group"}, {"subscription_plans", "downgrade_group"},
 		{"user_subscriptions", "upgrade_group"}, {"user_subscriptions", "downgrade_group"}, {"user_subscriptions", "prev_user_group"},
 		{"affiliate_commission_rules", "group_name"}, {"affiliate_commission_plan_rates", "group_name"},
