@@ -1082,7 +1082,7 @@ function HappyWanPricingSection(props: {
               variant={group === name ? 'default' : 'outline'}
               onClick={() => setSelectedGroup(name)}
             >
-              {props.usableGroup[name]?.desc || name}
+              {name}
             </Button>
           ))}
         </div>
@@ -1176,7 +1176,7 @@ function VideoProtocolPricingSection(props: {
         >
           {groups.map((group) => (
             <option key={group} value={group}>
-              {props.usableGroup[group]?.desc || group}
+              {group}
             </option>
           ))}
         </select>
