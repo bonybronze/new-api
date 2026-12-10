@@ -2423,6 +2423,7 @@
     "Parameter value": "Valeur du paramètre",
     "Enter a value, for example 720p": "Saisissez une valeur, par exemple 720p",
     "Pricing group": "Groupe tarifaire",
+    "More groups: {{groups}}": "Autres groupes : {{groups}}",
     "HappyWan compatible API · second-based billing": "API compatible HappyWan · facturation à la seconde",
     "Doubao video API · token-based billing": "API vidéo Doubao · facturation par jeton",
     "Pricing is not configured for this group.": "Aucun tarif n’est configuré pour ce groupe.",

@@ -2423,6 +2423,7 @@
     "Parameter value": "参数值",
     "Enter a value, for example 720p": "输入参数值，例如 720p",
     "Pricing group": "定价分组",
+    "More groups: {{groups}}": "更多分组：{{groups}}",
     "HappyWan compatible API · second-based billing": "HappyWan 兼容接口 · 按秒计费",
     "Doubao video API · token-based billing": "Doubao 视频接口 · 按 Token 计费",
     "Pricing is not configured for this group.": "此分组尚未配置价格。",

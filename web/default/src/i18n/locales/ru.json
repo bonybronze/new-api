@@ -2423,6 +2423,7 @@
     "Parameter value": "Значение параметра",
     "Enter a value, for example 720p": "Введите значение, например 720p",
     "Pricing group": "Ценовая группа",
+    "More groups: {{groups}}": "Другие группы: {{groups}}",
     "HappyWan compatible API · second-based billing": "Совместимый API HappyWan · оплата за секунды",
     "Doubao video API · token-based billing": "Видео API Doubao · оплата по токенам",
     "Pricing is not configured for this group.": "Для этой группы цены не настроены.",

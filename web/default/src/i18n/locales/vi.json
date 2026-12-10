@@ -2423,6 +2423,7 @@
     "Parameter value": "Giá trị tham số",
     "Enter a value, for example 720p": "Nhập giá trị, ví dụ 720p",
     "Pricing group": "Nhóm giá",
+    "More groups: {{groups}}": "Nhóm khác: {{groups}}",
     "HappyWan compatible API · second-based billing": "API tương thích HappyWan · tính phí theo giây",
     "Doubao video API · token-based billing": "API video Doubao · tính phí theo token",
     "Pricing is not configured for this group.": "Nhóm này chưa được cấu hình giá.",

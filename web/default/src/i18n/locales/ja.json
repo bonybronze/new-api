@@ -2423,6 +2423,7 @@
     "Parameter value": "パラメーター値",
     "Enter a value, for example 720p": "例: 720p のように値を入力",
     "Pricing group": "料金グループ",
+    "More groups: {{groups}}": "その他のグループ: {{groups}}",
     "HappyWan compatible API · second-based billing": "HappyWan 互換 API · 秒単位課金",
     "Doubao video API · token-based billing": "Doubao 動画 API · トークン課金",
     "Pricing is not configured for this group.": "このグループには料金が設定されていません。",

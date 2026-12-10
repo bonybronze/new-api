@@ -76,6 +76,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const lockedGroups = groups.filter(
     (group) => props.usableGroup?.[group]?.authorized === false,
   );
+  const visibleGroups = groups.length > 3 ? groups.slice(0, 2) : groups;
+  const hiddenGroups = groups.slice(visibleGroups.length);
   const modelIconKey = props.model.icon || props.model.vendor_icon;
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 28) : null;
   const initial = props.model.model_name?.charAt(0).toUpperCase() || "?";
@@ -283,7 +285,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       </div>
 
       {/* Description */}
-      <p className="text-muted-foreground mt-3 line-clamp-2 flex-1 text-[13px] leading-relaxed sm:min-h-[2.45rem]">
+      <p className="text-muted-foreground mt-3 line-clamp-2 flex-1 whitespace-pre-line text-[13px] leading-relaxed sm:min-h-[2.45rem]">
         {description ? (
           <ModelDescription text={description} />
         ) : (
@@ -293,11 +295,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
 
       {/* Footer: left metadata and right performance summary share row alignment */}
       <div className="border-border/60 mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-t pt-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          {groups.map((group) => (
+        <div className="flex min-w-0 flex-col items-start gap-y-1">
+          {visibleGroups.map((group) => (
             <span
               key={group}
-              className="border-border/70 bg-muted/45 text-muted-foreground rounded-md border px-1.5 py-0.5 text-[11px] font-medium"
+              title={group}
+              className="border-border/70 bg-muted/45 text-muted-foreground inline-flex max-w-full items-center rounded-md border px-1.5 py-0.5 text-[11px] leading-4 font-medium whitespace-normal break-words"
             >
               {lockedGroups.includes(group) && (
                 <Lock className="mr-1 inline size-3" aria-hidden="true" />
@@ -305,6 +308,17 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               {group}
             </span>
           ))}
+          {hiddenGroups.length > 0 && (
+            <span
+              title={hiddenGroups.join("\n")}
+              aria-label={t("More groups: {{groups}}", {
+                groups: hiddenGroups.join(', '),
+              })}
+              className="border-border/70 bg-muted/45 text-muted-foreground inline-flex max-w-full items-center rounded-md border px-1.5 py-0.5 text-[11px] leading-4 font-medium"
+            >
+              +{hiddenGroups.length}
+            </span>
+          )}
           {isDynamicPricing && (
             <StatusBadge
               label={t("Dynamic Pricing")}
