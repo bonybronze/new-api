@@ -47,6 +47,44 @@ func GetGroupEnabledModels(group string) []string {
 	return models
 }
 
+// GetEnabledModelsByGroups loads enabled model names for multiple groups in one query.
+func GetEnabledModelsByGroups(groups []string) (map[string][]string, error) {
+	uniqueGroups := make([]string, 0, len(groups))
+	seenGroups := make(map[string]struct{}, len(groups))
+	for _, group := range groups {
+		if group == "" {
+			continue
+		}
+		if _, exists := seenGroups[group]; exists {
+			continue
+		}
+		seenGroups[group] = struct{}{}
+		uniqueGroups = append(uniqueGroups, group)
+	}
+	result := make(map[string][]string, len(uniqueGroups))
+	if len(uniqueGroups) == 0 {
+		return result, nil
+	}
+	type groupModel struct {
+		Group string `gorm:"column:group_name"`
+		Model string `gorm:"column:model"`
+	}
+	rows := make([]groupModel, 0)
+	err := DB.Table("abilities").
+		Select(commonGroupCol+" AS group_name, model").
+		Where(commonGroupCol+" IN ? AND enabled = ?", uniqueGroups, true).
+		Distinct().
+		Order("model ASC").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		result[row.Group] = append(result[row.Group], row.Model)
+	}
+	return result, nil
+}
+
 func GetEnabledModels() []string {
 	var models []string
 	// Find distinct models

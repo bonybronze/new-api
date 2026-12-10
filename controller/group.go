@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -89,6 +90,47 @@ func GetUserGroups(c *gin.Context) {
 	userUsableGroups := service.GetUserUsableGroupsWithSmartGroups(userGroup, restricted, smartGroupPricingGroups)
 	authorized := service.GetUserAuthorizedGroups(userGroup, append(additionalAuthorizedGroups, smartGroupPricingGroups...))
 	authorizationRequiredGroups := setting.GetAuthorizationRequiredGroupsCopy()
+	keyCounts, err := model.CountUserTokensByGroup(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	modelGroups := make([]string, 0, len(userUsableGroups))
+	for groupName := range userUsableGroups {
+		modelGroups = append(modelGroups, groupName)
+	}
+	smartGroups := model.GetSmartGroups()
+	selectableSmartGroups := make(map[string]model.SmartGroup)
+	for groupName, smartGroup := range smartGroups {
+		if c.Query("include_smart") == "true" && smartGroup.CanBeSelectedBy(userId) {
+			selectableSmartGroups[groupName] = smartGroup
+			modelGroups = append(modelGroups, smartGroup.TargetPricingGroups()...)
+		}
+	}
+	autoGroups := []string{}
+	if _, canUseAutoGroup := userUsableGroups["auto"]; canUseAutoGroup {
+		autoGroups = setting.GetAutoGroups()
+		modelGroups = append(modelGroups, autoGroups...)
+	}
+	modelsByGroup, err := model.GetEnabledModelsByGroups(modelGroups)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	collectModels := func(groups []string) []string {
+		unique := make(map[string]struct{})
+		for _, groupName := range groups {
+			for _, modelName := range modelsByGroup[groupName] {
+				unique[modelName] = struct{}{}
+			}
+		}
+		models := make([]string, 0, len(unique))
+		for modelName := range unique {
+			models = append(models, modelName)
+		}
+		sort.Strings(models)
+		return models
+	}
 	for groupName, _ := range ratio_setting.GetGroupRatioCopy() {
 		if desc, ok := userUsableGroups[groupName]; ok {
 			groupID, idErr := model.GetGroupIdentifier(model.GroupIdentifierPricing, groupName)
@@ -104,14 +146,13 @@ func GetUserGroups(c *gin.Context) {
 				"desc":                   desc,
 				"authorization_required": authorizationRequiredGroups[groupName],
 				"authorized":             !authorizationRequiredGroups[groupName] || hasAuthorization,
+				"key_count":              keyCounts[groupName],
+				"models":                 collectModels([]string{groupName}),
 			}
 		}
 	}
 	if c.Query("include_smart") == "true" {
-		for groupName, group := range model.GetSmartGroups() {
-			if !group.CanBeSelectedBy(userId) {
-				continue
-			}
+		for groupName, group := range selectableSmartGroups {
 			groupID, idErr := model.GetGroupIdentifier(model.GroupIdentifierSmart, groupName)
 			if idErr != nil {
 				common.ApiError(c, idErr)
@@ -125,6 +166,8 @@ func GetUserGroups(c *gin.Context) {
 				"routes":        group.Routes,
 				"default_group": group.DefaultGroup,
 				"user_selectable": group.IsUserSelectable(),
+				"key_count":       keyCounts[groupName],
+				"models":          collectModels(group.TargetPricingGroups()),
 			}
 		}
 	}
@@ -139,6 +182,8 @@ func GetUserGroups(c *gin.Context) {
 			"type": "auto",
 			"ratio": "自动",
 			"desc":  setting.GetUsableGroupDescription("auto"),
+			"key_count": keyCounts["auto"],
+			"models": collectModels(autoGroups),
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{

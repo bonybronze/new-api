@@ -17,9 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { KeyRound, Link2, Layers3 } from 'lucide-react'
+import { getRouteApi } from '@tanstack/react-router'
+import { KeyRound, Link2, Layers3, Plus, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { SmartGroupAssignmentBadge } from '@/components/smart-group-assignment-badge'
@@ -38,12 +39,18 @@ import type { ApiInfoItem } from '@/features/dashboard/types'
 import { getUserGroups } from '@/lib/api'
 import { getBgColorClass } from '@/lib/colors'
 
+import { useApiKeys } from './api-keys-provider'
+
+const route = getRouteApi('/_authenticated/keys/')
+
 type UserGroupInfo = {
   smart_group_assigned?: boolean
   id?: string
   desc?: string
   ratio?: number | string
   type?: 'smart' | 'pricing' | 'auto'
+  key_count?: number
+  models?: string[]
 }
 
 function QuickReferenceSection({
@@ -58,8 +65,8 @@ function QuickReferenceSection({
   children: ReactNode
 }) {
   return (
-    <section className='min-w-0 space-y-2'>
-      <div className='flex min-h-7 items-center justify-between gap-2'>
+    <section className='min-w-0 space-y-1'>
+      <div className='flex min-h-6 items-center justify-between gap-2'>
         <h2 className='text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs font-semibold'>
           {icon}
           <span className='truncate'>{title}</span>
@@ -74,34 +81,21 @@ function QuickReferenceSection({
 function ApiAddressCard({ item }: { item: ApiInfoItem }) {
   const { t } = useTranslation()
   return (
-    <article className='bg-background/70 min-w-0 rounded-md border px-2.5 py-2'>
-      <div className='flex min-w-0 items-center justify-between gap-2'>
-        <div className='flex min-w-0 items-center gap-1.5'>
-          <span
-            className={`size-1.5 shrink-0 rounded-full ${getBgColorClass(item.color)}`}
-          />
-          <span className='truncate font-mono text-xs font-semibold'>
-            {item.route}
-          </span>
-          <p
-            className='text-muted-foreground min-w-0 truncate text-[11px]'
-            title={item.description}
-          >
-            {item.description}
-          </p>
-        </div>
-        <CopyButton
-          value={item.url}
-          variant='ghost'
-          size='sm'
-          className='size-7 shrink-0 p-0'
-          iconClassName='size-3.5'
-          tooltip={t('Copy URL')}
-          aria-label={t('Copy URL')}
-        />
-      </div>
+    <article className='bg-background/70 flex h-9 min-w-0 items-center gap-2 rounded-md border px-2'>
+      <span
+        className={`size-1.5 shrink-0 rounded-full ${getBgColorClass(item.color)}`}
+      />
+      <span className='shrink-0 truncate font-mono text-[11px] font-semibold'>
+        {item.route}
+      </span>
+      <span
+        className='text-muted-foreground hidden max-w-28 shrink-0 truncate text-[10px] sm:block'
+        title={item.description}
+      >
+        {item.description}
+      </span>
       <a
-        className='text-muted-foreground hover:text-foreground mt-1 block truncate font-mono text-[11px] underline-offset-2 hover:underline'
+        className='text-muted-foreground hover:text-foreground min-w-0 flex-1 truncate font-mono text-[10px] underline-offset-2 hover:underline'
         href={item.url}
         target='_blank'
         rel='noreferrer'
@@ -109,64 +103,192 @@ function ApiAddressCard({ item }: { item: ApiInfoItem }) {
       >
         {item.url}
       </a>
+      <CopyButton
+        value={item.url}
+        variant='ghost'
+        size='sm'
+        className='size-6 shrink-0 p-0'
+        iconClassName='size-3.5'
+        tooltip={t('Copy URL')}
+        aria-label={t('Copy URL')}
+      />
     </article>
   )
 }
 
-function UserGroupCard({ name, info }: { name: string; info: UserGroupInfo }) {
+function UserGroupCard({
+  name,
+  info,
+  selected,
+  onSelect,
+  onCreate,
+}: {
+  name: string
+  info: UserGroupInfo
+  selected: boolean
+  onSelect: () => void
+  onCreate: () => void
+}) {
   const { t } = useTranslation()
+  const [modelsOpen, setModelsOpen] = useState(false)
   let groupBadge: ReactNode = null
   if (info.type === 'smart') {
     groupBadge = (
-      <Badge variant='secondary' className='h-5 px-1.5 text-[10px]'>
+      <Badge
+        variant='outline'
+        className='h-4 border-red-600/30 bg-red-500/10 px-1 text-[9px] text-red-700 dark:text-red-300'
+      >
         {t('Smart group')}
       </Badge>
     )
   } else if (name === 'auto') {
     groupBadge = (
-      <Badge variant='outline' className='h-5 px-1.5 text-[10px]'>
+      <Badge variant='outline' className='h-4 px-1 text-[9px]'>
         {t('Auto')}
       </Badge>
     )
   } else if (info.ratio !== undefined && info.ratio !== null) {
     groupBadge = (
-      <Badge variant='outline' className='h-5 px-1.5 font-mono text-[10px]'>
+      <Badge variant='outline' className='h-4 px-1 font-mono text-[9px]'>
         {info.ratio}x
       </Badge>
     )
   }
   return (
-    <article className='bg-background/70 min-w-0 rounded-md border px-2.5 py-2'>
-      <div className='flex min-w-0 items-center justify-between gap-2'>
-        <span className='truncate text-xs font-semibold' title={name}>
-          {name}
-        </span>
-        <span className='flex shrink-0 items-center gap-1'>
-          {info.id && (
-            <Badge
-              variant='outline'
-              className='h-5 px-1.5 font-mono text-[10px]'
+    <article
+      className={`group bg-background/70 relative min-w-0 cursor-pointer rounded-md border px-2 py-0.5 transition-colors hover:border-primary/50 ${selected ? 'border-primary ring-primary/20 ring-2' : ''}`}
+    >
+      <button
+        type='button'
+        onClick={onSelect}
+        className='absolute inset-0 z-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+        title={name}
+        aria-label={t('Filter API keys in {{group}}', { group: name })}
+        aria-pressed={selected}
+      />
+      <div className='pointer-events-none relative z-[1]'>
+        <div className='flex min-w-0 items-center justify-between gap-2'>
+          <span className='min-w-0 truncate text-[11px] leading-4 font-semibold' title={name}>
+            {name}
+          </span>
+          <span className='flex shrink-0 items-center gap-1'>
+            {info.id && (
+              <Badge
+                variant='outline'
+                className='h-4 px-1 font-mono text-[9px]'
+              >
+                #{info.id}
+              </Badge>
+            )}
+            {groupBadge}
+          </span>
+        </div>
+        <div className='mt-0.5 flex min-w-0 items-center gap-1'>
+          {info.smart_group_assigned && <SmartGroupAssignmentBadge />}
+          {info.desc && (
+            <p
+              className='text-muted-foreground truncate text-[10px] leading-3'
+              title={info.desc}
             >
-              #{info.id}
-            </Badge>
+              {info.desc}
+            </p>
           )}
-          {groupBadge}
-        </span>
-      </div>
-      <div className='mt-1 flex min-w-0 items-center gap-1.5'>
-        {info.smart_group_assigned && <SmartGroupAssignmentBadge />}
-        {info.desc && (
-          <p
-            className='text-muted-foreground truncate text-[11px]'
-            title={info.desc}
+          {!info.desc && !info.smart_group_assigned && (
+            <p className='text-muted-foreground truncate text-[10px] leading-3'>
+              {name}
+            </p>
+          )}
+        </div>
+        <div className='mt-0.5 flex min-w-0 items-center justify-between gap-1'>
+          <div
+            className='text-muted-foreground flex min-w-0 items-center gap-1 truncate text-[9px] leading-3'
+            title={info.models?.join(', ')}
           >
-            {info.desc}
-          </p>
-        )}
-        {!info.desc && !info.smart_group_assigned && (
-          <p className='text-muted-foreground truncate text-[11px]'>{name}</p>
-        )}
+            <Trans
+              i18nKey='{{count}} API key(s)'
+              values={{ count: info.key_count ?? 0 }}
+              components={{
+                count: (
+                  <button
+                    type='button'
+                    className='pointer-events-auto relative z-10 font-semibold text-blue-600 underline underline-offset-2 hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-blue-400 dark:hover:text-blue-300'
+                    onClick={onSelect}
+                    aria-label={t('Filter API keys in {{group}}', {
+                      group: name,
+                    })}
+                    aria-pressed={selected}
+                  />
+                ),
+              }}
+            />
+            <span className='shrink-0'>|</span>
+            <Trans
+              i18nKey='{{count}} supported models'
+              values={{ count: info.models?.length ?? 0 }}
+              components={{
+                count: (
+                  <button
+                    type='button'
+                    className='pointer-events-auto relative z-10 font-semibold text-blue-600 underline underline-offset-2 hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-blue-400 dark:hover:text-blue-300'
+                    onClick={() => setModelsOpen(true)}
+                    aria-label={t('Show models in {{group}}', { group: name })}
+                    aria-haspopup='dialog'
+                  />
+                ),
+              }}
+            />
+            {info.models && info.models.length > 0 && (
+              <span className='min-w-0 truncate'>
+                {info.models.slice(0, 2).join(', ')}
+                {info.models.length > 2 ? ` +${info.models.length - 2}` : ''}
+              </span>
+            )}
+            {info.type === 'smart' && (
+              <span className='ml-1 shrink-0'>
+                {t('Across routing targets')}
+              </span>
+            )}
+          </div>
+          <Button
+            type='button'
+            variant='outline'
+            size='xs'
+            className='pointer-events-auto relative z-10 h-4 shrink-0 gap-0.5 px-1 text-[9px] leading-3'
+            onClick={onCreate}
+          >
+            <Plus className='size-3' />
+            {t('Create key')}
+          </Button>
+        </div>
       </div>
+      <Dialog open={modelsOpen} onOpenChange={setModelsOpen}>
+        <DialogContent className='max-h-[85vh] overflow-y-auto sm:max-w-lg'>
+          <DialogHeader>
+            <DialogTitle>{t('Models in {{group}}', { group: name })}</DialogTitle>
+            {info.type === 'smart' && (
+              <DialogDescription>
+                {t('Across routing targets')}
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          {info.models?.length ? (
+            <ul className='max-h-[60vh] space-y-1 overflow-y-auto rounded-md border p-2'>
+              {info.models.map((modelName) => (
+                <li
+                  key={modelName}
+                  className='bg-muted/40 rounded px-2 py-1.5 font-mono text-xs break-all'
+                >
+                  {modelName}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className='text-muted-foreground text-sm'>
+              {t('No available models')}
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
     </article>
   )
 }
@@ -174,9 +296,12 @@ function UserGroupCard({ name, info }: { name: string; info: UserGroupInfo }) {
 export function ApiKeysQuickReference() {
   const { t } = useTranslation()
   const [apiKeyHelpOpen, setApiKeyHelpOpen] = useState(false)
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+  const { openCreateForGroup, refreshTrigger } = useApiKeys()
   const { items: apiInfo, loading: apiInfoLoading } = useApiInfo()
   const { data: groupsResponse, isLoading: groupsLoading } = useQuery({
-    queryKey: ['user-groups'],
+    queryKey: ['user-groups', refreshTrigger],
     queryFn: getUserGroups,
     staleTime: 5 * 60 * 1000,
   })
@@ -197,17 +322,37 @@ export function ApiKeysQuickReference() {
   let groupContent: ReactNode
   if (groupsLoading) {
     groupContent = (
-      <div className='grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5'>
+      <div className='grid grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-5'>
         {groupSkeletons.map((key) => (
-          <Skeleton key={key} className='h-[4.5rem] rounded-md' />
+          <Skeleton key={key} className='h-12 rounded-md' />
         ))}
       </div>
     )
   } else if (groupEntries.length) {
     groupContent = (
-      <div className='grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5'>
+      <div className='grid grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-5'>
         {groupEntries.map(([name, info]) => (
-          <UserGroupCard key={name} name={name} info={info} />
+          <UserGroupCard
+            key={name}
+            name={name}
+            info={info}
+            selected={search.group === name}
+            onSelect={() =>
+              navigate({
+                search: (prev) => ({
+                  ...prev,
+                  group: search.group === name ? undefined : name,
+                  page: undefined,
+                }),
+              })
+            }
+            onCreate={() => {
+              navigate({
+                search: (prev) => ({ ...prev, group: name, page: undefined }),
+              })
+              openCreateForGroup(name)
+            }}
+          />
         ))}
       </div>
     )
@@ -229,13 +374,13 @@ export function ApiKeysQuickReference() {
   }
 
   return (
-    <div className='mb-4 space-y-3'>
+    <div className='mb-2 space-y-1.5'>
       {apiInfo.length > 0 && (
         <QuickReferenceSection
           title={t('API Addresses')}
           icon={<Link2 className='size-3.5' />}
         >
-          <div className='grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3'>
+          <div className='grid grid-cols-1 gap-1 sm:grid-cols-2 xl:grid-cols-3'>
             {apiInfo.map((item) => (
               <ApiAddressCard key={`${item.route}-${item.url}`} item={item} />
             ))}
@@ -260,6 +405,31 @@ export function ApiKeysQuickReference() {
         }
       >
         {groupContent}
+        {search.group && (
+          <div className='bg-muted/40 mt-2 flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5'>
+            <span className='text-muted-foreground min-w-0 truncate text-xs'>
+              {t('Showing API keys in {{group}}', { group: search.group })}
+            </span>
+            <Button
+              type='button'
+              variant='ghost'
+              size='xs'
+              className='h-6 shrink-0 gap-1 px-1.5 text-xs'
+              onClick={() =>
+                navigate({
+                  search: (prev) => ({
+                    ...prev,
+                    group: undefined,
+                    page: undefined,
+                  }),
+                })
+              }
+            >
+              <X />
+              {t('Clear')}
+            </Button>
+          </div>
+        )}
       </QuickReferenceSection>
       <Dialog open={apiKeyHelpOpen} onOpenChange={setApiKeyHelpOpen}>
         <DialogContent className='max-h-[85vh] overflow-y-auto sm:max-w-2xl'>

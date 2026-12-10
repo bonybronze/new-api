@@ -211,6 +211,8 @@ export async function getUserGroups(): Promise<{
       type?: 'smart' | 'pricing' | 'auto'
       parameter?: string
       default_group?: string
+      key_count?: number
+      models?: string[]
     }
   >
 }> {

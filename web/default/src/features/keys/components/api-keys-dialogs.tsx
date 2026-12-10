@@ -22,7 +22,14 @@ import { useApiKeys } from './api-keys-provider'
 import { CCSwitchDialog } from './dialogs/cc-switch-dialog'
 
 export function ApiKeysDialogs() {
-  const { open, setOpen, currentRow, resolvedKey } = useApiKeys()
+  const {
+    open,
+    setOpen,
+    currentRow,
+    resolvedKey,
+    createGroup,
+    clearCreateGroup,
+  } = useApiKeys()
 
   return (
     <>
@@ -30,6 +37,8 @@ export function ApiKeysDialogs() {
         open={open === 'create' || open === 'update'}
         onOpenChange={(isOpen) => !isOpen && setOpen(null)}
         currentRow={open === 'update' ? currentRow || undefined : undefined}
+        initialGroup={createGroup || undefined}
+        onCloseCreate={clearCreateGroup}
       />
       <ApiKeysDeleteDialog />
       <CCSwitchDialog

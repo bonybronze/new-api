@@ -184,6 +184,7 @@ function ApiKeysMobileList({
 export function ApiKeysTable() {
   const { t } = useTranslation()
   const { refreshTrigger } = useApiKeys()
+  const search = route.useSearch()
   const columns = useApiKeysColumns()
 
   const {
@@ -225,6 +226,7 @@ export function ApiKeysTable() {
       pagination.pageSize,
       globalFilter,
       tokenFilter,
+      search.group,
       refreshTrigger,
     ],
     queryFn: async () => {
@@ -234,10 +236,12 @@ export function ApiKeysTable() {
             token: tokenFilter,
             p: pagination.pageIndex + 1,
             size: pagination.pageSize,
+            group: search.group,
           })
         : await getApiKeys({
             p: pagination.pageIndex + 1,
             size: pagination.pageSize,
+            group: search.group,
           })
 
       if (!result.success) {

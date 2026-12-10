@@ -29,6 +29,9 @@ import { type ApiKey, type ApiKeysDialogType } from '../types'
 type ApiKeysContextType = {
   open: ApiKeysDialogType | null
   setOpen: (str: ApiKeysDialogType | null) => void
+  createGroup: string | null
+  openCreateForGroup: (group: string) => void
+  clearCreateGroup: () => void
   currentRow: ApiKey | null
   setCurrentRow: React.Dispatch<React.SetStateAction<ApiKey | null>>
   refreshTrigger: number
@@ -48,6 +51,7 @@ const ApiKeysContext = React.createContext<ApiKeysContextType | null>(null)
 export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
   const [open, setOpen] = useDialogState<ApiKeysDialogType>(null)
+  const [createGroup, setCreateGroup] = useState<string | null>(null)
   const [currentRow, setCurrentRow] = useState<ApiKey | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [resolvedKey, setResolvedKey] = useState('')
@@ -72,6 +76,13 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
   const triggerRefresh = useCallback(() => {
     setRefreshTrigger((prev) => prev + 1)
   }, [])
+
+  const openCreateForGroup = useCallback((group: string) => {
+    setCreateGroup(group)
+    setOpen('create')
+  }, [setOpen])
+
+  const clearCreateGroup = useCallback(() => setCreateGroup(null), [])
 
   const resolveRealKey = useCallback(
     async (id: number): Promise<string | null> => {
@@ -159,6 +170,9 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
       value={{
         open,
         setOpen,
+        createGroup,
+        openCreateForGroup,
+        clearCreateGroup,
         currentRow,
         setCurrentRow,
         refreshTrigger,

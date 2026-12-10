@@ -78,10 +78,13 @@ func (token *Token) GetIpLimits() []string {
 	return ipLimits
 }
 
-func GetAllUserTokens(userId int, startIdx int, num int) ([]*Token, error) {
+func GetAllUserTokens(userId int, startIdx int, num int, groupFilter ...string) ([]*Token, error) {
 	var tokens []*Token
-	var err error
-	err = DB.Where("user_id = ?", userId).Order("id desc").Limit(num).Offset(startIdx).Find(&tokens).Error
+	query := DB.Where("user_id = ?", userId)
+	if len(groupFilter) > 0 && groupFilter[0] != "" {
+		query = query.Where(commonGroupCol+" = ?", groupFilter[0])
+	}
+	err := query.Order("id desc").Limit(num).Offset(startIdx).Find(&tokens).Error
 	return tokens, err
 }
 
@@ -131,7 +134,7 @@ func validateLikePattern(input string) error {
 
 const searchHardLimit = 100
 
-func SearchUserTokens(userId int, keyword string, token string, offset int, limit int) (tokens []*Token, total int64, err error) {
+func SearchUserTokens(userId int, keyword string, token string, offset int, limit int, groupFilter ...string) (tokens []*Token, total int64, err error) {
 	// model 层强制截断
 	if limit <= 0 || limit > searchHardLimit {
 		limit = searchHardLimit
@@ -159,6 +162,9 @@ func SearchUserTokens(userId int, keyword string, token string, offset int, limi
 	}
 
 	baseQuery := DB.Model(&Token{}).Where("user_id = ?", userId)
+	if len(groupFilter) > 0 && groupFilter[0] != "" {
+		baseQuery = baseQuery.Where(commonGroupCol+" = ?", groupFilter[0])
+	}
 
 	// 非空才加 LIKE 条件，空则跳过（不过滤该字段）
 	if keyword != "" {
@@ -444,6 +450,28 @@ func CountUserTokens(userId int) (int64, error) {
 	var total int64
 	err := DB.Model(&Token{}).Where("user_id = ?", userId).Count(&total).Error
 	return total, err
+}
+
+// CountUserTokensByGroup returns the user's API key counts grouped by key group.
+func CountUserTokensByGroup(userId int) (map[string]int64, error) {
+	type groupCount struct {
+		Group string `gorm:"column:group_name"`
+		Count int64  `gorm:"column:key_count"`
+	}
+	rows := make([]groupCount, 0)
+	err := DB.Model(&Token{}).
+		Select(commonGroupCol+" AS group_name, COUNT(*) AS key_count").
+		Where("user_id = ?", userId).
+		Group(commonGroupCol).
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	counts := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		counts[row.Group] = row.Count
+	}
+	return counts, nil
 }
 
 // BatchDeleteTokens 删除指定用户的一组令牌，返回成功删除数量
