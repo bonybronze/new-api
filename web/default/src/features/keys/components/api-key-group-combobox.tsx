@@ -136,10 +136,23 @@ export function ApiKeyGroupCombobox({
   const selectedOption = options.find((option) => option.value === value)
 
   const filteredOptions = useMemo(() => {
+    const typeOrder: Record<NonNullable<ApiKeyGroupOption['type']>, number> = {
+      smart: 0,
+      pricing: 1,
+      auto: 2,
+    }
+    const orderedOptions = options
+      .map((option, index) => ({ option, index }))
+      .sort(
+        (a, b) =>
+          (typeOrder[a.option.type ?? 'pricing'] ?? 1) -
+            (typeOrder[b.option.type ?? 'pricing'] ?? 1) || a.index - b.index
+      )
+      .map(({ option }) => option)
     const search = searchValue.trim().toLowerCase()
-    if (!search) return options
+    if (!search) return orderedOptions
 
-    return options.filter((option) => {
+    return orderedOptions.filter((option) => {
       const ratioText = String(option.ratio ?? '').toLowerCase()
       return (
         option.value.toLowerCase().includes(search) ||
