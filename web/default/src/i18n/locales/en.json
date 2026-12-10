@@ -2443,6 +2443,8 @@
     "Request parameter": "Request parameter",
     "Select a pricing group": "Select a pricing group",
     "Smart group": "Smart group",
+    "Delete smart group": "Delete smart group",
+    "Delete this smart group? Existing API keys will no longer be able to use it.": "Delete this smart group? Existing API keys will no longer be able to use it.",
     "Smart group names must be unique and cannot match a pricing group.": "Smart group names must be unique and cannot match a pricing group.",
     "Smart groups": "Smart groups",
     "Smart Group Management": "Smart Group Management",

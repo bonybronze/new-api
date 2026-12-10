@@ -317,6 +317,17 @@ func resolveSmartGroupTarget(group string, presence *SmartGroupPresenceRoute, ha
 }
 
 func SaveSmartGroups(raw string) error {
+	return saveSmartGroups(raw, false)
+}
+
+// SaveSmartGroupsWithDeletion allows root administrators to remove smart groups
+// even when existing API keys still reference them. Those keys remain stored,
+// but authentication rejects the deleted smart-group name.
+func SaveSmartGroupsWithDeletion(raw string) error {
+	return saveSmartGroups(raw, true)
+}
+
+func saveSmartGroups(raw string, allowDeletion bool) error {
 	if err := ValidateSmartGroups(raw); err != nil {
 		return err
 	}
@@ -354,7 +365,7 @@ func SaveSmartGroups(raw string) error {
 				if err := tx.Model(&Token{}).Where(commonGroupCol+" = ?", oldName).Count(&count).Error; err != nil {
 					return err
 				}
-				if count > 0 {
+				if count > 0 && !allowDeletion {
 					return fmt.Errorf("smart group %q is still assigned to API keys", oldName)
 				}
 				if err := deactivateGroupIdentifier(tx, GroupIdentifierSmart, oldName); err != nil {

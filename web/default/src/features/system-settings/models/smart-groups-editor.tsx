@@ -327,6 +327,7 @@ type Props = {
   value: string
   savedValue: string
   groupNames: string[]
+  canDelete?: boolean
   onChange: (value: string) => void
   onInvalidChange?: (invalid: boolean) => void
 }
@@ -361,6 +362,7 @@ export function SmartGroupsEditor({
   value,
   savedValue,
   groupNames,
+  canDelete = false,
   onChange,
   onInvalidChange,
 }: Props) {
@@ -647,6 +649,30 @@ export function SmartGroupsEditor({
                     >
                       <Copy className='size-4' />
                     </Button>
+                    {canDelete && (
+                      <Button
+                        type='button'
+                        size='icon'
+                        variant='ghost'
+                        className='text-destructive hover:text-destructive'
+                        title={t('Delete smart group')}
+                        aria-label={t('Delete smart group')}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              t(
+                                'Delete this smart group? Existing API keys will no longer be able to use it.'
+                              )
+                            )
+                          ) {
+                            emit(rows.filter((item) => item.id !== row.id))
+                            if (editingId === row.id) setEditingId(null)
+                          }
+                        }}
+                      >
+                        <Trash2 className='size-4' />
+                      </Button>
+                    )}
                     <Button
                       type='button'
                       size='sm'

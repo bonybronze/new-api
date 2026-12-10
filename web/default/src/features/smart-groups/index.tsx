@@ -7,6 +7,7 @@ import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { SmartGroupsEditor } from '@/features/system-settings/models/smart-groups-editor'
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 
 type SmartGroupSettingsResponse = {
   success: boolean
@@ -22,6 +23,7 @@ export function SmartGroupsPage() {
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<string | null>(null)
   const [isInvalid, setIsInvalid] = useState(true)
+  const isRoot = useAuthStore((state) => state.auth.user?.role === 100)
   const settings = useQuery({
     queryKey: ['smart-group-settings'],
     queryFn: async () =>
@@ -41,6 +43,7 @@ export function SmartGroupsPage() {
       (
         await api.put<SmartGroupSettingsResponse>('/api/group/smart/settings', {
           value,
+          allow_deletions: isRoot,
         })
       ).data,
     onSuccess: async (response) => {
@@ -83,6 +86,7 @@ export function SmartGroupsPage() {
         value={value}
         savedValue={settings.data?.data?.smart_groups ?? '{}'}
         groupNames={groupNames}
+        canDelete={isRoot}
         onChange={setDraft}
         onInvalidChange={setIsInvalid}
       />

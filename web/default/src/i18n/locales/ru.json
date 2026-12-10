@@ -2443,6 +2443,8 @@
     "Request parameter": "Параметр запроса",
     "Select a pricing group": "Выберите ценовую группу",
     "Smart group": "Умная группа",
+    "Delete smart group": "Удалить умную группу",
+    "Delete this smart group? Existing API keys will no longer be able to use it.": "Удалить эту умную группу? Существующие API-ключи больше не смогут её использовать.",
     "Smart group names must be unique and cannot match a pricing group.": "Названия умных групп должны быть уникальными и не совпадать с ценовыми группами.",
     "Smart groups": "Умные группы",
     "Smart Group Management": "Управление умными группами",

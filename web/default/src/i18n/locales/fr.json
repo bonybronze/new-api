@@ -2443,6 +2443,8 @@
     "Request parameter": "Paramètre de requête",
     "Select a pricing group": "Sélectionner un groupe tarifaire",
     "Smart group": "Groupe intelligent",
+    "Delete smart group": "Supprimer le groupe intelligent",
+    "Delete this smart group? Existing API keys will no longer be able to use it.": "Supprimer ce groupe intelligent ? Les clés API existantes ne pourront plus l'utiliser.",
     "Smart group names must be unique and cannot match a pricing group.": "Les noms des groupes intelligents doivent être uniques et différents des groupes tarifaires.",
     "Smart groups": "Groupes intelligents",
     "Smart Group Management": "Gestion des groupes intelligents",

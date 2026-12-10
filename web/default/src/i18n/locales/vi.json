@@ -2443,6 +2443,8 @@
     "Request parameter": "Tham số yêu cầu",
     "Select a pricing group": "Chọn nhóm giá",
     "Smart group": "Nhóm thông minh",
+    "Delete smart group": "Xóa nhóm thông minh",
+    "Delete this smart group? Existing API keys will no longer be able to use it.": "Xóa nhóm thông minh này? Các khóa API hiện có sẽ không thể sử dụng nhóm này nữa.",
     "Smart group names must be unique and cannot match a pricing group.": "Tên nhóm thông minh phải duy nhất và không được trùng với nhóm giá.",
     "Smart groups": "Nhóm thông minh",
     "Smart Group Management": "Quản lý nhóm thông minh",

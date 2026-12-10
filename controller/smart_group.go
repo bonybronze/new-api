@@ -11,7 +11,8 @@ import (
 )
 
 type smartGroupSettingsRequest struct {
-	Value string `json:"value" binding:"required"`
+	Value           string `json:"value" binding:"required"`
+	AllowDeletions  bool   `json:"allow_deletions"`
 }
 
 func GetSmartGroupSettings(c *gin.Context) {
@@ -41,7 +42,15 @@ func UpdateSmartGroupSettings(c *gin.Context) {
 		common.ApiErrorMsg(c, "invalid smart group settings")
 		return
 	}
-	if err := model.SaveSmartGroups(req.Value); err != nil {
+	if req.AllowDeletions && c.GetInt("role") != common.RoleRootUser {
+		common.ApiErrorMsg(c, "root permission required to delete smart groups")
+		return
+	}
+	save := model.SaveSmartGroups
+	if req.AllowDeletions {
+		save = model.SaveSmartGroupsWithDeletion
+	}
+	if err := save(req.Value); err != nil {
 		common.ApiError(c, err)
 		return
 	}

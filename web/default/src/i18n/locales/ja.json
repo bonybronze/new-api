@@ -2443,6 +2443,8 @@
     "Request parameter": "リクエストパラメーター",
     "Select a pricing group": "料金グループを選択",
     "Smart group": "スマートグループ",
+    "Delete smart group": "スマートグループを削除",
+    "Delete this smart group? Existing API keys will no longer be able to use it.": "このスマートグループを削除しますか？既存の API キーでは使用できなくなります。",
     "Smart group names must be unique and cannot match a pricing group.": "スマートグループ名は一意で、料金グループ名と重複できません。",
     "Smart groups": "スマートグループ",
     "Smart Group Management": "スマートグループ管理",

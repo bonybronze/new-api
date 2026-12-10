@@ -2443,6 +2443,8 @@
     "Request parameter": "请求参数",
     "Select a pricing group": "选择定价分组",
     "Smart group": "智能分组",
+    "Delete smart group": "删除智能分组",
+    "Delete this smart group? Existing API keys will no longer be able to use it.": "确定删除此智能分组吗？已有 API 密钥将无法继续使用它。",
     "Smart group names must be unique and cannot match a pricing group.": "智能分组名称必须唯一，且不能与定价分组重名。",
     "Smart groups": "智能分组",
     "Smart Group Management": "智能分组管理",

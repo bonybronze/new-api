@@ -223,6 +223,7 @@ export function Affiliate() {
     if (res.data.success) setSettlementPreview(res.data.data)
   }
   const saveRule = async () => {
+    const isEditing = editingRuleId !== null
     const rate = Number(ruleRate)
     if (
       !Number.isFinite(rate) ||
@@ -242,9 +243,10 @@ export function Affiliate() {
     })
     if (res.data.success) {
       toast.success(t('Saved'))
-      setRuleGroup('')
-      setEditingRuleId(null)
-      setRuleEnabled(true)
+      if (!isEditing) {
+        setRuleGroup('')
+        setRuleEnabled(true)
+      }
       await Promise.all([refetchAdminRules(), refetch()])
     } else toast.error(res.data.message || t('Save failed'))
   }
@@ -280,6 +282,7 @@ export function Affiliate() {
     }
   }
   const saveCommissionPlan = async () => {
+    const isEditing = editingPlanId !== null
     const groups = Array.isArray(groupsResponse?.data)
       ? groupsResponse.data
       : []
@@ -305,10 +308,12 @@ export function Affiliate() {
     })
     if (res.data.success) {
       toast.success(t('Saved'))
-      setPlanName('')
-      setPlanRates({})
-      setEditingPlanId(null)
-      setPlanEnabled(true)
+      if (!isEditing) {
+        setPlanName('')
+        setPlanRates({})
+        setEditingPlanId(null)
+        setPlanEnabled(true)
+      }
       await refetchCommissionPlans()
     } else toast.error(res.data.message || t('Save failed'))
   }
