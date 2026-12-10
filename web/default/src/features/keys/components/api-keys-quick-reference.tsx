@@ -306,13 +306,15 @@ export function ApiKeysQuickReference() {
     staleTime: 5 * 60 * 1000,
   })
   const groups = (groupsResponse?.data || {}) as Record<string, UserGroupInfo>
-  const groupEntries = Object.entries(groups).sort(
-    ([nameA, infoA], [nameB, infoB]) => {
-      if (infoA.type === 'smart' && infoB.type !== 'smart') return -1
-      if (infoA.type !== 'smart' && infoB.type === 'smart') return 1
-      return nameA.localeCompare(nameB)
-    }
-  )
+  const groupEntries = Object.entries(groups)
+    .filter(([, info]) => (info.models?.length ?? 0) > 0)
+    .sort(
+      ([nameA, infoA], [nameB, infoB]) => {
+        if (infoA.type === 'smart' && infoB.type !== 'smart') return -1
+        if (infoA.type !== 'smart' && infoB.type === 'smart') return 1
+        return nameA.localeCompare(nameB)
+      }
+    )
   const createKeyExample = `curl -X POST 'https://your-domain/api/token/by-group-id' \\
   -H 'Authorization: Bearer <USER_ACCESS_TOKEN>' \\
   -H 'New-Api-User: <USER_ID>' \\
