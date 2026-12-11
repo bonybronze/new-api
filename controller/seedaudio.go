@@ -81,7 +81,7 @@ func SeedAudioGenerate(c *gin.Context) {
 	if readErr != nil { c.JSON(http.StatusBadGateway, gin.H{"error": gin.H{"message": "failed to read SeedAudio response", "type": "api_error"}}); return }
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 { c.Data(resp.StatusCode, "application/json", respBody); return }
 	duration := gjson.GetBytes(respBody, "usage.duration_ms")
-	if !duration.Exists() || !duration.IsNumber() || duration.Float() < 0 {
+	if !duration.Exists() || duration.Type != gjson.Number || duration.Float() < 0 {
 		if settleErr := service.SettleBilling(c, info, preQuota); settleErr != nil { common.SysLog("SeedAudio fallback billing settlement failed: "+settleErr.Error()) }
 		settled = true
 		c.Data(http.StatusBadGateway, "application/json", respBody)

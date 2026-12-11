@@ -61,11 +61,15 @@ export function SeedAudioPricingFields(props: {
   ]
   if (!props.modelName && props.settings && props.onSettingsChange) {
     const settings = props.settings
-    return <SeedAudioSettingsEditor settings={settings} onChange={props.onSettingsChange} />
+    return <div className='space-y-3'>
+      <p className='text-muted-foreground text-sm'>{t('SeedAudio uses these CNY-per-minute prices. Successful usage is billed from usage.duration_ms and multiplied by the request group ratio; generic model pricing mode and model ratio do not apply. Set a positive price for every task type you use.')}</p>
+      <SeedAudioSettingsEditor settings={settings} onChange={props.onSettingsChange} />
+    </div>
   }
   return (
     <div className='space-y-3'>
-      <p className='text-muted-foreground text-sm'>{t('SeedAudio prices are configured in CNY per minute. Successful usage is billed from usage.duration_ms and multiplied by the request group ratio.')}</p>
+      <p className='text-muted-foreground text-sm'>{t('SeedAudio uses these CNY-per-minute prices. Successful usage is billed from usage.duration_ms and multiplied by the request group ratio; generic model pricing mode and model ratio do not apply. Set a positive price for every task type you use.')}</p>
+      {props.modelName && <p className='text-muted-foreground text-xs'>{t('SeedAudio pre-consumption is configured globally under System Settings > Billing > Model Pricing. The default is 60 seconds.')}</p>}
       {props.settings && props.onSettingsChange && (
         <label className='grid max-w-xs grid-cols-2 items-center gap-2 text-sm'>
           <span>{t('Pre-consume seconds')}</span>
@@ -95,6 +99,7 @@ function SeedAudioSettingsEditor(props: { settings: SeedAudioPricingSettings; on
   const [newModel, setNewModel] = useState('')
   const models = Object.entries(props.settings.models)
   return <div className='space-y-4'>
+    <p className='text-muted-foreground text-sm'>{t('A request reserves this many seconds at the selected task rate; successful usage is settled from usage.duration_ms, with any difference refunded or charged.')}</p>
     <label className='grid max-w-xs grid-cols-2 items-center gap-2 text-sm'>
       <span>{t('Pre-consume seconds')}</span>
       <Input type='number' min='1' step='1' value={props.settings.pre_consume_seconds} onChange={(e) => props.onChange({ ...props.settings, pre_consume_seconds: Number(e.target.value) || 1 })} />
