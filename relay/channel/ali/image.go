@@ -35,6 +35,7 @@ func oaiImage2AliImageRequest(info *relaycommon.RelayInfo, request dto.ImageRequ
 			// 兼容没有parameters字段的情况，从openai标准字段中提取参数
 			imageRequest.Parameters = AliImageParameters{
 				Size:      strings.Replace(request.Size, "x", "*", -1),
+				Resolution: lo.FromPtrOr(request.Resolution, ""),
 				N:         int(lo.FromPtrOr(request.N, uint(1))),
 				Watermark: request.Watermark,
 			}
@@ -45,6 +46,12 @@ func oaiImage2AliImageRequest(info *relaycommon.RelayInfo, request dto.ImageRequ
 				return nil, fmt.Errorf("invalid input field: %w", err)
 			}
 		}
+	}
+	if request.Resolution != nil {
+		imageRequest.Parameters.Resolution = *request.Resolution
+	}
+	if request.Ratio != nil {
+		imageRequest.Parameters.Ratio = *request.Ratio
 	}
 
 	if strings.Contains(request.Model, "z-image") {

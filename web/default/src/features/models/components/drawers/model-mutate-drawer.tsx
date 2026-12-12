@@ -215,6 +215,7 @@ export function ModelMutateDrawer({
       AudioRatio: '',
       AudioCompletionRatio: '',
       ReferenceImagePricing: '{}',
+      ImageResolutionPricing: '{}',
       ExposeRatioEnabled: false,
       'billing_setting.billing_mode': '{}',
       'billing_setting.billing_expr': '{}',
@@ -813,6 +814,29 @@ export function ModelMutateDrawer({
               })
             }
 
+            const imageResolutionPricing = safeJsonParse<
+              Record<string, Record<string, number>>
+            >(modelSettings.ImageResolutionPricing, {
+              fallback: {},
+              silent: true,
+            })
+            const imagePricingSourceName =
+              isEditing && oldModelName ? oldModelName : finalModelName
+            if (
+              imagePricingSourceName !== finalModelName &&
+              imageResolutionPricing[imagePricingSourceName]
+            ) {
+              imageResolutionPricing[finalModelName] =
+                imageResolutionPricing[imagePricingSourceName]
+              delete imageResolutionPricing[imagePricingSourceName]
+              updates.push({
+                key: 'ImageResolutionPricing',
+                value: normalizeJsonString(
+                  JSON.stringify(imageResolutionPricing)
+                ),
+              })
+            }
+
             const happyWanMap = parseHappyWanPricing(modelSettings.HappyWanPricing)
             const originalModelName = isEditing && oldModelName ? oldModelName : finalModelName
             if (originalModelName !== finalModelName) delete happyWanMap[originalModelName]
@@ -869,6 +893,7 @@ export function ModelMutateDrawer({
       modelSettings,
       updateOption,
       happyWanPricing,
+      seedAudioPricing,
     ]
   )
 
@@ -1608,8 +1633,9 @@ export function ModelMutateDrawer({
                             {...field}
                             onChange={(e) => {
                               const value = e.target.value
-                              if (value === '' || /^\d+$/.test(value))
+                              if (value === '' || /^\d+$/.test(value)) {
                                 field.onChange(value)
+                              }
                             }}
                           />
                         </FormControl>

@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/model_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
@@ -36,6 +37,9 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 	err = helper.ModelMappedHelper(c, info, request)
 	if err != nil {
 		return types.NewError(err, types.ErrorCodeChannelModelMappedError, types.ErrOptionWithSkipRetry())
+	}
+	if err := validateImageResolutionPricingRequest(info.OriginModelName, request); err != nil {
+		return types.NewErrorWithStatusCode(err, types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
 
 	adaptor := GetAdaptor(info.ApiType)
@@ -158,5 +162,26 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 	}
 
 	service.PostTextConsumeQuota(c, info, usage.(*dto.Usage), logContent)
+	return nil
+}
+
+func validateImageResolutionPricingRequest(modelName string, request *dto.ImageRequest) error {
+	if _, configured := ratio_setting.GetImageResolutionPricing(modelName); !configured {
+		return nil
+	}
+	if request.SizeSpecified || request.Size != "" {
+		return fmt.Errorf("size is not supported for image model %s with resolution-based pricing; use resolution (1K, 2K, 3K, 4K, or 8K) with ratio instead", modelName)
+	}
+	resolution := ""
+	if request.Resolution != nil {
+		resolution = strings.ToUpper(strings.TrimSpace(*request.Resolution))
+	}
+	if resolution == "" {
+		return fmt.Errorf("resolution is required for image model %s with resolution-based pricing", modelName)
+	}
+	if _, ok, _ := ratio_setting.GetImageResolutionPrice(modelName, resolution); !ok {
+		return fmt.Errorf("resolution %s is not priced for image model %s", resolution, modelName)
+	}
+	*request.Resolution = resolution
 	return nil
 }

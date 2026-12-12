@@ -34,6 +34,8 @@ type Pricing struct {
 	CacheRatio              *float64                `json:"cache_ratio,omitempty"`
 	CreateCacheRatio        *float64                `json:"create_cache_ratio,omitempty"`
 	ImageRatio              *float64                `json:"image_ratio,omitempty"`
+	ImageResolutionPricing  map[string]float64      `json:"image_resolution_pricing,omitempty"`
+	ReferenceImagePricing   *ratio_setting.ReferenceImagePricing `json:"reference_image_pricing,omitempty"`
 	AudioRatio              *float64                `json:"audio_ratio,omitempty"`
 	AudioCompletionRatio    *float64                `json:"audio_completion_ratio,omitempty"`
 	EnableGroup             []string                `json:"enable_groups"`
@@ -351,6 +353,10 @@ func updatePricing() {
 		}
 		if imageRatio, ok := ratio_setting.GetImageRatio(model); ok {
 			pricing.ImageRatio = &imageRatio
+		}
+		pricing.ImageResolutionPricing, _ = ratio_setting.GetImageResolutionPricing(model)
+		if referenceImagePricing, ok := ratio_setting.GetReferenceImagePricing(model); ok {
+			pricing.ReferenceImagePricing = &referenceImagePricing
 		}
 		if ratio_setting.ContainsAudioRatio(model) {
 			audioRatio := ratio_setting.GetAudioRatio(model)

@@ -33,8 +33,6 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
-import { HappyWanPricingFields, parseHappyWanPricing } from './happywan-pricing-fields'
-import { SeedAudioPricingFields, parseSeedAudioPricing } from './seedaudio-pricing-fields'
 
 import {
   SettingsForm,
@@ -258,7 +256,6 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               audioCompletionRatio={form.watch('AudioCompletionRatio')}
               billingMode={form.watch('BillingMode')}
               billingExpr={form.watch('BillingExpr')}
-              happyWanPricing={form.watch('HappyWanPricing')}
               onSave={handleSave}
               isSaving={isSaving}
               onChange={(field, value) => {
@@ -273,43 +270,6 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                 handleFieldChange(formField, value)
               }}
             />
-
-            <div className='space-y-4 rounded-lg border p-4'>
-              <h3 className='text-sm font-semibold'>{t('HappyWan second-based prices')}</h3>
-              {(['happywan', 'happywan-prime'] as const).map((modelName) => {
-                const pricingMap = parseHappyWanPricing(form.watch('HappyWanPricing'))
-                return (
-                  <HappyWanPricingFields
-                    key={modelName}
-                    modelName={modelName}
-                    value={pricingMap[modelName]}
-                    onChange={(pricing) => {
-                      pricingMap[modelName] = pricing
-                      handleFieldChange('HappyWanPricing', JSON.stringify(pricingMap, null, 2))
-                    }}
-                  />
-                )
-              })}
-              <div className='flex justify-end'>
-                <Button type='button' size='sm' onClick={handleSave} disabled={isSaving}>
-                  <Save data-icon='inline-start' />
-                  {isSaving ? t('Saving...') : t('Save model prices')}
-                </Button>
-              </div>
-            </div>
-            <div className='space-y-4 rounded-lg border p-4'>
-              <h3 className='text-sm font-semibold'>{t('SeedAudio per-minute prices (CNY)')}</h3>
-              {(() => {
-                const settings = parseSeedAudioPricing(form.watch('SeedAudioPricing'))
-                return <SeedAudioPricingFields settings={settings} onChange={() => {}} onSettingsChange={(next) => handleFieldChange('SeedAudioPricing', JSON.stringify(next, null, 2))} />
-              })()}
-              <div className='flex justify-end'>
-                <Button type='button' size='sm' onClick={handleSave} disabled={isSaving}>
-                  <Save data-icon='inline-start' />
-                  {isSaving ? t('Saving...') : t('Save model prices')}
-                </Button>
-              </div>
-            </div>
 
             <FormField
               control={form.control}

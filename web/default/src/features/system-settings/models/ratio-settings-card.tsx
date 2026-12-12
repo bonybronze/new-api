@@ -34,6 +34,11 @@ import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { GroupRatioForm } from './group-ratio-form'
 import { ModelRatioForm } from './model-ratio-form'
+import {
+  AudioModelPricingTab,
+  ImageModelPricingTab,
+  VideoModelPricingTab,
+} from './special-pricing-tabs'
 import { ToolPriceSettings } from './tool-price-settings'
 import { UpstreamRatioSync } from './upstream-ratio-sync'
 import {
@@ -214,12 +219,24 @@ const createGroupSchema = (t: Translate) =>
 
 type ModelFormValues = z.infer<ReturnType<typeof createModelSchema>>
 type GroupFormValues = z.infer<ReturnType<typeof createGroupSchema>>
-type RatioTabId = 'models' | 'groups' | 'tool-prices' | 'upstream-sync'
+type RatioTabId =
+  | 'models'
+  | 'video-prices'
+  | 'audio-prices'
+  | 'image-prices'
+  | 'groups'
+  | 'tool-prices'
+  | 'upstream-sync'
 
 type RatioSettingsCardProps = {
   modelDefaults: ModelFormValues
   groupDefaults: GroupFormValues
   toolPricesDefault: string
+  specialPricing?: {
+    HappyWanPricing: string
+    SeedAudioPricing: string
+    ImageResolutionPricing: string
+  }
   titleKey?: string
   visibleTabs?: RatioTabId[]
 }
@@ -228,6 +245,11 @@ export function RatioSettingsCard({
   modelDefaults,
   groupDefaults,
   toolPricesDefault,
+  specialPricing = {
+    HappyWanPricing: '{}',
+    SeedAudioPricing: '{}',
+    ImageResolutionPricing: '{}',
+  },
   titleKey = 'Pricing Ratios',
   visibleTabs = ['models', 'groups', 'tool-prices', 'upstream-sync'],
 }: RatioSettingsCardProps) {
@@ -640,6 +662,9 @@ export function RatioSettingsCard({
 
   const tabLabels: Record<RatioTabId, string> = {
     models: 'Model prices',
+    'video-prices': 'Video model prices',
+    'audio-prices': 'Audio model prices',
+    'image-prices': 'Image model prices',
     groups: 'Group ratios',
     'tool-prices': 'Tool prices',
     'upstream-sync': 'Upstream price sync',
@@ -650,7 +675,9 @@ export function RatioSettingsCard({
       2: 'grid-cols-2',
       3: 'grid-cols-3',
       4: 'grid-cols-4',
-    }[visibleTabs.length] ?? 'grid-cols-4'
+      5: 'grid-cols-5',
+      6: 'grid-cols-6',
+    }[visibleTabs.length] ?? 'grid-cols-6'
   const defaultTab = visibleTabs[0] ?? 'models'
 
   const renderTabContent = (tab: RatioTabId) => {
@@ -677,6 +704,15 @@ export function RatioSettingsCard({
     }
     if (tab === 'tool-prices') {
       return <ToolPriceSettings defaultValue={toolPricesDefault} />
+    }
+    if (tab === 'video-prices') {
+      return <VideoModelPricingTab {...specialPricing} />
+    }
+    if (tab === 'audio-prices') {
+      return <AudioModelPricingTab {...specialPricing} />
+    }
+    if (tab === 'image-prices') {
+      return <ImageModelPricingTab {...specialPricing} />
     }
     return (
       <UpstreamRatioSync

@@ -16,6 +16,9 @@ type ImageRequest struct {
 	Prompt            string          `json:"prompt" binding:"required"`
 	N                 *uint           `json:"n,omitempty"`
 	Size              string          `json:"size,omitempty"`
+	SizeSpecified     bool            `json:"-"`
+	Resolution        *string         `json:"resolution,omitempty"`
+	Ratio             *string         `json:"ratio,omitempty"`
 	Quality           string          `json:"quality,omitempty"`
 	ResponseFormat    string          `json:"response_format,omitempty"`
 	Style             json.RawMessage `json:"style,omitempty"`
@@ -56,6 +59,7 @@ func (i *ImageRequest) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*i = ImageRequest(known)
+	_, i.SizeSpecified = rawMap["size"]
 
 	// 提取多余字段
 	i.Extra = make(map[string]json.RawMessage)
@@ -80,6 +84,13 @@ func (r ImageRequest) MarshalJSON() ([]byte, error) {
 	var baseMap map[string]json.RawMessage
 	if err := common.Unmarshal(base, &baseMap); err != nil {
 		return nil, err
+	}
+	if r.SizeSpecified {
+		size, err := common.Marshal(r.Size)
+		if err != nil {
+			return nil, err
+		}
+		baseMap["size"] = size
 	}
 
 	// 不能合并ExtraFields！！！！！！！！
@@ -150,6 +161,10 @@ func (i *ImageRequest) GetTokenCountMeta() *types.TokenCountMeta {
 			}
 		}
 	}
+	imageResolution := ""
+	if i.Resolution != nil {
+		imageResolution = strings.ToUpper(strings.TrimSpace(*i.Resolution))
+	}
 
 	// n is NOT included here; it is handled via OtherRatio("n") in
 	// image_handler.go (default) or channel adaptors (actual count).
@@ -159,6 +174,7 @@ func (i *ImageRequest) GetTokenCountMeta() *types.TokenCountMeta {
 		CombineText:     i.Prompt,
 		MaxTokens:       1584,
 		ImagePriceRatio: sizeRatio * qualityRatio,
+		ImageResolution: imageResolution,
 	}
 }
 

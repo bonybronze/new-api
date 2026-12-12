@@ -49,6 +49,11 @@ export type PricingModel = {
   cache_ratio?: number | null
   create_cache_ratio?: number | null
   image_ratio?: number | null
+  image_resolution_pricing?: Record<string, number>
+  reference_image_pricing?: {
+    free_count: number
+    unit_price: number
+  }
   audio_ratio?: number | null
   audio_completion_ratio?: number | null
   enable_groups: string[]

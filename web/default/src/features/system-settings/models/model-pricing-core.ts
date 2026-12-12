@@ -53,7 +53,6 @@ export type LaneKey =
 
 export type ModelRatioData = {
   name: string
-  happyWanPricing?: { resolutions: Record<string, { input_price: number; output_price: number }> }
   price?: string
   referenceVideoTokenPrice?: string
   ratio?: string

@@ -51,6 +51,7 @@ const defaultBillingSettings: BillingSettings = {
   ReferenceImagePricing: '{}',
   HappyWanPricing: '{}',
   SeedAudioPricing: '{}',
+  ImageResolutionPricing: '{}',
   ExposeRatioEnabled: false,
   'billing_setting.billing_mode': '{}',
   'billing_setting.billing_expr': '{}',

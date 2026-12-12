@@ -172,6 +172,8 @@ type AliImageRequest struct {
 
 type AliImageParameters struct {
 	Size             string `json:"size,omitempty"`
+	Resolution       string `json:"resolution,omitempty"`
+	Ratio            string `json:"ratio,omitempty"`
 	N                int    `json:"n,omitempty"`
 	Steps            string `json:"steps,omitempty"`
 	Scale            string `json:"scale,omitempty"`
