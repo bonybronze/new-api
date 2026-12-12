@@ -273,7 +273,7 @@ export function parseTiersFromExpr(exprStr: string): ParsedTier[] {
       `((?:(?:p|c|len)\\s*(?:<|<=|>|>=)\\s*[\\d.eE+]+)` +
       `(?:\\s*&&\\s*(?:p|c|len)\\s*(?:<|<=|>|>=)\\s*[\\d.eE+]+)*)`
     const tierRe = new RegExp(
-      `(?:${condGroup}\\s*\\?\\s*)?tier\\("([^"]*)",\\s*([^)]+)\\)`,
+      `(?:${condGroup}\\s*\\?\\s*)?tier\\("([^"]*)",\\s*((?:[^()]|\\([^()]*\\))+)\\)`,
       'g'
     )
     const tiers: ParsedTier[] = []
@@ -537,6 +537,11 @@ export function splitBillingExprAndRequestRules(expr: string): {
   const trimmed = (expr || '').trim()
   if (!trimmed) return { billingExpr: '', requestRuleExpr: '' }
 
+  if (trimmed.startsWith('v2:')) {
+    const split = splitBillingExprAndRequestRules(trimmed.slice(3))
+    return { ...split, billingExpr: `v2:${split.billingExpr}` }
+  }
+
   const parts = splitTopLevelMultiply(trimmed)
   if (parts.length <= 1) return { billingExpr: trimmed, requestRuleExpr: '' }
 
@@ -570,6 +575,7 @@ export function combineBillingExpr(
   const rules = (requestRuleExpr || '').trim()
   if (!base) return ''
   if (!rules) return base
+  if (base.startsWith('v2:')) return `v2:(${base.slice(3)}) * ${rules}`
   return `(${base}) * ${rules}`
 }
 

@@ -8,6 +8,9 @@ import (
 type RequestInput struct {
 	Headers map[string]string
 	Body    []byte
+	// GroupRatio is internal billing context, never read from client headers/body.
+	// Nil uses 1 for standalone expression validation and previews.
+	GroupRatio *float64
 }
 
 // TokenParams holds all token dimensions passed into an Expr evaluation.
@@ -53,6 +56,8 @@ type BillingSnapshot struct {
 
 // TieredResult holds everything needed after running tiered settlement.
 type TieredResult struct {
+	// ActualQuotaUnrounded already includes the effective group ratio.
+	ActualQuotaUnrounded   float64 `json:"actual_quota_unrounded"`
 	ActualQuotaBeforeGroup float64 `json:"actual_quota_before_group"`
 	ActualQuotaAfterGroup  int     `json:"actual_quota_after_group"`
 	MatchedTier            string  `json:"matched_tier"`

@@ -12,8 +12,23 @@ import (
 	"github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
+	"github.com/shopspring/decimal"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestComposeSelectiveGroupQuotaRoundsOnceWithToolSurcharge(t *testing.T) {
+	expr := `v2:tier("base", group(p * 2 + c * 8) + cr * 0.039998) * 0.5`
+	snap := &billingexpr.BillingSnapshot{
+		ExprString: expr, ExprHash: billingexpr.ExprHashString(expr), ExprVersion: 2,
+		GroupRatio: 0.4, QuotaPerUnit: 500000,
+	}
+	result, err := billingexpr.ComputeTieredQuota(snap, billingexpr.TokenParams{P: 1560, C: 1222, CR: 65280})
+	require.NoError(t, err)
+	info := &relaycommon.RelayInfo{TieredBillingSnapshot: snap}
+	summary := textQuotaSummary{ToolCallSurchargeQuota: decimal.RequireFromString("0.2")}
+	assert.Equal(t, 1943, composeTieredTextQuota(info, summary, result.ActualQuotaAfterGroup, &result))
+}
 
 func TestCalculateTextQuotaSummaryUnifiedForClaudeSemantic(t *testing.T) {
 	gin.SetMode(gin.TestMode)

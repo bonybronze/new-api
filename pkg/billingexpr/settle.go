@@ -17,16 +17,23 @@ func ComputeTieredQuota(snap *BillingSnapshot, params TokenParams) (TieredResult
 }
 
 func ComputeTieredQuotaWithRequest(snap *BillingSnapshot, params TokenParams, request RequestInput) (TieredResult, error) {
+	// Settlement always uses the frozen effective ratio, including user overrides.
+	request.GroupRatio = &snap.GroupRatio
 	cost, trace, err := RunExprByHashWithRequest(snap.ExprString, snap.ExprHash, params, request)
 	if err != nil {
 		return TieredResult{}, err
 	}
 
 	quotaBeforeGroup := quotaConversion(cost, snap)
-	afterGroup := QuotaRound(quotaBeforeGroup * snap.GroupRatio)
+	quotaUnrounded := quotaBeforeGroup * snap.GroupRatio
+	if snap.ExprVersion == 2 {
+		quotaUnrounded = quotaBeforeGroup
+	}
+	afterGroup := QuotaRound(quotaUnrounded)
 	crossed := trace.MatchedTier != snap.EstimatedTier
 
 	return TieredResult{
+		ActualQuotaUnrounded:   quotaUnrounded,
 		ActualQuotaBeforeGroup: quotaBeforeGroup,
 		ActualQuotaAfterGroup:  afterGroup,
 		MatchedTier:            trace.MatchedTier,

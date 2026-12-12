@@ -6,6 +6,12 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Group ratio scope": "Group ratio scope",
+    "Apply group ratio to cache reads": "Apply group ratio to cache reads",
+    "Apply group ratio to cache writes": "Apply group ratio to cache writes",
+    "Unchecked cache charges keep their listed prices. Time-based multipliers still apply. This setting affects only this model.": "Unchecked cache charges keep their listed prices. Time-based multipliers still apply. This setting affects only this model.",
+    "Cache reads are excluded from the group ratio.": "Cache reads are excluded from the group ratio.",
+    "Cache writes are excluded from the group ratio.": "Cache writes are excluded from the group ratio.",
     "HappyWan billing prices per second. These rates apply only to the new HappyWan channel.": "Giá HappyWan theo giây, chỉ áp dụng cho kênh HappyWan mới.",
     "Input and output / second": "Đầu vào và đầu ra / giây",
     "input price per second": "Giá đầu vào mỗi giây",

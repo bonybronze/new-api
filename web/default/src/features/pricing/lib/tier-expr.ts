@@ -16,7 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { BILLING_CACHE_VAR_MAP } from './billing-expr'
+import {
+  BILLING_CACHE_VAR_MAP,
+  BILLING_PRICING_VARS,
+  parseTiersFromExpr,
+} from './billing-expr'
 
 export const CACHE_MODE_TIMED = 'timed'
 export const CACHE_MODE_GENERIC = 'generic'
@@ -46,6 +50,9 @@ export type VisualTier = {
 
 export type VisualConfig = {
   tiers: VisualTier[]
+  version?: 1 | 2
+  cacheReadGroupRatio?: boolean
+  cacheWriteGroupRatio?: boolean
 }
 
 export function getTierCacheMode(
@@ -112,15 +119,30 @@ function buildConditionStr(conditions: TierConditionInput[]): string {
     .join(' && ')
 }
 
-function buildTierBodyExpr(tier: VisualTier): string {
+function buildTierBodyExpr(tier: VisualTier, config: VisualConfig): string {
   const parts: string[] = []
+  const exemptParts: string[] = []
   const ic = Number(tier.input_unit_cost) || 0
   const oc = Number(tier.output_unit_cost) || 0
   parts.push(`p * ${ic}`)
   parts.push(`c * ${oc}`)
   for (const cv of BILLING_CACHE_VAR_MAP) {
     const v = Number((tier as Record<string, unknown>)[cv.field]) || 0
-    if (v !== 0) parts.push(`${cv.exprVar} * ${v}`)
+    if (v === 0) continue
+    const exemptRead =
+      cv.exprVar === 'cr' && config.cacheReadGroupRatio === false
+    const exemptWrite =
+      ['cc', 'cc1h'].includes(cv.exprVar) &&
+      config.cacheWriteGroupRatio === false
+    const target = exemptRead || exemptWrite ? exemptParts : parts
+    target.push(`${cv.exprVar} * ${v}`)
+  }
+  if (
+    config.version === 2 ||
+    config.cacheReadGroupRatio === false ||
+    config.cacheWriteGroupRatio === false
+  ) {
+    return [`group(${parts.join(' + ')})`, ...exemptParts].join(' + ')
   }
   return parts.join(' + ')
 }
@@ -132,23 +154,29 @@ export function generateExprFromVisualConfig(
     return 'p * 0 + c * 0'
   }
   const tiers = config.tiers
+  const prefix =
+    config.version === 2 ||
+    config.cacheReadGroupRatio === false ||
+    config.cacheWriteGroupRatio === false
+      ? 'v2:'
+      : ''
 
   if (tiers.length === 1) {
     const tier = tiers[0]
     const label = tier.label || 'default'
-    const body = `tier("${label}", ${buildTierBodyExpr(tier)})`
+    const body = `tier("${label}", ${buildTierBodyExpr(tier, config)})`
     const cond = buildConditionStr(tier.conditions)
     if (cond) {
-      return `${cond} ? ${body} : p * 0 + c * 0`
+      return `${prefix}${cond} ? ${body} : p * 0 + c * 0`
     }
-    return body
+    return `${prefix}${body}`
   }
 
   const parts: string[] = []
   for (let i = 0; i < tiers.length; i++) {
     const tier = tiers[i]
     const label = tier.label || `tier_${i + 1}`
-    const body = `tier("${label}", ${buildTierBodyExpr(tier)})`
+    const body = `tier("${label}", ${buildTierBodyExpr(tier, config)})`
     const cond = buildConditionStr(tier.conditions)
 
     if (i < tiers.length - 1 && cond) {
@@ -157,7 +185,7 @@ export function generateExprFromVisualConfig(
       parts.push(body)
     }
   }
-  return parts.join(' : ')
+  return prefix + parts.join(' : ')
 }
 
 export function tryParseVisualConfig(
@@ -165,6 +193,43 @@ export function tryParseVisualConfig(
 ): VisualConfig | null {
   if (!exprStr) return null
   try {
+    if (exprStr.startsWith('v2:')) {
+      const parsedTiers = parseTiersFromExpr(exprStr)
+      if (parsedTiers.length === 0) return null
+      const groups = [...exprStr.matchAll(/group\(([^()]*)\)/g)]
+      if (groups.length !== parsedTiers.length) return null
+      const config: VisualConfig = {
+        version: 2,
+        cacheReadGroupRatio:
+          !/\bcr\s*\*/.test(exprStr) || /\bcr\s*\*/.test(groups[0][1]),
+        cacheWriteGroupRatio:
+          !/\bcc(?:1h)?\s*\*/.test(exprStr) ||
+          /\bcc(?:1h)?\s*\*/.test(groups[0][1]),
+        tiers: parsedTiers.map((tier) => {
+          const values: Partial<VisualTier> = {
+            label: tier.label,
+            conditions: tier.conditions,
+            input_unit_cost: Number(tier.inputPrice),
+            output_unit_cost: Number(tier.outputPrice),
+          }
+          for (const cv of BILLING_CACHE_VAR_MAP) {
+            const field = BILLING_PRICING_VARS.find(
+              (variable) => variable.key === cv.exprVar
+            )?.field
+            values[cv.field] = field ? tier[field] : 0
+          }
+          return normalizeVisualTier(values)
+        }),
+      }
+      // Only accept the canonical visual shape; arbitrary raw formulas must not
+      // silently lose terms, conditions, or per-tier group policies on reopening.
+      if (
+        generateExprFromVisualConfig(config).replace(/\s+/g, '') !==
+        exprStr.replace(/\s+/g, '')
+      )
+        return null
+      return config
+    }
     let body = exprStr
     const versionMatch = body.match(/^v\d+:([\s\S]*)$/)
     if (versionMatch) body = versionMatch[1]
@@ -293,6 +358,7 @@ export function evalExprLocally(
       c: completionTokens,
       len,
       tier: tierFn,
+      group: (value: number) => value,
       max: Math.max,
       min: Math.min,
       abs: Math.abs,
@@ -304,7 +370,7 @@ export function evalExprLocally(
     }
     const fn = new Function(
       ...Object.keys(env),
-      `"use strict"; return (${exprStr});`
+      `"use strict"; return (${exprStr.replace(/^v[12]:/, '')});`
     )
     const cost = Number(fn(...Object.values(env))) || 0
     return { cost, matchedTier, error: null }

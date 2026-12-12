@@ -145,6 +145,12 @@ func composeTieredTextQuota(relayInfo *relaycommon.RelayInfo, summary textQuotaS
 
 	if tieredResult != nil {
 		if snap := relayInfo.TieredBillingSnapshot; snap != nil {
+			if snap.ExprVersion == 2 {
+				return int(decimal.NewFromFloat(tieredResult.ActualQuotaUnrounded).
+					Add(summary.ToolCallSurchargeQuota).
+					Round(0).
+					IntPart())
+			}
 			return int(decimal.NewFromFloat(tieredResult.ActualQuotaBeforeGroup).
 				Mul(decimal.NewFromFloat(snap.GroupRatio)).
 				Add(summary.ToolCallSurchargeQuota).

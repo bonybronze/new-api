@@ -6,6 +6,12 @@
   "Example: Server maintenance, please try again later.": "例如：服务器网络升级，停机维护30分钟",
   "Failed to update channel pause state": "更新渠道暂停状态失败",
   "translation": {
+    "Group ratio scope": "分组倍率适用范围",
+    "Apply group ratio to cache reads": "缓存读取费用参与分组倍率",
+    "Apply group ratio to cache writes": "缓存写入费用参与分组倍率",
+    "Unchecked cache charges keep their listed prices. Time-based multipliers still apply. This setting affects only this model.": "未勾选的缓存费用按标价收费，仍参与时段乘数计算。此设置仅影响当前模型。",
+    "Cache reads are excluded from the group ratio.": "缓存读取费用不参与分组倍率。",
+    "Cache writes are excluded from the group ratio.": "缓存写入费用不参与分组倍率。",
     "HappyWan billing prices per second. These rates apply only to the new HappyWan channel.": "HappyWan 每秒单价，仅适用于新的 HappyWan 渠道。",
     "Input and output / second": "输入和输出 / 秒",
     "input price per second": "每秒输入价格",

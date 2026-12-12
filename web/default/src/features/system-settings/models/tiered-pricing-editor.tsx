@@ -21,6 +21,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -35,6 +36,7 @@ import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Collapsible,
   CollapsibleContent,
@@ -778,6 +780,7 @@ type VisualEditorProps = {
 
 function VisualEditor({ visualConfig, onChange }: VisualEditorProps) {
   const { t } = useTranslation()
+  const scopeId = useId()
   const config = useMemo(
     () => normalizeVisualConfig(visualConfig),
     [visualConfig]
@@ -844,6 +847,50 @@ function VisualEditor({ visualConfig, onChange }: VisualEditorProps) {
 
   return (
     <div className='space-y-2'>
+      <div className='space-y-2 rounded-md border p-3'>
+        <FieldLabel>{t('Group ratio scope')}</FieldLabel>
+        <div className='flex items-center gap-2'>
+          <Checkbox
+            id={`${scopeId}-read`}
+            checked={config.cacheReadGroupRatio !== false}
+            disabled={
+              !config.tiers.some(
+                (tier) => Number(tier.cache_read_unit_cost) > 0
+              )
+            }
+            onCheckedChange={(checked) =>
+              onChange({ ...config, version: 2, cacheReadGroupRatio: checked })
+            }
+          />
+          <Label htmlFor={`${scopeId}-read`}>
+            {t('Apply group ratio to cache reads')}
+          </Label>
+        </div>
+        <div className='flex items-center gap-2'>
+          <Checkbox
+            id={`${scopeId}-write`}
+            checked={config.cacheWriteGroupRatio !== false}
+            disabled={
+              !config.tiers.some(
+                (tier) =>
+                  Number(tier.cache_create_unit_cost) > 0 ||
+                  Number(tier.cache_create_1h_unit_cost) > 0
+              )
+            }
+            onCheckedChange={(checked) =>
+              onChange({ ...config, version: 2, cacheWriteGroupRatio: checked })
+            }
+          />
+          <Label htmlFor={`${scopeId}-write`}>
+            {t('Apply group ratio to cache writes')}
+          </Label>
+        </div>
+        <p className='text-muted-foreground text-xs'>
+          {t(
+            'Unchecked cache charges keep their listed prices. Time-based multipliers still apply. This setting affects only this model.'
+          )}
+        </p>
+      </div>
       <p className='text-muted-foreground text-xs'>
         {t(
           'Each tier supports up to 2 conditions. The last tier without conditions is the fallback.'

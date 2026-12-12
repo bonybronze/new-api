@@ -18,12 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Tag as TagIcon } from 'lucide-react'
 import { useMemo } from 'react'
-import { useTranslation } from '@/hooks/use-user-display-translation'
 
 import { StaticDataTable } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 import { getCurrencyDisplay as getUserCurrencyDisplay } from '@/lib/user-display-currency'
+import { cn } from '@/lib/utils'
 
 import {
   BILLING_PRICING_VARS,
@@ -43,6 +43,7 @@ import {
   type RequestRuleGroup,
   type TierCondition,
 } from '../lib/billing-expr'
+import { tryParseVisualConfig } from '../lib/tier-expr'
 
 type DynamicPricingBreakdownProps = {
   billingExpr: string | null | undefined
@@ -159,13 +160,14 @@ export function DynamicPricingBreakdown({
   const symbol = 'symbol' in meta ? meta.symbol : '$'
   const rate = 'exchangeRate' in meta ? meta.exchangeRate : 1
 
-  const { tiers, ruleGroups } = useMemo(() => {
+  const { tiers, ruleGroups, groupScope } = useMemo(() => {
     const split = splitBillingExprAndRequestRules(expr)
     const parsedTiers = parseTiersFromExpr(split.billingExpr)
     const parsedRules = tryParseRequestRuleExpr(split.requestRuleExpr || '')
     return {
       tiers: parsedTiers,
       ruleGroups: parsedRules || [],
+      groupScope: tryParseVisualConfig(split.billingExpr),
     }
   }, [expr])
 
@@ -227,6 +229,16 @@ export function DynamicPricingBreakdown({
         </div>
       </div>
 
+      {groupScope?.cacheReadGroupRatio === false && (
+        <p className='text-muted-foreground mb-2 text-xs'>
+          {t('Cache reads are excluded from the group ratio.')}
+        </p>
+      )}
+      {groupScope?.cacheWriteGroupRatio === false && (
+        <p className='text-muted-foreground mb-2 text-xs'>
+          {t('Cache writes are excluded from the group ratio.')}
+        </p>
+      )}
       {hasTiers && (
         <div className='mb-3 sm:mb-4'>
           <div className='text-foreground mb-2 text-sm font-semibold'>

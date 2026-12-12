@@ -226,6 +226,33 @@ This matches the per-call billing pattern: `quota = modelPrice * QuotaPerUnit * 
 
 Expressions can carry a version prefix: `v1:tier(...)`. No prefix = v1.
 
+`v2:` opts into explicit group-ratio scope. In v1 the entire evaluated cost is
+multiplied by the effective group ratio. In v2 only `group(value)` multiplies
+its argument by that ratio; the final expression is **not** multiplied again.
+The ratio is internal context frozen in the billing snapshot, including any
+user-specific override. Standalone validation and previews use ratio 1.
+
+```
+# Cache read/write keep their listed prices; input/output use the group ratio.
+v2:tier("base", group(p * 2 + c * 8) + cr * 0.04 + cc * 0.017)
+
+# A time/request multiplier outside the tier still affects all charges.
+v2:(tier("base", group(p * 2 + c * 8) + cr * 0.04)) * (weekday("Asia/Shanghai") == 0 || weekday("Asia/Shanghai") == 6 ? 0.5 : 1)
+```
+
+The visual editor exposes separate cache-read and cache-write group-ratio
+checkboxes per model. Existing expressions remain v1 unless the policy is
+explicitly changed. The policy is stored in the expression, not in a separate
+model-name exception or a second price map. Zero group ratios must not mark v2
+models free: exempt cache charges can remain nonzero. Pre-consumption and
+settlement use the same version semantics; tool surcharges retain their
+existing group-ratio calculation and are added before final quota rounding.
+
+`TieredResult.ActualQuotaUnrounded` is the final model quota with the applicable
+group ratio already included, before rounding and before tool surcharges.
+For v2, `ActualQuotaBeforeGroup` is retained as the expression-to-quota value
+for compatibility; it must not be multiplied by the ratio a second time.
+
 Version controls:
 - Compile environment (available variables and functions)
 - Token normalization logic
