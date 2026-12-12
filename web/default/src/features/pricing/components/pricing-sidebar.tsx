@@ -45,6 +45,13 @@ type FilterOption = {
   icon?: ReactNode
 }
 
+const ALWAYS_VISIBLE_VENDORS = new Set([
+  '阿里万相',
+  '智镜未来',
+  'Newtoken',
+  '其他',
+])
+
 type FilterSectionProps = {
   title: string
   value: string
@@ -158,7 +165,10 @@ export function PricingSidebar(props: PricingSidebarProps) {
         ),
         icon: vendor.icon ? getLobeIcon(vendor.icon, 14) : undefined,
       }))
-      .filter((vendor) => vendor.count > 0 || vendor.label === '阿里万相'),
+      .filter(
+        (vendor) =>
+          vendor.count > 0 || ALWAYS_VISIBLE_VENDORS.has(vendor.label)
+      ),
   ]
 
   const quotaOptions: FilterOption[] = [

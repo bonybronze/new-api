@@ -25,11 +25,26 @@ type Vendor struct {
 	DeletedAt   gorm.DeletedAt `json:"-" gorm:"index;uniqueIndex:uk_vendor_name_delete_at,priority:2"`
 }
 
-// EnsureAliWanxiangVendor makes the built-in supplier available in model
-// metadata forms before any Wanxiang models have been configured.
-func EnsureAliWanxiangVendor() error {
+// EnsureBuiltInVendors makes built-in suppliers available in model metadata
+// forms before models have been configured for them.
+func EnsureBuiltInVendors() error {
+	vendors := []Vendor{
+		{Name: "阿里万相", Icon: "Alibaba.Color", Status: 1},
+		{Name: "智镜未来", Status: 1},
+		{Name: "Newtoken", Status: 1},
+		{Name: "其他", Status: 1},
+	}
+	for _, builtIn := range vendors {
+		if err := ensureBuiltInVendor(builtIn); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func ensureBuiltInVendor(builtIn Vendor) error {
 	var vendor Vendor
-	err := DB.Unscoped().Where("name = ?", "阿里万相").First(&vendor).Error
+	err := DB.Unscoped().Where("name = ?", builtIn.Name).First(&vendor).Error
 	if err == nil {
 		if vendor.DeletedAt.Valid {
 			return DB.Unscoped().Model(&vendor).Updates(map[string]interface{}{
@@ -42,7 +57,7 @@ func EnsureAliWanxiangVendor() error {
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
-	return (&Vendor{Name: "阿里万相", Icon: "Alibaba.Color", Status: 1}).Insert()
+	return (&builtIn).Insert()
 }
 
 // Insert 创建新的供应商记录

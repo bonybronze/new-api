@@ -353,7 +353,7 @@ func migrateDB() error {
 	if err != nil {
 		return err
 	}
-	if err := EnsureAliWanxiangVendor(); err != nil {
+	if err := EnsureBuiltInVendors(); err != nil {
 		return err
 	}
 	if common.UsingMainDatabase(common.DatabaseTypeSQLite) {
