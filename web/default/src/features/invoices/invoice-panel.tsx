@@ -137,7 +137,12 @@ export function InvoicePanel() {
                   {t('Manage')}
                 </Button>
               </div>
-              <Select value={profileId} onValueChange={setProfileId}>
+              <Select
+                value={profileId}
+                onValueChange={(value) => {
+                  if (value !== null) setProfileId(value)
+                }}
+              >
                 <SelectTrigger className='mt-1 w-full'>
                   <SelectValue
                     placeholder={t('Select a saved enterprise profile')}

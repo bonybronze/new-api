@@ -63,7 +63,12 @@ export function AdminInvoices() {
       <SectionPageLayout.Title>{t('Invoice approval')}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
         <div className='space-y-4'>
-          <Select value={status} onValueChange={setStatus}>
+          <Select
+            value={status}
+            onValueChange={(value) => {
+              if (value !== null) setStatus(value)
+            }}
+          >
             <SelectTrigger className='w-60'>
               <SelectValue />
             </SelectTrigger>

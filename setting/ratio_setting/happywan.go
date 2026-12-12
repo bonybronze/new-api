@@ -58,7 +58,22 @@ func UpdateHappyWanPricingByJSONString(value string) error {
 	happyWanPricingMu.Lock()
 	happyWanPricing = next
 	happyWanPricingMu.Unlock()
+	InvalidateExposedDataCache()
 	return nil
+}
+
+func GetHappyWanPricingCopy() map[string]HappyWanModelPricing {
+	happyWanPricingMu.RLock()
+	defer happyWanPricingMu.RUnlock()
+	result := make(map[string]HappyWanModelPricing, len(happyWanPricing))
+	for name, pricing := range happyWanPricing {
+		resolutions := make(map[string]HappyWanResolutionPrice, len(pricing.Resolutions))
+		for resolution, price := range pricing.Resolutions {
+			resolutions[resolution] = price
+		}
+		result[name] = HappyWanModelPricing{Resolutions: resolutions}
+	}
+	return result
 }
 
 func GetHappyWanPricing(modelName string) (HappyWanModelPricing, bool) {

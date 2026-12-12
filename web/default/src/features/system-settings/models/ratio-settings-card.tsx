@@ -422,6 +422,7 @@ export function RatioSettingsCard({
         BillingMode: normalizeJsonString(values.BillingMode),
         BillingExpr: normalizeJsonString(values.BillingExpr),
         HappyWanPricing: normalizeJsonString(values.HappyWanPricing),
+        SeedAudioPricing: normalizeJsonString(values.SeedAudioPricing),
       }
 
       const apiKeyMap: Record<string, string> = {

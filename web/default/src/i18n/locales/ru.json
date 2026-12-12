@@ -599,7 +599,7 @@
     "Allow accountFilter parameter": "Разрешить параметр accountFilter",
     "Allow balance redemption": "Разрешить оплату балансом",
     "Allow Claude beta query passthrough": "Разрешить проброс бета-запросов Claude",
-    "Allow clients to query configured ratios via `/api/ratio`.": "Разрешить клиентам запрашивать настроенные соотношения через `/api/ratio`.",
+    "Allow clients to query configured ratios via `/api/ratio_config`.": "Разрешить клиентам запрашивать настроенные соотношения через `/api/ratio_config`.",
     "Allow HTTP image requests": "Разрешить HTTP-запросы изображений",
     "Allow include usage obfuscation passthrough": "Разрешить проброс обфускации использования",
     "Allow inference geography passthrough": "Разрешить проброс географии инференса",

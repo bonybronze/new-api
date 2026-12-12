@@ -190,7 +190,7 @@ export function AffiliateSubordinateTasks() {
                 onValueChange={(value) =>
                   setDraftFilters((current) => ({
                     ...current,
-                    status: value === 'all' ? '' : value,
+                    status: value === 'all' ? '' : (value ?? ''),
                   }))
                 }
               >

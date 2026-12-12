@@ -599,7 +599,7 @@
     "Allow accountFilter parameter": "accountFilter パラメータを許可",
     "Allow balance redemption": "残高での交換を許可",
     "Allow Claude beta query passthrough": "Claude ベータクエリのパススルーを許可",
-    "Allow clients to query configured ratios via `/api/ratio`.": "クライアントが `/api/ratio` 経由で設定された比率を照会できるようにします。",
+    "Allow clients to query configured ratios via `/api/ratio_config`.": "クライアントが `/api/ratio_config` 経由で設定された比率を照会できるようにします。",
     "Allow HTTP image requests": "HTTP画像リクエストを許可",
     "Allow include usage obfuscation passthrough": "使用量難読化のパススルーを許可",
     "Allow inference geography passthrough": "推論ジオグラフィのパススルーを許可",

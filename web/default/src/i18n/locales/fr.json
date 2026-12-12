@@ -599,7 +599,7 @@
     "Allow accountFilter parameter": "Autoriser le paramètre accountFilter",
     "Allow balance redemption": "Autoriser le paiement avec le solde",
     "Allow Claude beta query passthrough": "Autoriser le passage des requêtes bêta Claude",
-    "Allow clients to query configured ratios via `/api/ratio`.": "Autoriser les clients à interroger les ratios configurés via `/api/ratio`.",
+    "Allow clients to query configured ratios via `/api/ratio_config`.": "Autoriser les clients à interroger les ratios configurés via `/api/ratio_config`.",
     "Allow HTTP image requests": "Autoriser les requêtes d'images HTTP",
     "Allow include usage obfuscation passthrough": "Autoriser le passage de l'obfuscation d'utilisation",
     "Allow inference geography passthrough": "Autoriser le passage de la géographie d'inférence",

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Code2, Eye, RotateCcw, Save } from 'lucide-react'
 import { memo, useCallback, useRef, useState } from 'react'
-import { type UseFormReturn } from 'react-hook-form'
+import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { JsonCodeEditor } from '@/components/json-code-editor'
@@ -209,17 +209,15 @@ export const ModelRatioForm = memo(function ModelRatioForm({
           <RotateCcw data-icon='inline-start' />
           {t('Reset prices')}
         </Button>
-        {editMode === 'json' && (
-          <Button
-            type='button'
-            size='sm'
-            onClick={handleSave}
-            disabled={isSaving}
-          >
-            <Save data-icon='inline-start' />
-            {isSaving ? t('Saving...') : t('Save model prices')}
-          </Button>
-        )}
+        <Button
+          type='button'
+          size='sm'
+          onClick={handleSave}
+          disabled={isSaving}
+        >
+          <Save data-icon='inline-start' />
+          {isSaving ? t('Saving...') : t('Save model prices')}
+        </Button>
         <Button variant='outline' size='sm' onClick={toggleEditMode}>
           {editMode === 'visual' ? (
             <>
@@ -292,6 +290,12 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   />
                 )
               })}
+              <div className='flex justify-end'>
+                <Button type='button' size='sm' onClick={handleSave} disabled={isSaving}>
+                  <Save data-icon='inline-start' />
+                  {isSaving ? t('Saving...') : t('Save model prices')}
+                </Button>
+              </div>
             </div>
             <div className='space-y-4 rounded-lg border p-4'>
               <h3 className='text-sm font-semibold'>{t('SeedAudio per-minute prices (CNY)')}</h3>
@@ -299,6 +303,12 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                 const settings = parseSeedAudioPricing(form.watch('SeedAudioPricing'))
                 return <SeedAudioPricingFields settings={settings} onChange={() => {}} onSettingsChange={(next) => handleFieldChange('SeedAudioPricing', JSON.stringify(next, null, 2))} />
               })()}
+              <div className='flex justify-end'>
+                <Button type='button' size='sm' onClick={handleSave} disabled={isSaving}>
+                  <Save data-icon='inline-start' />
+                  {isSaving ? t('Saving...') : t('Save model prices')}
+                </Button>
+              </div>
             </div>
 
             <FormField
@@ -310,7 +320,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                     <FormLabel>{t('Expose ratio API')}</FormLabel>
                     <FormDescription>
                       {t(
-                        'Allow clients to query configured ratios via `/api/ratio`.'
+                        'Allow clients to query configured ratios via `/api/ratio_config`.'
                       )}
                     </FormDescription>
                   </SettingsSwitchContent>
@@ -347,7 +357,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                     <FormLabel>{t('Expose ratio API')}</FormLabel>
                     <FormDescription>
                       {t(
-                        'Allow clients to query configured ratios via `/api/ratio`.'
+                        'Allow clients to query configured ratios via `/api/ratio_config`.'
                       )}
                     </FormDescription>
                   </SettingsSwitchContent>
