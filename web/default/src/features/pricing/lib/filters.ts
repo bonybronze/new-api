@@ -21,7 +21,6 @@ import {
   FILTER_ALL,
   QUOTA_TYPES,
   QUOTA_TYPE_VALUES,
-  ENDPOINT_TYPES,
 } from '../constants'
 import type { PricingModel } from '../types'
 
@@ -60,17 +59,6 @@ export function filterByVendor(
 }
 
 /**
- * Filter models by group
- */
-export function filterByGroup(
-  models: PricingModel[],
-  group: string
-): PricingModel[] {
-  if (group === FILTER_ALL) return models
-  return models.filter((m) => m.enable_groups?.includes(group))
-}
-
-/**
  * Filter models by quota type
  */
 export function filterByQuotaType(
@@ -83,19 +71,6 @@ export function filterByQuotaType(
       ? QUOTA_TYPE_VALUES.TOKEN
       : QUOTA_TYPE_VALUES.REQUEST
   return models.filter((m) => m.quota_type === targetType)
-}
-
-/**
- * Filter models by endpoint type
- */
-export function filterByEndpointType(
-  models: PricingModel[],
-  endpointType: string
-): PricingModel[] {
-  if (endpointType === ENDPOINT_TYPES.ALL) return models
-  return models.filter((m) =>
-    m.supported_endpoint_types?.includes(endpointType)
-  )
 }
 
 /**
@@ -139,18 +114,14 @@ export function filterAndSortModels(
   filters: {
     search: string
     vendor: string
-    group: string
     quotaType: string
-    endpointType: string
     tag: string
     sortBy: string
   }
 ): PricingModel[] {
   let result = filterBySearch(models, filters.search)
   result = filterByVendor(result, filters.vendor)
-  result = filterByGroup(result, filters.group)
   result = filterByQuotaType(result, filters.quotaType)
-  result = filterByEndpointType(result, filters.endpointType)
   result = filterByTag(result, filters.tag)
   result = sortModels(result, filters.sortBy)
 

@@ -1,6 +1,8 @@
 package model
 
 import (
+	"errors"
+
 	"github.com/QuantumNous/new-api/common"
 
 	"gorm.io/gorm"
@@ -21,6 +23,26 @@ type Vendor struct {
 	CreatedTime int64          `json:"created_time" gorm:"bigint"`
 	UpdatedTime int64          `json:"updated_time" gorm:"bigint"`
 	DeletedAt   gorm.DeletedAt `json:"-" gorm:"index;uniqueIndex:uk_vendor_name_delete_at,priority:2"`
+}
+
+// EnsureAliWanxiangVendor makes the built-in supplier available in model
+// metadata forms before any Wanxiang models have been configured.
+func EnsureAliWanxiangVendor() error {
+	var vendor Vendor
+	err := DB.Unscoped().Where("name = ?", "阿里万相").First(&vendor).Error
+	if err == nil {
+		if vendor.DeletedAt.Valid {
+			return DB.Unscoped().Model(&vendor).Updates(map[string]interface{}{
+				"deleted_at": nil,
+				"status":     1,
+			}).Error
+		}
+		return nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	return (&Vendor{Name: "阿里万相", Icon: "Alibaba.Color", Status: 1}).Insert()
 }
 
 // Insert 创建新的供应商记录

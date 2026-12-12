@@ -71,6 +71,8 @@ export const STATIC_I18N_KEYS = [
   'Sort',
   'All',
   'All Vendors',
+  'Filter by vendor, model tags, and pricing type.',
+  'Search model name, description, provider, or tag...',
   'All Groups',
   'All Tags',
   'More...',
