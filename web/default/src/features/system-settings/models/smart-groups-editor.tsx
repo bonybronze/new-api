@@ -1,7 +1,10 @@
+import { useMutation } from '@tanstack/react-query'
 import { Copy, Globe2, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -41,6 +44,7 @@ type SmartGroupDraft = Omit<
 > & {
   id: string
   name: string
+  savedName?: string
   routes: RouteDraft[]
   default_presence?: PresenceRoute
   user_selectable: boolean
@@ -328,6 +332,9 @@ type Props = {
   savedValue: string
   groupNames: string[]
   canDelete?: boolean
+  disabled?: boolean
+  onBusyChange?: (busy: boolean) => void
+  onPersisted?: (value: string) => void
   onChange: (value: string) => void
   onInvalidChange?: (invalid: boolean) => void
 }
@@ -338,6 +345,7 @@ function parseGroups(value: string): SmartGroupDraft[] {
     return Object.entries(source).map(([name, group]) => ({
       id: crypto.randomUUID(),
       name,
+      savedName: name,
       description: group.description || '',
       parameter: group.parameter || '',
       routes: (group.routes || []).flatMap((route) =>
@@ -363,6 +371,9 @@ export function SmartGroupsEditor({
   savedValue,
   groupNames,
   canDelete = false,
+  disabled = false,
+  onBusyChange,
+  onPersisted,
   onChange,
   onInvalidChange,
 }: Props) {
@@ -370,6 +381,7 @@ export function SmartGroupsEditor({
   const [rows, setRows] = useState(() => parseGroups(value))
   const [sourceValue, setSourceValue] = useState(value)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<SmartGroupDraft | null>(null)
   const [newGroupIds, setNewGroupIds] = useState<Set<string>>(() => new Set())
   const [userDetails, setUserDetails] = useState<
     Record<number, SmartGroupUser>
@@ -392,9 +404,28 @@ export function SmartGroupsEditor({
     [rows]
   )
   const assignedUserIdsKey = assignedUserIds.join(',')
+  const savedGroups = useMemo(
+    () => JSON.parse(savedValue) as Record<string, SmartGroup>,
+    [savedValue]
+  )
 
   useEffect(() => {
-    setNewGroupIds(new Set())
+    const saved = JSON.parse(savedValue) as Record<string, SmartGroup>
+    setRows((current) =>
+      current.map((row) =>
+        saved[row.name.trim()] ? { ...row, savedName: row.name.trim() } : row
+      )
+    )
+    setNewGroupIds(
+      (current) =>
+        new Set(
+          [...current].filter(
+            (id) => !rows.some((row) => row.id === id && saved[row.name.trim()])
+          )
+        )
+    )
+    // Preserve editor identities and drafts when the persisted baseline changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedValue])
 
   useEffect(() => {
@@ -431,8 +462,12 @@ export function SmartGroupsEditor({
 
   useEffect(() => {
     if (value === sourceValue) return
-    setRows(parseGroups(value))
-    setEditingId(null)
+    setRows((current) =>
+      parseGroups(value).map((row) => {
+        const previous = current.find((item) => item.name === row.name)
+        return previous ? { ...row, id: previous.id } : row
+      })
+    )
     setSourceValue(value)
   }, [sourceValue, value])
 
@@ -558,6 +593,7 @@ export function SmartGroupsEditor({
     }
     const copy = structuredClone(source)
     copy.id = crypto.randomUUID()
+    copy.savedName = undefined
     copy.name = name
     copy.user_ids = []
     copy.routes = copy.routes.map((route) => ({
@@ -582,388 +618,490 @@ export function SmartGroupsEditor({
     )
   }
 
+  const persist = useMutation({
+    mutationFn: async (request: {
+      row: SmartGroupDraft
+      action: 'add' | 'remove' | 'delete'
+      userId?: number
+    }) => {
+      const response = await api.post<{
+        success: boolean
+        message?: string
+        data: { smart_groups: string; user_ids: number[] }
+      }>(
+        '/api/group/smart/mutate',
+        {
+          name: request.row.savedName,
+          action: request.action,
+          user_id: request.userId,
+          expected_value: savedValue,
+        },
+        { skipBusinessError: true }
+      )
+      if (!response.data.success) {
+        throw new Error(response.data.message || t('Failed to update setting'))
+      }
+      return response.data.data
+    },
+    onMutate: () => onBusyChange?.(true),
+    onSuccess: (result, request) => {
+      const next = rows.flatMap((row) => {
+        if (row.id !== request.row.id) return [row]
+        if (request.action === 'delete') return []
+        return [{ ...row, user_ids: result.user_ids }]
+      })
+      emit(next)
+      onPersisted?.(result.smart_groups)
+      if (request.action === 'delete') {
+        if (editingId === request.row.id) setEditingId(null)
+        setDeleteTarget(null)
+      }
+      toast.success(t('Saved successfully'))
+    },
+    onError: (error: Error) => toast.error(t(error.message)),
+    onSettled: () => onBusyChange?.(false),
+  })
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return
+    if (deleteTarget.savedName) {
+      persist.mutate({ row: deleteTarget, action: 'delete' })
+      return
+    }
+    emit(rows.filter((row) => row.id !== deleteTarget.id))
+    if (editingId === deleteTarget.id) setEditingId(null)
+    setDeleteTarget(null)
+  }
+
   return (
-    <Card className='rounded-md'>
-      <CardHeader className='bg-muted/20 border-b'>
-        <div className='flex flex-wrap items-start justify-between gap-3'>
-          <div>
-            <CardTitle>{t('Smart groups')}</CardTitle>
-            <CardDescription>
-              {t(
-                'Route requests to pricing groups using a request parameter. Smart groups do not have a multiplier.'
-              )}
-            </CardDescription>
-          </div>
-          <Button
-            type='button'
-            size='sm'
-            onClick={addGroup}
-            disabled={groupNames.length === 0}
-          >
-            <Plus className='mr-2 h-4 w-4' />
-            {t('Add smart group')}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className='space-y-3 pt-4'>
-        {rows.length === 0 && (
-          <p className='text-muted-foreground text-sm'>
-            {t('No smart groups configured.')}
-          </p>
-        )}
-        {groupNames.length === 0 && (
-          <p className='text-destructive text-sm'>
-            {t('Create a pricing group before configuring smart groups.')}
-          </p>
-        )}
-        {rows.length > 0 && (
-          <div className='space-y-2'>
-            <h3 className='text-sm font-medium'>
-              {t('Configured smart groups')}
-            </h3>
-            <div className='grid gap-3 md:grid-cols-2 xl:grid-cols-3'>
-              {orderedRows.map(({ row, index }) => (
-                <div
-                  key={row.id}
-                  className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-md border p-3'
-                >
-                  <div className='min-w-0'>
-                    <p className='text-sm font-medium break-words'>
-                      {row.name}
-                    </p>
-                    <p className='text-muted-foreground text-xs'>
-                      {row.description || row.parameter} ·{' '}
-                      {t('{{count}} routing rules', {
-                        count: row.routes.length,
-                      })}
-                    </p>
-                  </div>
-                  <div className='flex shrink-0 items-center gap-1'>
-                    <Button
-                      type='button'
-                      size='icon'
-                      variant='ghost'
-                      title={t('Copy smart group without assigned users')}
-                      aria-label={t('Copy smart group without assigned users')}
-                      onClick={() => copyGroup(row)}
-                    >
-                      <Copy className='size-4' />
-                    </Button>
-                    {canDelete && (
-                      <Button
-                        type='button'
-                        size='icon'
-                        variant='ghost'
-                        className='text-destructive hover:text-destructive'
-                        title={t('Delete smart group')}
-                        aria-label={t('Delete smart group')}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              t(
-                                'Delete this smart group? Existing API keys will no longer be able to use it.'
-                              )
-                            )
-                          ) {
-                            emit(rows.filter((item) => item.id !== row.id))
-                            if (editingId === row.id) setEditingId(null)
-                          }
-                        }}
-                      >
-                        <Trash2 className='size-4' />
-                      </Button>
-                    )}
-                    <Button
-                      type='button'
-                      size='sm'
-                      variant={editingId === row.id ? 'secondary' : 'outline'}
-                      onClick={() =>
-                        setEditingId(editingId === row.id ? null : row.id)
-                      }
-                    >
-                      <Pencil className='mr-2 h-4 w-4' />
-                      {editingId === row.id ? t('Editing') : t('Edit')}
-                    </Button>
-                  </div>
-                  {row.user_selectable ? (
-                    <div className='bg-muted/30 text-muted-foreground col-span-2 flex min-h-12 items-center gap-2 rounded-md border px-3 py-2 text-sm'>
-                      <Globe2 className='text-primary size-4 shrink-0' />
-                      <span className='text-foreground font-medium'>
-                        {t('Public group')}
-                      </span>
-                      <span>{t('Available to all users')}</span>
-                    </div>
-                  ) : (
-                    <SmartGroupUserAssignment
-                      userIds={row.user_ids}
-                      userDetails={userDetails}
-                      onAdd={(user) => {
-                        setUserDetails((current) => ({
-                          ...current,
-                          [user.id]: user,
-                        }))
-                        updateRow(index, {
-                          user_ids: [...new Set([...row.user_ids, user.id])],
-                        })
-                      }}
-                      onRemove={(userId) =>
-                        updateRow(index, {
-                          user_ids: row.user_ids.filter((id) => id !== userId),
-                        })
-                      }
-                    />
+    <>
+      <fieldset disabled={disabled || persist.isPending} className='min-w-0'>
+        <Card className='rounded-md'>
+          <CardHeader className='bg-muted/20 border-b'>
+            <div className='flex flex-wrap items-start justify-between gap-3'>
+              <div>
+                <CardTitle>{t('Smart groups')}</CardTitle>
+                <CardDescription>
+                  {t(
+                    'Route requests to pricing groups using a request parameter. Smart groups do not have a multiplier.'
                   )}
-                </div>
-              ))}
+                </CardDescription>
+              </div>
+              <Button
+                type='button'
+                size='sm'
+                onClick={addGroup}
+                disabled={groupNames.length === 0}
+              >
+                <Plus className='mr-2 h-4 w-4' />
+                {t('Add smart group')}
+              </Button>
             </div>
-          </div>
-        )}
-        {rows.map((row, index) => {
-          if (row.id !== editingId) return null
-          const badName =
-            !row.name.trim() ||
-            ['auto', 'default'].includes(row.name.trim()) ||
-            duplicateNames.includes(row.name.trim()) ||
-            groupNames.includes(row.name.trim())
-          const values = row.routes
-            .map((route) => route.value.trim())
-            .filter(Boolean)
-          return (
-            <div key={row.id} className='space-y-3 rounded-md border p-3'>
-              <div className='grid gap-3 md:grid-cols-3'>
-                <label className='space-y-1 text-sm'>
-                  <span>{t('Group name')}</span>
-                  <Input
-                    value={row.name}
-                    aria-invalid={badName}
-                    onChange={(event) =>
-                      updateRow(index, { name: event.target.value })
-                    }
-                  />
-                </label>
-                <label className='space-y-1 text-sm'>
-                  <span>{t('Description')}</span>
-                  <Input
-                    value={row.description}
-                    onChange={(event) =>
-                      updateRow(index, { description: event.target.value })
-                    }
-                  />
-                </label>
-                <label className='space-y-1 text-sm'>
-                  <span>{t('Request parameter')}</span>
-                  <Input
-                    value={row.parameter}
-                    placeholder='resolution'
-                    onChange={(event) =>
-                      updateRow(index, { parameter: event.target.value })
-                    }
-                  />
-                </label>
-              </div>
-              <div className='space-y-3 rounded-md border p-3'>
-                <div className='flex flex-wrap items-center justify-between gap-3'>
-                  <label className='flex items-start gap-3 text-sm'>
-                    <Checkbox
-                      checked={row.user_selectable}
-                      onCheckedChange={(checked) => {
-                        const userSelectable = checked === true
-                        updateRow(index, { user_selectable: userSelectable })
-                      }}
-                    />
-                    <span className='space-y-1'>
-                      <span className='block font-medium'>
-                        {t('User selectable')}
-                      </span>
-                      <span className='text-muted-foreground block text-xs'>
-                        {row.user_selectable
-                          ? t('All users can select this smart group.')
-                          : t(
-                              'Only assigned users can select this smart group.'
-                            )}
-                      </span>
-                    </span>
-                  </label>
-                </div>
-              </div>
+          </CardHeader>
+          <CardContent className='space-y-3 pt-4'>
+            {persist.isPending && (
+              <p role='status' className='text-primary text-xs'>
+                {t('Saving...')}
+              </p>
+            )}
+            {rows.length === 0 && (
+              <p className='text-muted-foreground text-sm'>
+                {t('No smart groups configured.')}
+              </p>
+            )}
+            {groupNames.length === 0 && (
+              <p className='text-destructive text-sm'>
+                {t('Create a pricing group before configuring smart groups.')}
+              </p>
+            )}
+            {rows.length > 0 && (
               <div className='space-y-2'>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='text-sm font-medium'>
-                    {t('Routing rules')}
-                  </span>
-                  <Button
-                    type='button'
-                    size='sm'
-                    variant='outline'
-                    onClick={() =>
-                      updateRow(index, {
-                        routes: [
-                          ...row.routes,
-                          {
-                            id: crypto.randomUUID(),
-                            value: '',
-                            group: groupNames[0] || '',
-                          },
-                        ],
-                      })
-                    }
-                  >
-                    <Plus className='mr-2 h-4 w-4' />
-                    {t('Add routing rule')}
-                  </Button>
+                <h3 className='text-sm font-medium'>
+                  {t('Configured smart groups')}
+                </h3>
+                <div className='grid gap-3 md:grid-cols-2 xl:grid-cols-3'>
+                  {orderedRows.map(({ row }) => (
+                    <div
+                      key={row.id}
+                      className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-md border p-3'
+                    >
+                      <div className='min-w-0'>
+                        <p className='text-sm font-medium break-words'>
+                          {row.name}
+                        </p>
+                        <p className='text-muted-foreground text-xs'>
+                          {row.description || row.parameter} ·{' '}
+                          {t('{{count}} routing rules', {
+                            count: row.routes.length,
+                          })}
+                        </p>
+                      </div>
+                      <div className='flex shrink-0 items-center gap-1'>
+                        <Button
+                          type='button'
+                          size='icon'
+                          variant='ghost'
+                          title={t('Copy smart group without assigned users')}
+                          aria-label={t(
+                            'Copy smart group without assigned users'
+                          )}
+                          onClick={() => copyGroup(row)}
+                        >
+                          <Copy className='size-4' />
+                        </Button>
+                        {canDelete && (
+                          <Button
+                            type='button'
+                            size='icon'
+                            variant='ghost'
+                            className='text-destructive hover:text-destructive'
+                            title={t('Delete smart group')}
+                            aria-label={t('Delete smart group')}
+                            onClick={() => setDeleteTarget(row)}
+                          >
+                            <Trash2 className='size-4' />
+                          </Button>
+                        )}
+                        <Button
+                          type='button'
+                          size='sm'
+                          variant={
+                            editingId === row.id ? 'secondary' : 'outline'
+                          }
+                          onClick={() =>
+                            setEditingId(editingId === row.id ? null : row.id)
+                          }
+                        >
+                          <Pencil className='mr-2 h-4 w-4' />
+                          {editingId === row.id ? t('Editing') : t('Edit')}
+                        </Button>
+                      </div>
+                      {row.user_selectable ? (
+                        <div className='bg-muted/30 text-muted-foreground col-span-2 flex min-h-12 items-center gap-2 rounded-md border px-3 py-2 text-sm'>
+                          <Globe2 className='text-primary size-4 shrink-0' />
+                          <span className='text-foreground font-medium'>
+                            {t('Public group')}
+                          </span>
+                          <span>{t('Available to all users')}</span>
+                        </div>
+                      ) : (
+                        <>
+                          {(!row.savedName ||
+                            savedGroups[row.savedName]?.user_selectable !==
+                              false) && (
+                            <p className='text-muted-foreground col-span-2 text-xs'>
+                              {t('Save the smart group before managing users.')}
+                            </p>
+                          )}
+                          <fieldset
+                            disabled={
+                              !row.savedName ||
+                              savedGroups[row.savedName]?.user_selectable !==
+                                false
+                            }
+                            className='col-span-2 min-w-0'
+                          >
+                            <SmartGroupUserAssignment
+                              userIds={row.user_ids}
+                              userDetails={userDetails}
+                              onAdd={(user) => {
+                                setUserDetails((current) => ({
+                                  ...current,
+                                  [user.id]: user,
+                                }))
+                                persist.mutate({
+                                  row,
+                                  action: 'add',
+                                  userId: user.id,
+                                })
+                              }}
+                              onRemove={(userId) =>
+                                persist.mutate({
+                                  row,
+                                  action: 'remove',
+                                  userId,
+                                })
+                              }
+                            />
+                          </fieldset>
+                        </>
+                      )}
+                    </div>
+                  ))}
                 </div>
-                {row.routes.map((route) => (
-                  <div
-                    key={route.id}
-                    className='grid gap-2 rounded-md border p-3 md:grid-cols-[minmax(0,1fr)_minmax(14rem,0.8fr)_2.5rem] md:items-end'
-                  >
+              </div>
+            )}
+            {rows.map((row, index) => {
+              if (row.id !== editingId) return null
+              const badName =
+                !row.name.trim() ||
+                ['auto', 'default'].includes(row.name.trim()) ||
+                duplicateNames.includes(row.name.trim()) ||
+                groupNames.includes(row.name.trim())
+              const values = row.routes
+                .map((route) => route.value.trim())
+                .filter(Boolean)
+              return (
+                <div key={row.id} className='space-y-3 rounded-md border p-3'>
+                  <div className='grid gap-3 md:grid-cols-3'>
                     <label className='space-y-1 text-sm'>
-                      <span>{t('Parameter value')}</span>
+                      <span>{t('Group name')}</span>
                       <Input
-                        value={route.value}
-                        aria-invalid={
-                          !route.value.trim() ||
-                          values.filter((item) => item === route.value.trim())
-                            .length > 1
-                        }
-                        placeholder={t('Enter a value, for example 720p')}
+                        value={row.name}
+                        aria-invalid={badName}
                         onChange={(event) =>
-                          updateRow(index, {
-                            routes: row.routes.map((item) =>
-                              item.id === route.id
-                                ? { ...item, value: event.target.value }
-                                : item
-                            ),
-                          })
+                          updateRow(index, { name: event.target.value })
                         }
                       />
                     </label>
-                    <SmartGroupTargetEditor
-                      group={route.group}
-                      presence={route.presence}
-                      groupNames={groupNames}
-                      onChange={(group, presence) =>
-                        updateRow(index, {
-                          routes: row.routes.map((item) =>
-                            item.id === route.id
-                              ? { ...item, group, presence }
-                              : item
-                          ),
-                        })
-                      }
-                    />
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='icon'
-                      aria-label={t('Delete')}
-                      onClick={() =>
-                        updateRow(index, {
-                          routes: row.routes.filter(
-                            (item) => item.id !== route.id
-                          ),
-                        })
-                      }
-                    >
-                      <Trash2 className='h-4 w-4' />
-                    </Button>
+                    <label className='space-y-1 text-sm'>
+                      <span>{t('Description')}</span>
+                      <Input
+                        value={row.description}
+                        onChange={(event) =>
+                          updateRow(index, { description: event.target.value })
+                        }
+                      />
+                    </label>
+                    <label className='space-y-1 text-sm'>
+                      <span>{t('Request parameter')}</span>
+                      <Input
+                        value={row.parameter}
+                        placeholder='resolution'
+                        onChange={(event) =>
+                          updateRow(index, { parameter: event.target.value })
+                        }
+                      />
+                    </label>
                   </div>
-                ))}
-                <p className='text-muted-foreground text-xs'>
-                  {t(
-                    'Unmatched or missing parameter values use the default pricing group.'
-                  )}
-                </p>
-              </div>
-              <div className='grid gap-3 md:grid-cols-[minmax(12rem,1fr)_auto] md:items-end'>
-                <div>
-                  <p className='mb-1 text-sm font-medium'>
-                    {t('Default pricing group')}
-                  </p>
-                  <SmartGroupTargetEditor
-                    group={row.default_group}
-                    presence={row.default_presence}
-                    groupNames={groupNames}
-                    onChange={(defaultGroup, defaultPresence) =>
-                      updateRow(index, {
-                        default_group: defaultGroup,
-                        default_presence: defaultPresence,
-                      })
-                    }
-                  />
+                  <div className='space-y-3 rounded-md border p-3'>
+                    <div className='flex flex-wrap items-center justify-between gap-3'>
+                      <label className='flex items-start gap-3 text-sm'>
+                        <Checkbox
+                          checked={row.user_selectable}
+                          onCheckedChange={(checked) => {
+                            const userSelectable = checked === true
+                            updateRow(index, {
+                              user_selectable: userSelectable,
+                            })
+                          }}
+                        />
+                        <span className='space-y-1'>
+                          <span className='block font-medium'>
+                            {t('User selectable')}
+                          </span>
+                          <span className='text-muted-foreground block text-xs'>
+                            {row.user_selectable
+                              ? t('All users can select this smart group.')
+                              : t(
+                                  'Only assigned users can select this smart group.'
+                                )}
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                  <div className='space-y-2'>
+                    <div className='flex items-center justify-between gap-2'>
+                      <span className='text-sm font-medium'>
+                        {t('Routing rules')}
+                      </span>
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant='outline'
+                        onClick={() =>
+                          updateRow(index, {
+                            routes: [
+                              ...row.routes,
+                              {
+                                id: crypto.randomUUID(),
+                                value: '',
+                                group: groupNames[0] || '',
+                              },
+                            ],
+                          })
+                        }
+                      >
+                        <Plus className='mr-2 h-4 w-4' />
+                        {t('Add routing rule')}
+                      </Button>
+                    </div>
+                    {row.routes.map((route) => (
+                      <div
+                        key={route.id}
+                        className='grid gap-2 rounded-md border p-3 md:grid-cols-[minmax(0,1fr)_minmax(14rem,0.8fr)_2.5rem] md:items-end'
+                      >
+                        <label className='space-y-1 text-sm'>
+                          <span>{t('Parameter value')}</span>
+                          <Input
+                            value={route.value}
+                            aria-invalid={
+                              !route.value.trim() ||
+                              values.filter(
+                                (item) => item === route.value.trim()
+                              ).length > 1
+                            }
+                            placeholder={t('Enter a value, for example 720p')}
+                            onChange={(event) =>
+                              updateRow(index, {
+                                routes: row.routes.map((item) =>
+                                  item.id === route.id
+                                    ? { ...item, value: event.target.value }
+                                    : item
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                        <SmartGroupTargetEditor
+                          group={route.group}
+                          presence={route.presence}
+                          groupNames={groupNames}
+                          onChange={(group, presence) =>
+                            updateRow(index, {
+                              routes: row.routes.map((item) =>
+                                item.id === route.id
+                                  ? { ...item, group, presence }
+                                  : item
+                              ),
+                            })
+                          }
+                        />
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='icon'
+                          aria-label={t('Delete')}
+                          onClick={() =>
+                            updateRow(index, {
+                              routes: row.routes.filter(
+                                (item) => item.id !== route.id
+                              ),
+                            })
+                          }
+                        >
+                          <Trash2 className='h-4 w-4' />
+                        </Button>
+                      </div>
+                    ))}
+                    <p className='text-muted-foreground text-xs'>
+                      {t(
+                        'Unmatched or missing parameter values use the default pricing group.'
+                      )}
+                    </p>
+                  </div>
+                  <div className='grid gap-3 md:grid-cols-[minmax(12rem,1fr)_auto] md:items-end'>
+                    <div>
+                      <p className='mb-1 text-sm font-medium'>
+                        {t('Default pricing group')}
+                      </p>
+                      <SmartGroupTargetEditor
+                        group={row.default_group}
+                        presence={row.default_presence}
+                        groupNames={groupNames}
+                        onChange={(defaultGroup, defaultPresence) =>
+                          updateRow(index, {
+                            default_group: defaultGroup,
+                            default_presence: defaultPresence,
+                          })
+                        }
+                      />
+                    </div>
+                    {canDelete && (
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon'
+                        aria-label={t('Delete')}
+                        onClick={() => setDeleteTarget(row)}
+                      >
+                        <Trash2 className='h-4 w-4' />
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon'
-                  aria-label={t('Delete')}
-                  onClick={() => {
-                    emit(rows.filter((_, rowIndex) => rowIndex !== index))
-                    setEditingId(null)
-                  }}
-                >
-                  <Trash2 className='h-4 w-4' />
-                </Button>
-              </div>
-            </div>
-          )
-        })}
-        {mixedGroupChanges && (
-          <p className='text-destructive text-sm'>
-            {t(
-              'Save smart group renames or deletions separately from additions or copies to preserve API key bindings.'
+              )
+            })}
+            {mixedGroupChanges && (
+              <p className='text-destructive text-sm'>
+                {t(
+                  'Save smart group renames or deletions separately from additions or copies to preserve API key bindings.'
+                )}
+              </p>
             )}
-          </p>
-        )}
-        {(duplicateNames.length > 0 ||
-          rows.some(
-            (row) =>
-              groupNames.includes(row.name.trim()) ||
-              ['auto', 'default'].includes(row.name.trim())
-          )) && (
-          <p className='text-destructive text-sm'>
-            {t(
-              'Smart group names must be unique and cannot match a pricing group.'
+            {(duplicateNames.length > 0 ||
+              rows.some(
+                (row) =>
+                  groupNames.includes(row.name.trim()) ||
+                  ['auto', 'default'].includes(row.name.trim())
+              )) && (
+              <p className='text-destructive text-sm'>
+                {t(
+                  'Smart group names must be unique and cannot match a pricing group.'
+                )}
+              </p>
             )}
-          </p>
-        )}
-        {rows.some(
-          (row) =>
-            row.routes.some((route) => !route.value.trim()) ||
-            new Set(
-              row.routes.map((route) => route.value.trim()).filter(Boolean)
-            ).size !==
-              row.routes.map((route) => route.value.trim()).filter(Boolean)
-                .length
-        ) && (
-          <p className='text-destructive text-sm'>
-            {t(
-              'Routing parameter values must not be empty or duplicated within a smart group.'
+            {rows.some(
+              (row) =>
+                row.routes.some((route) => !route.value.trim()) ||
+                new Set(
+                  row.routes.map((route) => route.value.trim()).filter(Boolean)
+                ).size !==
+                  row.routes.map((route) => route.value.trim()).filter(Boolean)
+                    .length
+            ) && (
+              <p className='text-destructive text-sm'>
+                {t(
+                  'Routing parameter values must not be empty or duplicated within a smart group.'
+                )}
+              </p>
             )}
-          </p>
-        )}
-        {rows.some(
-          (row) =>
-            row.routes.some((route) =>
-              route.presence
-                ? !isValidParameterPath(route.presence.parameter) ||
-                  !groupNames.includes(route.presence.present_group) ||
-                  !groupNames.includes(route.presence.absent_group)
-                : !groupNames.includes(route.group)
-            ) ||
-            (row.default_presence
-              ? !isValidParameterPath(row.default_presence.parameter) ||
-                !groupNames.includes(row.default_presence.present_group) ||
-                !groupNames.includes(row.default_presence.absent_group)
-              : !groupNames.includes(row.default_group))
-        ) && (
-          <p className='text-destructive text-sm'>
-            {t(
-              'Every route and default must target an existing pricing group.'
+            {rows.some(
+              (row) =>
+                row.routes.some((route) =>
+                  route.presence
+                    ? !isValidParameterPath(route.presence.parameter) ||
+                      !groupNames.includes(route.presence.present_group) ||
+                      !groupNames.includes(route.presence.absent_group)
+                    : !groupNames.includes(route.group)
+                ) ||
+                (row.default_presence
+                  ? !isValidParameterPath(row.default_presence.parameter) ||
+                    !groupNames.includes(row.default_presence.present_group) ||
+                    !groupNames.includes(row.default_presence.absent_group)
+                  : !groupNames.includes(row.default_group))
+            ) && (
+              <p className='text-destructive text-sm'>
+                {t(
+                  'Every route and default must target an existing pricing group.'
+                )}
+              </p>
             )}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+          </CardContent>
+        </Card>
+      </fieldset>
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !persist.isPending) setDeleteTarget(null)
+        }}
+        title={t('Delete smart group')}
+        desc={
+          <>
+            <p className='mb-2 font-medium'>{deleteTarget?.name}</p>
+            <p>
+              {t(
+                'Delete this smart group? Existing API keys will no longer be able to use it.'
+              )}
+            </p>
+          </>
+        }
+        destructive
+        confirmText={t('Delete')}
+        isLoading={persist.isPending}
+        handleConfirm={confirmDelete}
+      />
+    </>
   )
 }

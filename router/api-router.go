@@ -575,6 +575,7 @@ func SetApiRouter(router *gin.Engine) {
 			groupRoute.GET("/", controller.GetGroups)
 			groupRoute.GET("/smart/settings", middleware.RequirePermission(authz.SmartGroupManage), controller.GetSmartGroupSettings)
 			groupRoute.PUT("/smart/settings", middleware.RequirePermission(authz.SmartGroupManage), controller.UpdateSmartGroupSettings)
+			groupRoute.POST("/smart/mutate", middleware.RequirePermission(authz.SmartGroupManage), controller.MutateSmartGroup)
 			groupRoute.GET("/smart/users", middleware.RequirePermission(authz.SmartGroupManage), controller.SearchSmartGroupUsers)
 			groupRoute.POST("/rename", controller.RenameGroup)
 			groupRoute.POST("/delete", controller.DeleteGroup)

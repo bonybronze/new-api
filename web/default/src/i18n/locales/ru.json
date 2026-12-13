@@ -6,6 +6,9 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Save the smart group before managing users.": "Сохраните умную группу перед управлением пользователями.",
+    "Smart group settings changed. Reload before saving.": "Настройки умных групп изменились. Обновите страницу перед сохранением.",
+    "Smart group not found. Save the group first.": "Умная группа не найдена. Сначала сохраните группу.",
     "Cache create (12h) price": "Цена записи кеша (12 ч)",
     "Cache Write (12h)": "Запись кеша (12 ч)",
     "Group ratio scope": "Group ratio scope",

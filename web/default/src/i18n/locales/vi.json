@@ -6,6 +6,9 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Save the smart group before managing users.": "Lưu nhóm thông minh trước khi quản lý người dùng.",
+    "Smart group settings changed. Reload before saving.": "Cấu hình nhóm thông minh đã thay đổi. Tải lại trang trước khi lưu.",
+    "Smart group not found. Save the group first.": "Không tìm thấy nhóm thông minh. Vui lòng lưu nhóm trước.",
     "Cache create (12h) price": "Giá ghi bộ nhớ đệm (12 giờ)",
     "Cache Write (12h)": "Ghi bộ nhớ đệm (12 giờ)",
     "Group ratio scope": "Group ratio scope",

@@ -328,6 +328,12 @@ func SaveSmartGroupsWithDeletion(raw string) error {
 }
 
 func saveSmartGroups(raw string, allowDeletion bool) error {
+	return SaveSmartGroupSettings(raw, allowDeletion, nil, 0)
+}
+
+// SaveSmartGroupSettings rejects stale editors before changing permissions or keys.
+// userID limits permission synchronization for a membership-only change.
+func SaveSmartGroupSettings(raw string, allowDeletion bool, expected *string, userID int) error {
 	if err := ValidateSmartGroups(raw); err != nil {
 		return err
 	}
@@ -335,8 +341,38 @@ func saveSmartGroups(raw string, allowDeletion bool) error {
 	if err := common.UnmarshalJsonStr(raw, &newGroups); err != nil {
 		return err
 	}
-	oldGroups := GetSmartGroups()
+	var stored Option
+	err := DB.Where(commonKeyCol+" = ?", SmartGroupsOption).First(&stored).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	oldGroups := SmartGroupMap{}
+	if stored.Value != "" {
+		if err := common.UnmarshalJsonStr(stored.Value, &oldGroups); err != nil {
+			return err
+		}
+	}
+	if expected != nil {
+		var base SmartGroupMap
+		if err := common.UnmarshalJsonStr(*expected, &base); err != nil {
+			return err
+		}
+		baseJSON, err := common.Marshal(base)
+		if err != nil {
+			return err
+		}
+		currentJSON, err := common.Marshal(oldGroups)
+		if err != nil {
+			return err
+		}
+		if string(baseJSON) != string(currentJSON) {
+			return errors.New("Smart group settings changed. Reload before saving.")
+		}
+	}
 	removed, added := groupNameDiff(oldGroups, newGroups)
+	if len(removed) > 0 && !(len(removed) == 1 && len(added) == 1) && !allowDeletion {
+		return errors.New("root permission required to delete smart groups")
+	}
 	if len(removed) > 0 && len(added) > 0 && (len(removed) != 1 || len(added) != 1) {
 		return errors.New("rename one smart group at a time")
 	}
@@ -346,7 +382,24 @@ func saveSmartGroups(raw string, allowDeletion bool) error {
 			return err
 		}
 	}
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	err = DB.Transaction(func(tx *gorm.DB) error {
+		option := Option{Key: SmartGroupsOption}
+		if err := tx.FirstOrCreate(&option, Option{Key: SmartGroupsOption}).Error; err != nil {
+			return err
+		}
+		// Compare-and-swap protects against concurrent writers on every database.
+		if option.Value != stored.Value {
+			return errors.New("Smart group settings changed. Reload before saving.")
+		}
+		if option.Value != raw {
+			result := tx.Model(&Option{}).Where(commonKeyCol+" = ? AND value = ?", SmartGroupsOption, stored.Value).Update("value", raw)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected != 1 {
+				return errors.New("Smart group settings changed. Reload before saving.")
+			}
+		}
 		if len(removed) == 1 && len(added) == 1 {
 			oldName := removed[0]
 			newName := added[0]
@@ -376,19 +429,19 @@ func saveSmartGroups(raw string, allowDeletion bool) error {
 		if err := syncGroupIdentifiers(tx, GroupIdentifierSmart, smartGroupNames(newGroups)); err != nil {
 			return err
 		}
-		if err := syncSmartGroupUserPermissions(tx, newGroups); err != nil {
+		if err := syncSmartGroupUserPermissions(tx, newGroups, userID); err != nil {
 			return err
 		}
-		option := Option{Key: SmartGroupsOption}
-		if err := tx.FirstOrCreate(&option, Option{Key: SmartGroupsOption}).Error; err != nil {
-			return err
-		}
-		return tx.Model(&Option{}).Where(commonKeyCol+" = ?", SmartGroupsOption).Update("value", raw).Error
+		return nil
 	})
 	if err == nil {
 		loadOptionsFromDatabase()
 		var userIDs []int
-		if err := DB.Model(&User{}).Distinct("id").Pluck("id", &userIDs).Error; err == nil {
+		query := DB.Model(&User{})
+		if userID > 0 {
+			query = query.Where("id = ?", userID)
+		}
+		if err := query.Distinct("id").Pluck("id", &userIDs).Error; err == nil {
 			for _, userID := range userIDs {
 				_ = InvalidateUserCache(userID)
 			}
@@ -430,19 +483,27 @@ func ResyncSmartGroupUserPermissions() error {
 // Smart-group-derived access is stored separately from manually granted
 // authorized_groups so removing a smart-group assignment cannot revoke a
 // permission granted independently by an administrator.
-func syncSmartGroupUserPermissions(tx *gorm.DB, groups SmartGroupMap) error {
+func syncSmartGroupUserPermissions(tx *gorm.DB, groups SmartGroupMap, onlyUserID ...int) error {
 	users := smartGroupPricingGroupsByUser(groups, setting.GetUserUsableGroupsCopy(), setting.GetAuthorizationRequiredGroupsCopy())
 	var rows []User
-	if err := tx.Select("id", "setting").Find(&rows).Error; err != nil {
+	query := tx.Select("id", "setting")
+	if len(onlyUserID) > 0 && onlyUserID[0] > 0 {
+		query = query.Where("id = ?", onlyUserID[0])
+	}
+	if err := query.Find(&rows).Error; err != nil {
 		return err
 	}
 	for _, user := range rows {
 		want := users[user.Id]
 		userSetting := user.GetSetting()
-		if equalStringSlices(userSetting.SmartGroupPricingGroups, want) { continue }
+		if equalStringSlices(userSetting.SmartGroupPricingGroups, want) {
+			continue
+		}
 		userSetting.SmartGroupPricingGroups = want
 		raw, err := common.Marshal(userSetting)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		if err = tx.Model(&User{}).Where("id = ?", user.Id).Update("setting", string(raw)).Error; err != nil {
 			return err
 		}

@@ -23,6 +23,7 @@ export function SmartGroupsPage() {
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<string | null>(null)
   const [isInvalid, setIsInvalid] = useState(true)
+  const [isUpdatingUsers, setIsUpdatingUsers] = useState(false)
   const isRoot = useAuthStore((state) => state.auth.user?.role === 100)
   const settings = useQuery({
     queryKey: ['smart-group-settings'],
@@ -30,37 +31,54 @@ export function SmartGroupsPage() {
       (await api.get<SmartGroupSettingsResponse>('/api/group/smart/settings'))
         .data,
     staleTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 
   useEffect(() => {
-    if (settings.data?.data?.smart_groups !== undefined) {
-      setDraft(settings.data.data.smart_groups)
+    const raw = settings.data?.data?.smart_groups
+    if (raw !== undefined) {
+      setDraft((current) => current ?? raw)
     }
   }, [settings.data?.data?.smart_groups])
 
   const save = useMutation({
-    mutationFn: async (value: string) =>
+    mutationFn: async (request: { value: string; expected: string }) =>
       (
-        await api.put<SmartGroupSettingsResponse>('/api/group/smart/settings', {
-          value,
-          allow_deletions: isRoot,
-        })
+        await api.put<SmartGroupSettingsResponse>(
+          '/api/group/smart/settings',
+          {
+            value: request.value,
+            expected_value: request.expected,
+            allow_deletions: isRoot,
+          },
+          { skipBusinessError: true }
+        )
       ).data,
-    onSuccess: async (response) => {
+    onSuccess: async (response, request) => {
       if (!response.success) {
-        toast.error(response.message || t('Failed to update setting'))
+        toast.error(t(response.message || 'Failed to update setting'))
         return
       }
       toast.success(t('Smart groups saved successfully'))
+      queryClient.setQueryData<SmartGroupSettingsResponse>(
+        ['smart-group-settings'],
+        (current) =>
+          current?.data
+            ? {
+                ...current,
+                data: { ...current.data, smart_groups: request.value },
+              }
+            : current
+      )
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['smart-group-settings'] }),
         queryClient.invalidateQueries({ queryKey: ['system-options'] }),
         queryClient.invalidateQueries({ queryKey: ['groups'] }),
         queryClient.invalidateQueries({ queryKey: ['user-groups'] }),
       ])
     },
     onError: (error: Error) => {
-      toast.error(error.message || t('Failed to update setting'))
+      toast.error(t(error.message || 'Failed to update setting'))
     },
   })
 
@@ -87,6 +105,20 @@ export function SmartGroupsPage() {
         savedValue={settings.data?.data?.smart_groups ?? '{}'}
         groupNames={groupNames}
         canDelete={isRoot}
+        disabled={save.isPending}
+        onBusyChange={setIsUpdatingUsers}
+        onPersisted={(raw) => {
+          queryClient.setQueryData<SmartGroupSettingsResponse>(
+            ['smart-group-settings'],
+            (current) =>
+              current?.data
+                ? { ...current, data: { ...current.data, smart_groups: raw } }
+                : current
+          )
+          void queryClient.invalidateQueries({ queryKey: ['user-groups'] })
+          void queryClient.invalidateQueries({ queryKey: ['groups'] })
+          void queryClient.invalidateQueries({ queryKey: ['system-options'] })
+        }}
         onChange={setDraft}
         onInvalidChange={setIsInvalid}
       />
@@ -101,8 +133,13 @@ export function SmartGroupsPage() {
           <Button
             type='button'
             size='sm'
-            onClick={() => save.mutate(value)}
-            disabled={save.isPending || isInvalid}
+            onClick={() =>
+              save.mutate({
+                value,
+                expected: settings.data?.data?.smart_groups ?? '{}',
+              })
+            }
+            disabled={save.isPending || isUpdatingUsers || isInvalid}
           >
             {save.isPending ? t('Saving...') : t('Save smart groups')}
           </Button>

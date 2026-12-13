@@ -6,6 +6,9 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Save the smart group before managing users.": "Save the smart group before managing users.",
+    "Smart group settings changed. Reload before saving.": "Smart group settings changed. Reload before saving.",
+    "Smart group not found. Save the group first.": "Smart group not found. Save the group first.",
     "Cache create (12h) price": "Cache create (12h) price",
     "Cache Write (12h)": "Cache Write (12h)",
     "Group ratio scope": "Group ratio scope",

@@ -6,6 +6,9 @@
   "Example: Server maintenance, please try again later.": "例如：服务器网络升级，停机维护30分钟",
   "Failed to update channel pause state": "更新渠道暂停状态失败",
   "translation": {
+    "Save the smart group before managing users.": "请先保存智能分组，再管理用户。",
+    "Smart group settings changed. Reload before saving.": "智能分组配置已被其他操作更新，请刷新后再保存。",
+    "Smart group not found. Save the group first.": "智能分组不存在，请先保存该分组。",
     "Cache create (12h) price": "12 小时缓存写入价格",
     "Cache Write (12h)": "缓存写入（12 小时）",
     "Group ratio scope": "分组倍率适用范围",
