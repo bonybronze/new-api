@@ -874,7 +874,8 @@ function VisualEditor({ visualConfig, onChange }: VisualEditorProps) {
               !config.tiers.some(
                 (tier) =>
                   Number(tier.cache_create_unit_cost) > 0 ||
-                  Number(tier.cache_create_1h_unit_cost) > 0
+                  Number(tier.cache_create_1h_unit_cost) > 0 ||
+                  Number(tier.cache_create_12h_unit_cost) > 0
               )
             }
             onCheckedChange={(checked) =>
@@ -937,7 +938,7 @@ function RawExprEditor({ exprString, onChange }: RawExprEditorProps) {
         <AlertDescription className='space-y-1 text-xs'>
           <div>
             {t('Variables')}: <code>len</code>, <code>p</code>, <code>c</code>,{' '}
-            <code>cr</code>, <code>cc</code>, <code>cc1h</code>,{' '}
+            <code>cr</code>, <code>cc</code>, <code>cc1h</code>, <code>cc12h</code>,{' '}
             <code>img</code>, <code>img_o</code>, <code>ai</code>,{' '}
             <code>ao</code>
           </div>
@@ -1415,6 +1416,7 @@ function CostEstimator({ effectiveExpr }: EstimatorProps) {
     cacheReadTokens: 0,
     cacheCreateTokens: 0,
     cacheCreate1hTokens: 0,
+    cacheCreate12hTokens: 0,
     imageTokens: 0,
     imageOutputTokens: 0,
     audioInputTokens: 0,
@@ -1535,6 +1537,7 @@ Input side:
 - len — total input context length (for condition checks). Not affected by auto-exclusion; always reflects the full input length. Use in tier conditions
 - cr — cache-hit (read) token count
 - cc — cache-create token count (5-min TTL)
+- cc12h - OpenAI 12-hour cache-write tokens (explicit opt-in)
 - cc1h — cache-create token count (1-hour TTL, Claude-specific)
 - img — image input token count
 - ai — audio input token count

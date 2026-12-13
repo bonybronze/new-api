@@ -6,6 +6,8 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Cache create (12h) price": "キャッシュ作成価格（12時間）",
+    "Cache Write (12h)": "キャッシュ書き込み（12時間）",
     "Group ratio scope": "Group ratio scope",
     "Apply group ratio to cache reads": "Apply group ratio to cache reads",
     "Apply group ratio to cache writes": "Apply group ratio to cache writes",

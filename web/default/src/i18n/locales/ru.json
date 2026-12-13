@@ -6,6 +6,8 @@
   "Example: Server maintenance, please try again later.": "Example: Server maintenance, please try again later.",
   "Failed to update channel pause state": "Failed to update channel pause state",
   "translation": {
+    "Cache create (12h) price": "Цена записи кеша (12 ч)",
+    "Cache Write (12h)": "Запись кеша (12 ч)",
     "Group ratio scope": "Group ratio scope",
     "Apply group ratio to cache reads": "Apply group ratio to cache reads",
     "Apply group ratio to cache writes": "Apply group ratio to cache writes",

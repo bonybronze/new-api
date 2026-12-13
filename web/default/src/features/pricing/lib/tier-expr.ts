@@ -41,6 +41,7 @@ export type VisualTier = {
   cache_read_unit_cost?: number
   cache_create_unit_cost?: number
   cache_create_1h_unit_cost?: number
+  cache_create_12h_unit_cost?: number
   image_unit_cost?: number
   image_output_unit_cost?: number
   audio_input_unit_cost?: number
@@ -132,7 +133,7 @@ function buildTierBodyExpr(tier: VisualTier, config: VisualConfig): string {
     const exemptRead =
       cv.exprVar === 'cr' && config.cacheReadGroupRatio === false
     const exemptWrite =
-      ['cc', 'cc1h'].includes(cv.exprVar) &&
+      ['cc', 'cc1h', 'cc12h'].includes(cv.exprVar) &&
       config.cacheWriteGroupRatio === false
     const target = exemptRead || exemptWrite ? exemptParts : parts
     target.push(`${cv.exprVar} * ${v}`)
@@ -203,8 +204,8 @@ export function tryParseVisualConfig(
         cacheReadGroupRatio:
           !/\bcr\s*\*/.test(exprStr) || /\bcr\s*\*/.test(groups[0][1]),
         cacheWriteGroupRatio:
-          !/\bcc(?:1h)?\s*\*/.test(exprStr) ||
-          /\bcc(?:1h)?\s*\*/.test(groups[0][1]),
+          !/\bcc(?:1h|12h)?\s*\*/.test(exprStr) ||
+          /\bcc(?:1h|12h)?\s*\*/.test(groups[0][1]),
         tiers: parsedTiers.map((tier) => {
           const values: Partial<VisualTier> = {
             label: tier.label,
@@ -316,6 +317,7 @@ const ESTIMATOR_VARS = [
   { var: 'cr', stateKey: 'cacheReadTokens' },
   { var: 'cc', stateKey: 'cacheCreateTokens' },
   { var: 'cc1h', stateKey: 'cacheCreate1hTokens' },
+  { var: 'cc12h', stateKey: 'cacheCreate12hTokens' },
   { var: 'img', stateKey: 'imageTokens' },
   { var: 'img_o', stateKey: 'imageOutputTokens' },
   { var: 'ai', stateKey: 'audioInputTokens' },
@@ -352,7 +354,7 @@ export function evalExprLocally(
     const cacheCreateTokens = extraTokenValues.cacheCreateTokens || 0
     const cacheCreate1hTokens = extraTokenValues.cacheCreate1hTokens || 0
     const len =
-      promptTokens + cacheReadTokens + cacheCreateTokens + cacheCreate1hTokens
+      promptTokens + cacheReadTokens + cacheCreateTokens + cacheCreate1hTokens + (extraTokenValues.cacheCreate12hTokens || 0)
     const env: Record<string, unknown> = {
       p: promptTokens,
       c: completionTokens,

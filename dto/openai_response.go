@@ -253,11 +253,49 @@ type OpenAIVideoResponse struct {
 }
 
 type InputTokenDetails struct {
-	CachedTokens         int `json:"cached_tokens"`
-	CachedCreationTokens int `json:"cached_creation_tokens,omitempty"`
-	TextTokens           int `json:"text_tokens"`
-	AudioTokens          int `json:"audio_tokens"`
-	ImageTokens          int `json:"image_tokens"`
+	CacheWriteTokens         int                     `json:"cache_write_tokens,omitempty"`
+	CacheCreationInputTokens int                     `json:"cache_creation_input_tokens,omitempty"`
+	CacheWriteTokensDetails  *CacheWriteTokenDetails `json:"cache_write_tokens_details,omitempty"`
+	CachedTokens             int                     `json:"cached_tokens"`
+	CachedCreationTokens     int                     `json:"cached_creation_tokens,omitempty"`
+	TextTokens               int                     `json:"text_tokens"`
+	AudioTokens              int                     `json:"audio_tokens"`
+	ImageTokens              int                     `json:"image_tokens"`
+}
+
+// CacheWriteTokenDetails splits OpenAI cache writes by lifetime.
+type CacheWriteTokenDetails struct {
+	TTL30mTokens int `json:"ttl_30m_tokens"`
+	TTL12hTokens int `json:"ttl_12h_tokens"`
+}
+
+// CacheCreationTokensTotal avoids counting equivalent upstream fields twice.
+func (d InputTokenDetails) CacheCreationTokensTotal() int {
+	total := d.CachedCreationTokens
+	if d.CacheWriteTokens > total {
+		total = d.CacheWriteTokens
+	}
+	if d.CacheCreationInputTokens > total {
+		total = d.CacheCreationInputTokens
+	}
+	if total < 0 {
+		return 0
+	}
+	return total
+}
+
+func (d InputTokenDetails) CacheWrite12hTokens() int {
+	if d.CacheWriteTokensDetails == nil {
+		return 0
+	}
+	count := d.CacheWriteTokensDetails.TTL12hTokens
+	if count < 0 {
+		return 0
+	}
+	if total := d.CacheCreationTokensTotal(); count > total {
+		return total
+	}
+	return count
 }
 
 type OutputTokenDetails struct {

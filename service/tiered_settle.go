@@ -24,6 +24,7 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 	cr := float64(usage.PromptTokensDetails.CachedTokens)
 	cc5m := float64(usage.PromptTokensDetails.CachedCreationTokens)
 	cc1h := float64(0)
+	cc12h := float64(0)
 
 	if usage.UsageSemantic == "anthropic" {
 		cc1h = float64(usage.ClaudeCacheCreation1hTokens)
@@ -44,6 +45,14 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 	}
 
 	if !isClaudeUsageSemantic {
+		// Only expressions explicitly opting into cc12h use the new OpenAI
+		// write fields and TTL normalization. Legacy expressions retain their
+		// existing cache-write and Claude behavior (no implicit 2x fallback).
+		if usedVars["cc12h"] {
+			cc12h = float64(usage.PromptTokensDetails.CacheWrite12hTokens())
+			cc5m = float64(usage.PromptTokensDetails.CacheCreationTokensTotal()) - cc12h
+			p -= cc12h
+		}
 		if usedVars["cr"] {
 			p -= cr
 		}
@@ -75,16 +84,17 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 	}
 
 	return billingexpr.TokenParams{
-		P:    p,
-		C:    c,
-		Len:  inputLen,
-		CR:   cr,
-		CC:   cc5m,
-		CC1h: cc1h,
-		Img:  img,
-		ImgO: imgO,
-		AI:   ai,
-		AO:   ao,
+		P:     p,
+		C:     c,
+		Len:   inputLen,
+		CR:    cr,
+		CC:    cc5m,
+		CC1h:  cc1h,
+		CC12h: cc12h,
+		Img:   img,
+		ImgO:  imgO,
+		AI:    ai,
+		AO:    ao,
 	}
 }
 
@@ -112,5 +122,6 @@ func TryTieredSettle(relayInfo *relaycommon.RelayInfo, params billingexpr.TokenP
 		return true, quota, nil
 	}
 
+	tr.BillingTokens = &params
 	return true, tr.ActualQuotaAfterGroup, &tr
 }

@@ -6,6 +6,8 @@
   "Example: Server maintenance, please try again later.": "例如：服务器网络升级，停机维护30分钟",
   "Failed to update channel pause state": "更新渠道暂停状态失败",
   "translation": {
+    "Cache create (12h) price": "12 小时缓存写入价格",
+    "Cache Write (12h)": "缓存写入（12 小时）",
     "Group ratio scope": "分组倍率适用范围",
     "Apply group ratio to cache reads": "缓存读取费用参与分组倍率",
     "Apply group ratio to cache writes": "缓存写入费用参与分组倍率",

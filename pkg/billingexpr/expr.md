@@ -275,3 +275,15 @@ This enables future evolution without breaking existing expressions.
 | Frontend display | `web/src/helpers/render.jsx`, `web/src/helpers/utils.jsx` |
 | Model detail | `web/src/components/table/model-pricing/modal/components/DynamicPricingBreakdown.jsx` |
 | Log display | `web/src/hooks/usage-logs/useUsageLogsData.jsx`, `web/src/components/table/usage-logs/UsageLogsColumnDefs.jsx` |
+
+### OpenAI 12-hour cache writes (compatibility extension)
+
+`cc12h` explicitly prices OpenAI 12-hour cache-write tokens (USD/1M).
+When referenced, the write total is the maximum of `cache_write_tokens`,
+`cached_creation_tokens`, and `cache_creation_input_tokens`. The bounded
+`cache_write_tokens_details.ttl_12h_tokens` subset becomes `cc12h`; the
+remainder becomes `cc`. Referenced subsets are subtracted from `p` once;
+`len` stays the original total input count. Unsplit writes all use `cc`.
+Expressions without `cc12h` keep legacy normalization, including Claude
+TTL behavior. This fork does not implicitly fold 12h writes at 2x into
+existing expressions. No model-name or channel-type inference is used.

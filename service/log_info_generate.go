@@ -280,5 +280,17 @@ func InjectTieredBillingInfo(other map[string]interface{}, relayInfo *relaycommo
 	other["expr_b64"] = base64.StdEncoding.EncodeToString([]byte(snap.ExprString))
 	if result != nil {
 		other["matched_tier"] = result.MatchedTier
+		if tokens := result.BillingTokens; tokens != nil {
+			if billingexpr.UsedVars(snap.ExprString)["cc12h"] {
+				other["cache_creation_tokens"] = tokens.CC + tokens.CC12h
+				other["cache_creation_tokens_12h"] = tokens.CC12h
+			}
+			other["billing_tokens"] = map[string]float64{
+				"p": tokens.P, "c": tokens.C, "len": tokens.Len,
+				"cr": tokens.CR, "cc": tokens.CC, "cc1h": tokens.CC1h,
+				"cc12h": tokens.CC12h, "img": tokens.Img, "img_o": tokens.ImgO,
+				"ai": tokens.AI, "ao": tokens.AO,
+			}
+		}
 	}
 }

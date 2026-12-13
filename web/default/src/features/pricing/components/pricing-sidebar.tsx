@@ -35,7 +35,12 @@ import {
   QUOTA_TYPES,
   getQuotaTypeLabels,
 } from '../constants'
-import { parseTags } from '../lib/filters'
+import {
+  filterByQuotaType,
+  filterByTag,
+  filterByVendor,
+  parseTags,
+} from '../lib/filters'
 import type { PricingModel, PricingVendor } from '../types'
 
 type FilterOption = {
@@ -149,25 +154,42 @@ function FilterSection(props: FilterSectionProps) {
 export function PricingSidebar(props: PricingSidebarProps) {
   const { t } = useTranslation()
   const quotaTypeLabels = getQuotaTypeLabels(t)
+  // Each facet is counted after applying the other two selected facets.
+  // This keeps counts useful while allowing the current facet to be changed.
+  const vendorContext = filterByQuotaType(
+    filterByTag(props.models, props.tagFilter),
+    props.quotaTypeFilter
+  )
+  const tagContext = filterByQuotaType(
+    filterByVendor(props.models, props.vendorFilter),
+    props.quotaTypeFilter
+  )
+  const quotaTypeContext = filterByTag(
+    filterByVendor(props.models, props.vendorFilter),
+    props.tagFilter
+  )
+
   const vendorOptions: FilterOption[] = [
     {
       value: FILTER_ALL,
       label: t('All Vendors'),
-      count: props.models.length,
+      count: vendorContext.length,
     },
     ...props.vendors
       .map((vendor) => ({
         value: vendor.name,
         label: vendor.name,
         count: countBy(
-          props.models,
+          vendorContext,
           (model) => model.vendor_name === vendor.name
         ),
         icon: vendor.icon ? getLobeIcon(vendor.icon, 14) : undefined,
       }))
       .filter(
         (vendor) =>
-          vendor.count > 0 || ALWAYS_VISIBLE_VENDORS.has(vendor.label)
+          vendor.count > 0 ||
+          props.vendorFilter === vendor.value ||
+          ALWAYS_VISIBLE_VENDORS.has(vendor.label)
       ),
   ]
 
@@ -175,35 +197,44 @@ export function PricingSidebar(props: PricingSidebarProps) {
     {
       value: QUOTA_TYPES.ALL,
       label: quotaTypeLabels[QUOTA_TYPES.ALL],
-      count: props.models.length,
+      count: quotaTypeContext.length,
     },
     {
       value: QUOTA_TYPES.TOKEN,
       label: quotaTypeLabels[QUOTA_TYPES.TOKEN],
-      count: countBy(props.models, (model) => model.quota_type === 0),
+      count: countBy(quotaTypeContext, (model) => model.quota_type === 0),
     },
     {
       value: QUOTA_TYPES.REQUEST,
       label: quotaTypeLabels[QUOTA_TYPES.REQUEST],
-      count: countBy(props.models, (model) => model.quota_type === 1),
+      count: countBy(quotaTypeContext, (model) => model.quota_type === 1),
     },
-  ]
+  ].filter(
+    (option) =>
+      option.value === QUOTA_TYPES.ALL ||
+      option.count! > 0 ||
+      props.quotaTypeFilter === option.value
+  )
 
   const tagOptions: FilterOption[] = [
     {
       value: FILTER_ALL,
       label: t('All Tags'),
-      count: props.models.length,
+      count: tagContext.length,
     },
-    ...props.tags.map((tag) => ({
-      value: tag,
-      label: tag,
-      count: countBy(props.models, (model) =>
-        parseTags(model.tags)
-          .map((item) => item.toLowerCase())
-          .includes(tag.toLowerCase())
+    ...props.tags
+      .map((tag) => ({
+        value: tag,
+        label: tag,
+        count: countBy(tagContext, (model) =>
+          parseTags(model.tags)
+            .map((item) => item.toLowerCase())
+            .includes(tag.toLowerCase())
+        ),
+      }))
+      .filter(
+        (option) => option.count > 0 || props.tagFilter === option.value
       ),
-    })),
   ]
 
   return (

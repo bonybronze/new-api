@@ -167,7 +167,7 @@ function buildDetailSegments(
 
       const cacheEntries = tieredSummary.priceEntries
         .filter((entry) =>
-          ['cacheReadPrice', 'cacheCreatePrice', 'cacheCreate1hPrice'].includes(
+          ['cacheReadPrice', 'cacheCreatePrice', 'cacheCreate1hPrice', 'cacheCreate12hPrice'].includes(
             entry.field
           )
         )
@@ -189,7 +189,7 @@ function buildDetailSegments(
               'outputPrice',
               'cacheReadPrice',
               'cacheCreatePrice',
-              'cacheCreate1hPrice',
+              'cacheCreate1hPrice', 'cacheCreate12hPrice',
             ].includes(entry.field)
         )
         .map((entry) => `${t(entry.shortLabel)} ${formatPrice(entry.price)}`)
