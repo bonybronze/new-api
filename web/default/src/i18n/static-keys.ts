@@ -19,6 +19,9 @@ For commercial licensing, please contact support@quantumnous.com
 // Static translation keys that don't get picked up by the t('...') regex.
 // These cover dynamic labels (e.g. constants, configs) that are passed into t at runtime.
 export const STATIC_I18N_KEYS = [
+  'Smart groups route requests to pricing groups based on request parameters. Billing uses the multiplier of the final pricing group.',
+  'This is the billing multiplier for this pricing group.',
+  'Use this group ID as group_id in the API to create an API key for this group.',
   'Smart group settings changed. Reload before saving.',
   'Smart group not found. Save the group first.',
   // Header navigation

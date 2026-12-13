@@ -34,6 +34,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
 import type { ApiInfoItem } from '@/features/dashboard/types'
 import { getUserGroups } from '@/lib/api'
@@ -134,12 +139,25 @@ function UserGroupCard({
   let groupBadge: ReactNode = null
   if (info.type === 'smart') {
     groupBadge = (
-      <Badge
-        variant='outline'
-        className='h-4 border-red-600/30 bg-red-500/10 px-1 text-[9px] text-red-700 dark:text-red-300'
-      >
-        {t('Smart group')}
-      </Badge>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span className='pointer-events-auto relative z-10 inline-flex cursor-help' />
+          }
+        >
+          <Badge
+            variant='outline'
+            className='h-4 border-red-600/30 bg-red-500/10 px-1 text-[9px] text-red-700 dark:text-red-300'
+          >
+            {t('Smart group')}
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent className='max-w-xs whitespace-normal'>
+          {t(
+            'Smart groups route requests to pricing groups based on request parameters. Billing uses the multiplier of the final pricing group.'
+          )}
+        </TooltipContent>
+      </Tooltip>
     )
   } else if (name === 'auto') {
     groupBadge = (
@@ -149,36 +167,63 @@ function UserGroupCard({
     )
   } else if (info.ratio !== undefined && info.ratio !== null) {
     groupBadge = (
-      <Badge variant='outline' className='h-4 px-1 font-mono text-[9px]'>
-        {info.ratio}x
-      </Badge>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span className='pointer-events-auto relative z-10 inline-flex cursor-help' />
+          }
+        >
+          <Badge variant='outline' className='h-4 px-1 font-mono text-[9px]'>
+            {info.ratio}x
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent>
+          {t('This is the billing multiplier for this pricing group.')}
+        </TooltipContent>
+      </Tooltip>
     )
   }
   return (
     <article
-      className={`group bg-background/70 relative min-w-0 cursor-pointer rounded-md border px-2 py-0.5 transition-colors hover:border-primary/50 ${selected ? 'border-primary ring-primary/20 ring-2' : ''}`}
+      className={`group bg-background/70 hover:border-primary/50 relative min-w-0 cursor-pointer rounded-md border px-2 py-0.5 transition-colors ${selected ? 'border-primary ring-primary/20 ring-2' : ''}`}
     >
       <button
         type='button'
         onClick={onSelect}
-        className='absolute inset-0 z-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+        className='focus-visible:ring-primary absolute inset-0 z-0 rounded-md focus-visible:ring-2 focus-visible:outline-none'
         title={name}
         aria-label={t('Filter API keys in {{group}}', { group: name })}
         aria-pressed={selected}
       />
       <div className='pointer-events-none relative z-[1]'>
         <div className='flex min-w-0 items-center justify-between gap-2'>
-          <span className='min-w-0 truncate text-[11px] leading-4 font-semibold' title={name}>
+          <span
+            className='min-w-0 truncate text-[11px] leading-4 font-semibold'
+            title={name}
+          >
             {name}
           </span>
           <span className='flex shrink-0 items-center gap-1'>
             {info.id && (
-              <Badge
-                variant='outline'
-                className='h-4 px-1 font-mono text-[9px]'
-              >
-                #{info.id}
-              </Badge>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span className='pointer-events-auto relative z-10 inline-flex cursor-help' />
+                  }
+                >
+                  <Badge
+                    variant='outline'
+                    className='h-4 px-1 font-mono text-[9px]'
+                  >
+                    #{info.id}
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent className='max-w-xs whitespace-normal'>
+                  {t(
+                    'Use this group ID as group_id in the API to create an API key for this group.'
+                  )}
+                </TooltipContent>
+              </Tooltip>
             )}
             {groupBadge}
           </span>
@@ -211,7 +256,7 @@ function UserGroupCard({
                 count: (
                   <button
                     type='button'
-                    className='pointer-events-auto relative z-10 font-semibold text-blue-600 underline underline-offset-2 hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-blue-400 dark:hover:text-blue-300'
+                    className='focus-visible:ring-primary pointer-events-auto relative z-10 font-semibold text-blue-600 underline underline-offset-2 hover:text-blue-700 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none dark:text-blue-400 dark:hover:text-blue-300'
                     onClick={onSelect}
                     aria-label={t('Filter API keys in {{group}}', {
                       group: name,
@@ -229,7 +274,7 @@ function UserGroupCard({
                 count: (
                   <button
                     type='button'
-                    className='pointer-events-auto relative z-10 font-semibold text-blue-600 underline underline-offset-2 hover:text-blue-700 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-blue-400 dark:hover:text-blue-300'
+                    className='focus-visible:ring-primary pointer-events-auto relative z-10 font-semibold text-blue-600 underline underline-offset-2 hover:text-blue-700 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none dark:text-blue-400 dark:hover:text-blue-300'
                     onClick={() => setModelsOpen(true)}
                     aria-label={t('Show models in {{group}}', { group: name })}
                     aria-haspopup='dialog'
@@ -264,7 +309,9 @@ function UserGroupCard({
       <Dialog open={modelsOpen} onOpenChange={setModelsOpen}>
         <DialogContent className='max-h-[85vh] overflow-y-auto sm:max-w-lg'>
           <DialogHeader>
-            <DialogTitle>{t('Models in {{group}}', { group: name })}</DialogTitle>
+            <DialogTitle>
+              {t('Models in {{group}}', { group: name })}
+            </DialogTitle>
             {info.type === 'smart' && (
               <DialogDescription>
                 {t('Across routing targets')}
@@ -308,13 +355,11 @@ export function ApiKeysQuickReference() {
   const groups = (groupsResponse?.data || {}) as Record<string, UserGroupInfo>
   const groupEntries = Object.entries(groups)
     .filter(([, info]) => (info.models?.length ?? 0) > 0)
-    .sort(
-      ([nameA, infoA], [nameB, infoB]) => {
-        if (infoA.type === 'smart' && infoB.type !== 'smart') return -1
-        if (infoA.type !== 'smart' && infoB.type === 'smart') return 1
-        return nameA.localeCompare(nameB)
-      }
-    )
+    .sort(([nameA, infoA], [nameB, infoB]) => {
+      if (infoA.type === 'smart' && infoB.type !== 'smart') return -1
+      if (infoA.type !== 'smart' && infoB.type === 'smart') return 1
+      return nameA.localeCompare(nameB)
+    })
   const createKeyExample = `curl -X POST 'https://your-domain/api/token/by-group-id' \\
   -H 'Authorization: Bearer <USER_ACCESS_TOKEN>' \\
   -H 'New-Api-User: <USER_ID>' \\
