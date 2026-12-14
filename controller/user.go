@@ -1304,6 +1304,12 @@ func ManageUser(c *gin.Context) {
 		}
 		user.Role = common.RoleCommonUser
 	case "add_quota":
+		// Only root may create quota. Regular admins may still reduce a user's
+		// quota, while positive adjustments must go through root review or payment.
+		if myRole != common.RoleRootUser && (req.Mode == "add" || req.Mode == "override") {
+			c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "root permission required to increase user quota"})
+			return
+		}
 		oldQuota := user.Quota
 		switch req.Mode {
 		case "add":
