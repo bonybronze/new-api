@@ -293,6 +293,19 @@ func TestConsumeSSOTicketHonorsRedirectWhitelist(t *testing.T) {
 		{"/wallet", "/wallet"},
 		{"/dashboard", "/dashboard"},
 		{"/console", "/console"},
+		{"/usage-logs/task", "/usage-logs/task"},
+		{"/usage-logs/task/child", "/usage-logs/task/child"},
+		{"/usage-logs/task-2026_12.14~x", "/usage-logs/task-2026_12.14~x"},
+		{"/usage-logs/", "/usage-logs/"},
+		{"/usage-logs", "/console"},
+		{"/usage-logs/task?range=7d", "/console"},
+		{"/usage-logsx/task", "/console"},
+		{"/usage-logs/../admin", "/console"},
+		{"/usage-logs/%2e%2e/admin", "/console"},
+		{"/usage-logs\\..\\admin", "/console"},
+		{"/usage-logs/x\"></script><script>alert(1)</script>", "/console"},
+		{"/usage-logs/x%3Cscript%3E", "/console"},
+		{"/usage-logs/%E4%B8%AD", "/console"},
 		{"/admin", "/console"},
 		{"https://evil.example", "/console"},
 		{"//evil.example", "/console"},
@@ -308,6 +321,14 @@ func TestConsumeSSOTicketHonorsRedirectWhitelist(t *testing.T) {
 		assert.Equal(t, http.StatusOK, response.StatusCode)
 		assert.Contains(t, string(body), "location.replace("+strconv.Quote(testCase.want)+")", "redirect %q", testCase.redirect)
 	}
+}
+
+func TestSSOBootstrapPageEscapesRedirect(t *testing.T) {
+	user := &model.User{Id: 1, Username: "alice"}
+	page := ssoBootstrapPage(user, "/usage-logs/x\"></script><script>alert(1)</script>")
+	assert.NotContains(t, page, `"></script><script>alert(1)`)
+	assert.NotContains(t, page, `href="/usage-logs/x"`)
+	assert.Contains(t, page, `\u003c/script\u003e`)
 }
 
 func TestConsumeExpiredSSOTicket(t *testing.T) {

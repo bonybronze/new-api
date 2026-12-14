@@ -2,6 +2,7 @@ package controller
 
 import (
 	"encoding/json"
+	"html"
 	"net/http"
 	"os"
 	"strconv"
@@ -51,15 +52,50 @@ func ssoFrontendPath(envKey, classicPath, defaultPath string) string {
 func ssoLoginPath() string   { return ssoFrontendPath("SSO_LOGIN_PATH", "/login", "/sign-in") }
 func ssoConsolePath() string { return ssoFrontendPath("SSO_CONSOLE_PATH", "/console", "/dashboard") }
 
-// ssoRedirectPath 只接受固定白名单内的站内路径；任何外部地址或未知路径都
-// 回落到配置的控制台路径，避免票据入口变成开放重定向。
+// ssoRedirectPath 只接受固定白名单内的站内路径与 /usage-logs/ 前缀；任何
+// 外部地址、未知路径或带路径穿越的地址都回落到配置的控制台路径，避免票据
+// 入口变成开放重定向。
 func ssoRedirectPath(requested string) string {
-	switch strings.TrimSpace(requested) {
+	path := strings.TrimSpace(requested)
+	switch path {
 	case "/wallet", "/dashboard", "/console":
-		return strings.TrimSpace(requested)
-	default:
-		return ssoConsolePath()
+		return path
 	}
+	if ssoUsageLogsPathAllowed(path) {
+		return path
+	}
+	return ssoConsolePath()
+}
+
+// ssoUsageLogsPathAllowed 允许同源 /usage-logs/ 下由安全路径字符组成的任务
+// 日志页；查询串、编码、引号/尖括号、反斜杠与 "." / ".." 段一律回落控制台。
+func ssoUsageLogsPathAllowed(path string) bool {
+	if !strings.HasPrefix(path, "/usage-logs/") {
+		return false
+	}
+	for _, segment := range strings.Split(path, "/")[2:] {
+		if segment == "." || segment == ".." {
+			return false
+		}
+		for _, r := range segment {
+			if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' || r == '~' {
+				continue
+			}
+			return false
+		}
+	}
+	return true
+}
+
+// ssoScriptSafe 转义脚本上下文的特殊字符，避免字符串提前闭合或解析为 HTML。
+func ssoScriptSafe(value string) string {
+	return strings.NewReplacer(
+		"<", `\u003c`,
+		">", `\u003e`,
+		"&", `\u0026`,
+		"\u2028", `\u2028`,
+		"\u2029", `\u2029`,
+	).Replace(value)
 }
 
 // ssoUserLanguage 从用户 setting JSON 中取界面语言并归一化到目标前端支持的
@@ -123,7 +159,7 @@ func CreateSSOTicket(c *gin.Context) {
 }
 
 // ConsumeSSOTicket 公开消费一次性票据：为浏览器建立独立的控制台会话并跳转
-// 白名单落地页（控制台或钱包）。票据过期、已消费、无效或账号不可用时统一
+// 白名单落地页（控制台、钱包或任务日志）。票据过期、已消费、无效或账号不可用时统一
 // 回到登录页。
 func ConsumeSSOTicket(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
@@ -182,11 +218,9 @@ func ssoBootstrapPage(user *model.User, redirectPath string) string {
 	})
 	if err != nil {
 		common.SysLog("encode sso bootstrap user failed: " + err.Error())
-		return "<!doctype html><meta http-equiv=\"refresh\" content=\"0;url=" + redirectPath + "\">"
+		return "<!doctype html><meta http-equiv=\"refresh\" content=\"0;url=" + html.EscapeString(redirectPath) + "\">"
 	}
-	escaped := strings.NewReplacer("<", `\u003c`, ">", `\u003e`, "&", `\u0026`).Replace(string(payload))
-	escaped = strings.ReplaceAll(escaped, " ", `\u2028`)
-	escaped = strings.ReplaceAll(escaped, " ", `\u2029`)
+	escaped := ssoScriptSafe(string(payload))
 	uid := strconv.Itoa(user.Id)
 	language := ssoUserLanguage(user.Setting)
 	languageScript := ""
@@ -196,8 +230,8 @@ func ssoBootstrapPage(user *model.User, redirectPath string) string {
 	return "<!doctype html><html><head><meta charset=\"utf-8\"><title>Redirecting…</title></head><body>" +
 		"<script>try{localStorage.setItem('user', JSON.stringify(" + escaped + "));" +
 		"localStorage.setItem('uid', " + strconv.Quote(uid) + ");" + languageScript + "}catch(e){}" +
-		"location.replace(" + strconv.Quote(redirectPath) + ");</script>" +
-		"<noscript><a href=\"" + redirectPath + "\">Continue</a></noscript></body></html>"
+		"location.replace(" + ssoScriptSafe(strconv.Quote(redirectPath)) + ");</script>" +
+		"<noscript><a href=\"" + html.EscapeString(redirectPath) + "\">Continue</a></noscript></body></html>"
 }
 
 // GetSSOTicket 供 www 退出前查询票据是否已消费及对应的控制台会话 SID。
