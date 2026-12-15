@@ -2,6 +2,7 @@ package relay
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -636,12 +637,37 @@ func TaskModel2Dto(task *model.Task) *dto.TaskDto {
 		Progress:   task.Progress,
 		Properties: task.Properties,
 		Username:   task.Username,
-		Data:       task.Data,
+		Data:       removeVideoURLBackup(task.Data),
 	}
 	if groupRatio, ok := task.GetGroupRatio(); ok {
 		taskDto.GroupRatio = &groupRatio
 	}
 	return taskDto
+}
+
+// removeVideoURLBackup omits only the internal fallback URL from task content
+// in public task and usage-log responses. The stored task data remains intact.
+func removeVideoURLBackup(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 {
+		return raw
+	}
+	var data map[string]any
+	if err := common.Unmarshal(raw, &data); err != nil || data == nil {
+		return raw
+	}
+	content, ok := data["content"].(map[string]any)
+	if !ok {
+		return raw
+	}
+	if _, exists := content["video_url_backup"]; !exists {
+		return raw
+	}
+	delete(content, "video_url_backup")
+	cleaned, err := common.Marshal(data)
+	if err != nil {
+		return raw
+	}
+	return cleaned
 }
 
 func appendTaskGroupRatio(responseBody []byte, task *model.Task) ([]byte, error) {
