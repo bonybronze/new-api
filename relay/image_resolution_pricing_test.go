@@ -30,3 +30,14 @@ func TestImageResolutionPricingRequestRules(t *testing.T) {
 	legacy := &dto.ImageRequest{Size: "1024x1024", SizeSpecified: true}
 	require.NoError(t, validateImageResolutionPricingRequest("legacy-image", legacy))
 }
+
+func TestImageSizePricingRequestRules(t *testing.T) {
+	previous := ratio_setting.ImageResolutionPricing2JSONString()
+	t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateImageResolutionPricingByJSONString(previous)) })
+	require.NoError(t, ratio_setting.UpdateImageResolutionPricingByJSONString(`{"size-model":{"parameter":"size","prices":{"1K":0.05,"1.5K":0.08}}}`))
+	size := &dto.ImageRequest{Size: "1.5k", SizeSpecified: true}
+	require.NoError(t, validateImageResolutionPricingRequest("size-model", size))
+	require.Equal(t, "1.5K", size.Size)
+	resolution := "1K"
+	require.ErrorContains(t, validateImageResolutionPricingRequest("size-model", &dto.ImageRequest{Resolution: &resolution}), "resolution is not supported")
+}

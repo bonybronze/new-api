@@ -166,22 +166,40 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 }
 
 func validateImageResolutionPricingRequest(modelName string, request *dto.ImageRequest) error {
-	if _, configured := ratio_setting.GetImageResolutionPricing(modelName); !configured {
+	parameter, configured := ratio_setting.GetImagePricingParameter(modelName)
+	if !configured {
 		return nil
 	}
-	if request.SizeSpecified || request.Size != "" {
-		return fmt.Errorf("size is not supported for image model %s with resolution-based pricing; use resolution (1K, 2K, 3K, 4K, or 8K) with ratio instead", modelName)
+	if parameter == ratio_setting.ImagePricingParameterResolution {
+		if request.SizeSpecified || request.Size != "" {
+			return fmt.Errorf("size is not supported for image model %s; use resolution with ratio instead", modelName)
+		}
+		resolution := ""
+		if request.Resolution != nil {
+			resolution = strings.ToUpper(strings.TrimSpace(*request.Resolution))
+		}
+		if resolution == "" {
+			return fmt.Errorf("resolution is required for image model %s", modelName)
+		}
+		if _, ok, _ := ratio_setting.GetImagePricing(modelName, resolution); !ok {
+			return fmt.Errorf("resolution %s is not priced for image model %s", resolution, modelName)
+		}
+		*request.Resolution = resolution
+		return nil
 	}
-	resolution := ""
-	if request.Resolution != nil {
-		resolution = strings.ToUpper(strings.TrimSpace(*request.Resolution))
+	if parameter == ratio_setting.ImagePricingParameterSize {
+		if request.Resolution != nil && strings.TrimSpace(*request.Resolution) != "" {
+			return fmt.Errorf("resolution is not supported for image model %s; use size with ratio instead", modelName)
+		}
+		size := strings.ToUpper(strings.TrimSpace(request.Size))
+		if !request.SizeSpecified || size == "" {
+			return fmt.Errorf("size is required for image model %s", modelName)
+		}
+		if _, ok, _ := ratio_setting.GetImagePricing(modelName, size); !ok {
+			return fmt.Errorf("size %s is not priced for image model %s", size, modelName)
+		}
+		request.Size = size
+		return nil
 	}
-	if resolution == "" {
-		return fmt.Errorf("resolution is required for image model %s with resolution-based pricing", modelName)
-	}
-	if _, ok, _ := ratio_setting.GetImageResolutionPrice(modelName, resolution); !ok {
-		return fmt.Errorf("resolution %s is not priced for image model %s", resolution, modelName)
-	}
-	*request.Resolution = resolution
-	return nil
+	return fmt.Errorf("invalid image pricing parameter for model %s", modelName)
 }

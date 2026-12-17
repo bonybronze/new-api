@@ -21,6 +21,12 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+type OpenAIVideoSecondBilling struct {
+	Resolution string  `json:"resolution"`
+	Seconds    float64 `json:"seconds"`
+	UnitPrice  float64 `json:"unit_price"`
+}
+
 type ThinkingContentInfo struct {
 	IsFirstThinkingContent  bool
 	SendLastThinkingContent bool
@@ -86,23 +92,23 @@ type TokenCountMeta struct {
 }
 
 type RelayInfo struct {
-	HappyWanResolution   string
-	HappyWanInputPrice   float64
-	HappyWanOutputPrice  float64
-	HappyWanPrices       map[string]HappyWanPrice
-	HappyWanPricingReady bool
+	HappyWanResolution      string
+	HappyWanInputPrice      float64
+	HappyWanOutputPrice     float64
+	HappyWanPrices          map[string]HappyWanPrice
+	HappyWanPricingReady    bool
 	HappyWanUsdExchangeRate float64
-	TokenId            int
-	TokenKey           string
-	TokenGroup         string
-	TaskSmartGroupName string // Submission-time display metadata only.
-	UserId             int
-	UsingGroup         string // 使用的分组，当auto跨分组重试时，会变动
-	UserGroup          string // 用户所在分组
-	TokenUnlimited     bool
-	StartTime          time.Time
-	FirstResponseTime  time.Time
-	isFirstResponse    bool
+	TokenId                 int
+	TokenKey                string
+	TokenGroup              string
+	TaskSmartGroupName      string // Submission-time display metadata only.
+	UserId                  int
+	UsingGroup              string // 使用的分组，当auto跨分组重试时，会变动
+	UserGroup               string // 用户所在分组
+	TokenUnlimited          bool
+	StartTime               time.Time
+	FirstResponseTime       time.Time
+	isFirstResponse         bool
 	//SendLastReasoningResponse bool
 	IsStream               bool
 	IsGeminiBatchEmbedding bool
@@ -168,7 +174,8 @@ type RelayInfo struct {
 	// *bytes.Reader/Buffer/strings.Reader). 0 means "let net/http decide".
 	UpstreamRequestBodySize int64
 
-	PriceData types.PriceData
+	OpenAIVideoSecondBilling *OpenAIVideoSecondBilling
+	PriceData                types.PriceData
 
 	// TieredBillingSnapshot is a frozen snapshot of tiered billing rules
 	// captured at pre-consume time. Non-nil only when billing mode is "tiered_expr".
@@ -774,15 +781,15 @@ func (t *TaskSubmitReq) UnmarshalMetadata(v any) error {
 }
 
 type TaskInfo struct {
-	Code             int    `json:"code"`
-	TaskID           string `json:"task_id"`
-	Status           string `json:"status"`
-	Reason           string `json:"reason,omitempty"`
-	Url              string `json:"url,omitempty"`
-	RemoteUrl        string `json:"remote_url,omitempty"`
-	Progress         string `json:"progress,omitempty"`
-	CompletionTokens int    `json:"completion_tokens,omitempty"` // 用于按倍率计费
-	TotalTokens      int    `json:"total_tokens,omitempty"`      // 用于按倍率计费
+	Code             int            `json:"code"`
+	TaskID           string         `json:"task_id"`
+	Status           string         `json:"status"`
+	Reason           string         `json:"reason,omitempty"`
+	Url              string         `json:"url,omitempty"`
+	RemoteUrl        string         `json:"remote_url,omitempty"`
+	Progress         string         `json:"progress,omitempty"`
+	CompletionTokens int            `json:"completion_tokens,omitempty"` // 用于按倍率计费
+	TotalTokens      int            `json:"total_tokens,omitempty"`      // 用于按倍率计费
 	HappyWanUsage    *HappyWanUsage `json:"-"`
 }
 

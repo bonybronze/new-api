@@ -40,6 +40,13 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo) {
 	other["is_task"] = true
 	other["request_path"] = c.Request.URL.Path
 	other["model_price"] = info.PriceData.ModelPrice
+	if pricing := info.OpenAIVideoSecondBilling; pricing != nil {
+		other["billing_mode"] = "openai_video_seconds"
+		other["resolution"] = pricing.Resolution
+		other["seconds"] = pricing.Seconds
+		other["video_second_price"] = pricing.UnitPrice
+		logContent = fmt.Sprintf("%s, resolution=%s, seconds=%g, unit_price=%g, group_ratio=%g", logContent, pricing.Resolution, pricing.Seconds, pricing.UnitPrice, info.PriceData.GroupRatioInfo.GroupRatio)
+	}
 	if info.PriceData.ModelRatio > 0 {
 		other["model_ratio"] = info.PriceData.ModelRatio
 	}
@@ -122,6 +129,12 @@ func taskBillingOther(task *model.Task) map[string]interface{} {
 	other := make(map[string]interface{})
 	if bc := task.PrivateData.BillingContext; bc != nil {
 		other["model_price"] = bc.ModelPrice
+		if pricing := bc.OpenAIVideoSecondBilling; pricing != nil {
+			other["billing_mode"] = "openai_video_seconds"
+			other["resolution"] = pricing.Resolution
+			other["seconds"] = pricing.Seconds
+			other["video_second_price"] = pricing.UnitPrice
+		}
 		if bc.ModelRatio > 0 {
 			other["model_ratio"] = bc.ModelRatio
 		}
@@ -267,6 +280,9 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 // 当任务成功且返回了 totalTokens 时，根据模型倍率和分组倍率重新计算实际扣费额度，
 // 与预扣费的差额进行补扣或退还。支持钱包和订阅计费来源。
 func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTokens int) {
+	if bc := task.PrivateData.BillingContext; bc != nil && bc.OpenAIVideoSecondBilling != nil {
+		return
+	}
 	if totalTokens <= 0 {
 		return
 	}

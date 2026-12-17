@@ -30,7 +30,7 @@ import {
   Sparkles,
   Timer,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 
 import { CopyButton } from '@/components/copy-button'
 import { StaticDataTable } from '@/components/data-table'
@@ -58,7 +58,10 @@ import {
 import { useIsAdmin } from '@/hooks/use-admin'
 import { useTranslation } from '@/hooks/use-user-display-translation'
 import { getLobeIcon } from '@/lib/lobe-icon'
-import { formatCurrencyFromUSD } from '@/lib/user-display-currency'
+import {
+  formatBillingCurrencyFromUSD,
+  formatCurrencyFromUSD,
+} from '@/lib/user-display-currency'
 import { cn } from '@/lib/utils'
 
 import { DEFAULT_TOKEN_UNIT, QUOTA_TYPE_VALUES } from '../constants'
@@ -826,33 +829,223 @@ function PriceSection(props: {
   )
 }
 
+function OpenAIVideoPricingSection(
+  props: ModelDetailsContentProps & {
+    renderLegacy: (model: PricingModel) => ReactNode
+  }
+) {
+  const { t } = useTranslation()
+  const groups = getVisibleModelGroups(props.model, props.usableGroup)
+  const [selectedGroup, setSelectedGroup] = useState('')
+  const [protocol, setProtocol] = useState('openai')
+  const fallback =
+    [...groups].sort(
+      (a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1)
+    )[0] ?? ''
+  const group = groups.includes(selectedGroup) ? selectedGroup : fallback
+  const types = props.model.group_channel_types?.[group] ?? []
+  const hasOpenAI =
+    types.length === 0 || types.includes(1) || types.includes(55)
+  const hasLegacy = types.some((type) => type !== 1 && type !== 55)
+  const useOpenAI = hasOpenAI && (!hasLegacy || protocol === 'openai')
+  const ratio = props.groupRatio[group] ?? 1
+  const multiplier = ratio * (props.showRechargePrice ? props.priceRate : 1)
+  const reference = props.model.reference_image_pricing
+  const legacyModel = {
+    ...props.model,
+    enable_groups: group ? [group] : [],
+  }
+  const hasSpecialLegacyPricing = Boolean(
+    props.model.image_resolution_pricing ||
+    props.model.seedaudio_pricing ||
+    props.model.happywan_pricing ||
+    (props.model.doubao_video_output_pricing?.length ?? 0) > 0
+  )
+  return (
+    <section className='space-y-3'>
+      <div className='flex flex-wrap items-center gap-3'>
+        {groups.length > 0 && (
+          <label className='flex items-center gap-2 text-sm'>
+            <span>{t('Pricing group')}</span>
+            <select
+              className='bg-background max-w-full rounded-md border px-2 py-1'
+              value={group}
+              onChange={(event) => setSelectedGroup(event.target.value)}
+            >
+              {groups.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <span>{ratio}x</span>
+          </label>
+        )}
+        {hasOpenAI && hasLegacy && (
+          <label className='flex items-center gap-2 text-sm'>
+            <span>{t('API protocol')}</span>
+            <select
+              className='bg-background rounded-md border px-2 py-1'
+              value={protocol}
+              onChange={(event) => setProtocol(event.target.value)}
+            >
+              <option value='openai'>{t('OpenAI video model prices')}</option>
+              <option value='legacy'>{t('Other API pricing')}</option>
+            </select>
+          </label>
+        )}
+      </div>
+      {props.usableGroup[group]?.desc && (
+        <p className='text-muted-foreground text-xs'>
+          {props.usableGroup[group].desc}
+        </p>
+      )}
+      {useOpenAI ? (
+        <>
+          <p className='text-muted-foreground text-xs'>
+            {t(
+              'Video fee = resolution price per second × requested duration × group multiplier.'
+            )}
+          </p>
+          <code className='block text-xs'>POST /v1/videos</code>
+          <div className='grid gap-2 sm:grid-cols-2 lg:grid-cols-4'>
+            {Object.entries(props.model.openai_video_resolution_pricing ?? {})
+              .sort(([a], [b]) =>
+                a.localeCompare(b, undefined, { numeric: true })
+              )
+              .map(([resolution, price]) => (
+                <div
+                  key={resolution}
+                  className='bg-muted/20 rounded-lg border p-3'
+                >
+                  <div className='text-muted-foreground text-xs'>
+                    {resolution}
+                  </div>
+                  <div className='mt-1 font-mono text-sm font-semibold'>
+                    {formatBillingCurrencyFromUSD(price * multiplier, {
+                      digitsLarge: 6,
+                      digitsSmall: 6,
+                      abbreviate: false,
+                    })}{' '}
+                    / {t('second')}
+                  </div>
+                </div>
+              ))}
+          </div>
+          {reference && (
+            <div className='rounded-md border p-3 text-sm'>
+              {t('Reference image price per image')}:{' '}
+              {formatBillingCurrencyFromUSD(reference.unit_price * multiplier)}{' '}
+              · {t('Free reference images per request')}: {reference.free_count}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {props.renderLegacy(legacyModel)}
+          {!hasSpecialLegacyPricing && (
+            <GroupPricingSection
+              {...props}
+              model={legacyModel}
+              showRechargePrice={props.showRechargePrice ?? false}
+            />
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 function ImageResolutionPricingSection(props: ModelDetailsContentProps) {
   const { t } = useTranslation()
   const prices = props.model.image_resolution_pricing
+  const pricingParameter = props.model.image_pricing_parameter ?? 'resolution'
   const referencePricing = props.model.reference_image_pricing
   const groups = getVisibleModelGroups(props.model, props.usableGroup)
   const [selectedGroup, setSelectedGroup] = useState('')
-  if ((!prices || Object.keys(prices).length === 0) && !referencePricing) return null
-  const fallbackGroup = [...groups].sort((a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1))[0] ?? ''
+  if ((!prices || Object.keys(prices).length === 0) && !referencePricing) {
+    return null
+  }
+  const fallbackGroup =
+    [...groups].sort(
+      (a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1)
+    )[0] ?? ''
   const group = groups.includes(selectedGroup) ? selectedGroup : fallbackGroup
   const ratio = group ? (props.groupRatio[group] ?? 1) : 1
   const retailMultiplier = props.showRechargePrice ? props.priceRate : 1
-  return <section className='space-y-3'>
-    <SectionTitle>{t('Image resolution prices')}</SectionTitle>
-    <p className='text-muted-foreground text-xs'>{t('Use resolution with ratio for these models. The size parameter is not supported.')}</p>
-    {groups.length > 0 && <label className='flex items-center gap-2 text-sm'><span>{t('Pricing group')}</span><select className='bg-background border-input rounded-md border px-2 py-1' value={group} onChange={(event) => setSelectedGroup(event.target.value)}>{groups.map((name) => <option key={name} value={name}>{name}</option>)}</select><span className='text-muted-foreground font-mono text-xs'>{ratio}x</span></label>}
-    {prices && Object.keys(prices).length > 0 && <div className='grid gap-2 sm:grid-cols-2 lg:grid-cols-5'>{Object.entries(prices).sort(([a], [b]) => a.localeCompare(b)).map(([resolution, price]) => <div key={resolution} className='bg-muted/20 rounded-lg border p-3'><div className='text-muted-foreground text-xs'>{resolution}</div><div className='mt-1 font-mono text-sm font-semibold'>{formatCurrencyFromUSD(price * ratio * retailMultiplier)} / {t('Image')}</div></div>)}</div>}
-    {referencePricing && <div className='bg-muted/20 grid gap-3 rounded-lg border p-3 sm:grid-cols-2'>
-      <div>
-        <div className='text-muted-foreground text-xs'>{t('Reference image price per image')}</div>
-        <div className='mt-1 font-mono text-sm font-semibold'>{formatCurrencyFromUSD(referencePricing.unit_price * ratio * retailMultiplier)} / {t('Image')}</div>
-      </div>
-      <div>
-        <div className='text-muted-foreground text-xs'>{t('Free reference images per request')}</div>
-        <div className='mt-1 font-mono text-sm font-semibold'>{referencePricing.free_count}</div>
-      </div>
-    </div>}
-  </section>
+  return (
+    <section className='space-y-3'>
+      <SectionTitle>{t('Image {{parameter}} prices', { parameter: pricingParameter })}</SectionTitle>
+      <p className='text-muted-foreground text-xs'>
+        {t(
+          'The {{parameter}} value determines the image price. Ratio only controls the aspect ratio and does not affect pricing.',
+          { parameter: pricingParameter }
+        )}
+      </p>
+      {groups.length > 0 && (
+        <label className='flex items-center gap-2 text-sm'>
+          <span>{t('Pricing group')}</span>
+          <select
+            className='bg-background border-input rounded-md border px-2 py-1'
+            value={group}
+            onChange={(event) => setSelectedGroup(event.target.value)}
+          >
+            {groups.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <span className='text-muted-foreground font-mono text-xs'>
+            {ratio}x
+          </span>
+        </label>
+      )}
+      {prices && Object.keys(prices).length > 0 && (
+        <div className='grid gap-2 sm:grid-cols-2 lg:grid-cols-5'>
+          {Object.entries(prices)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([resolution, price]) => (
+              <div
+                key={resolution}
+                className='bg-muted/20 rounded-lg border p-3'
+              >
+                <div className='text-muted-foreground text-xs'>
+                  {pricingParameter}: {resolution}
+                </div>
+                <div className='mt-1 font-mono text-sm font-semibold'>
+                  {formatCurrencyFromUSD(price * ratio * retailMultiplier)} /{' '}
+                  {t('Image')}
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
+      {referencePricing && (
+        <div className='bg-muted/20 grid gap-3 rounded-lg border p-3 sm:grid-cols-2'>
+          <div>
+            <div className='text-muted-foreground text-xs'>
+              {t('Reference image price per image')}
+            </div>
+            <div className='mt-1 font-mono text-sm font-semibold'>
+              {formatCurrencyFromUSD(
+                referencePricing.unit_price * ratio * retailMultiplier
+              )}{' '}
+              / {t('Image')}
+            </div>
+          </div>
+          <div>
+            <div className='text-muted-foreground text-xs'>
+              {t('Free reference images per request')}
+            </div>
+            <div className='mt-1 font-mono text-sm font-semibold'>
+              {referencePricing.free_count}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  )
 }
 
 function DoubaoVideoPricingSection(props: {
@@ -1152,7 +1345,10 @@ function HappyWanPricingSection(props: {
 function SeedAudioPricingSection(props: {
   model: PricingModel
   groupRatio: Record<string, number>
-  usableGroup: Record<string, { desc: string; ratio: number; smart_group_assigned?: boolean }>
+  usableGroup: Record<
+    string,
+    { desc: string; ratio: number; smart_group_assigned?: boolean }
+  >
   usdExchangeRate: number
   priceRate: number
   showRechargePrice: boolean
@@ -1160,39 +1356,86 @@ function SeedAudioPricingSection(props: {
   const { t } = useTranslation()
   const groups = useMemo(() => {
     const visible = getVisibleModelGroups(props.model, props.usableGroup)
-    const typedGroups = visible.filter((name) => (props.model.group_channel_types?.[name] ?? []).length > 0)
+    const typedGroups = visible.filter(
+      (name) => (props.model.group_channel_types?.[name] ?? []).length > 0
+    )
     return typedGroups.length > 0
-      ? visible.filter((name) => (props.model.group_channel_types?.[name] ?? []).includes(61))
+      ? visible.filter((name) =>
+          (props.model.group_channel_types?.[name] ?? []).includes(61)
+        )
       : visible
   }, [props.model, props.usableGroup])
   const [selectedGroup, setSelectedGroup] = useState('')
-  const fallbackGroup = [...groups].sort((a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1))[0] ?? ''
+  const fallbackGroup =
+    [...groups].sort(
+      (a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1)
+    )[0] ?? ''
   const group = groups.includes(selectedGroup) ? selectedGroup : fallbackGroup
   const ratio = group ? (props.groupRatio[group] ?? 1) : 1
   const prices = props.model.seedaudio_pricing
-  const multiplier = (props.showRechargePrice ? props.priceRate : 1) * ratio / Math.max(props.usdExchangeRate, 0.000001)
+  const multiplier =
+    ((props.showRechargePrice ? props.priceRate : 1) * ratio) /
+    Math.max(props.usdExchangeRate, 0.000001)
   const rows = [
     [t('Audio generation'), prices?.audio_generation],
     [t('Audio separation'), prices?.audio_separation],
     [t('Reference video audio'), prices?.video_reference],
     [t('Video dubbing'), prices?.video_dubbing],
   ] as const
-  return <section className='space-y-3'>
-    <label className='flex max-w-sm items-center gap-3 text-sm'>
-      <span className='shrink-0 font-medium'>{t('Pricing group')}</span>
-      <select value={group} onChange={(event) => setSelectedGroup(event.target.value)} className='bg-background border-input h-9 min-w-0 flex-1 rounded-md border px-2'>
-        {groups.map((name) => <option key={name} value={name}>{props.usableGroup[name]?.desc || name}</option>)}
-      </select>
-      <span className='text-muted-foreground text-xs'>{ratio}x</span>
-    </label>
-    {group && props.usableGroup[group]?.desc && <p className='text-muted-foreground text-xs'>{props.usableGroup[group].desc}</p>}
-    <p className='text-muted-foreground text-xs'>{t('SeedAudio charges by returned usage.duration_ms. Prices below include the selected group multiplier.')}</p>
-    <div className='overflow-x-auto rounded-md border'>
-      <table className='w-full text-sm'><thead><tr className='bg-muted/40 text-left'><th className='p-2'>{t('Task type')}</th><th className='p-2'>{t('Price per minute')}</th></tr></thead>
-        <tbody>{rows.map(([name, price]) => <tr key={name} className='border-t'><td className='p-2'>{name}</td><td className='p-2 font-mono'>{formatCurrencyFromUSD(((price ?? 0) * multiplier), { digitsLarge: 4, digitsSmall: 6, abbreviate: false })} / {t('minute')}</td></tr>)}</tbody>
-      </table>
-    </div>
-  </section>
+  return (
+    <section className='space-y-3'>
+      <label className='flex max-w-sm items-center gap-3 text-sm'>
+        <span className='shrink-0 font-medium'>{t('Pricing group')}</span>
+        <select
+          value={group}
+          onChange={(event) => setSelectedGroup(event.target.value)}
+          className='bg-background border-input h-9 min-w-0 flex-1 rounded-md border px-2'
+        >
+          {groups.map((name) => (
+            <option key={name} value={name}>
+              {props.usableGroup[name]?.desc || name}
+            </option>
+          ))}
+        </select>
+        <span className='text-muted-foreground text-xs'>{ratio}x</span>
+      </label>
+      {group && props.usableGroup[group]?.desc && (
+        <p className='text-muted-foreground text-xs'>
+          {props.usableGroup[group].desc}
+        </p>
+      )}
+      <p className='text-muted-foreground text-xs'>
+        {t(
+          'SeedAudio charges by returned usage.duration_ms. Prices below include the selected group multiplier.'
+        )}
+      </p>
+      <div className='overflow-x-auto rounded-md border'>
+        <table className='w-full text-sm'>
+          <thead>
+            <tr className='bg-muted/40 text-left'>
+              <th className='p-2'>{t('Task type')}</th>
+              <th className='p-2'>{t('Price per minute')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([name, price]) => (
+              <tr key={name} className='border-t'>
+                <td className='p-2'>{name}</td>
+                <td className='p-2 font-mono'>
+                  {formatCurrencyFromUSD((price ?? 0) * multiplier, {
+                    digitsLarge: 4,
+                    digitsSmall: 6,
+                    abbreviate: false,
+                  })}{' '}
+                  / {t('minute')}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
 }
 
 function VideoProtocolPricingSection(props: {
@@ -1683,19 +1926,62 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
     Boolean(props.model.billing_expr)
   const hasImageResolutionPricing = Boolean(
     props.model.image_resolution_pricing &&
-      Object.keys(props.model.image_resolution_pricing).length > 0
+    Object.keys(props.model.image_resolution_pricing).length > 0
   )
-  const renderBasePricing = () => {
+  const renderLegacyPricing = (model: PricingModel) => {
     if (hasImageResolutionPricing) {
-      return <ImageResolutionPricingSection {...props} />
+      return <ImageResolutionPricingSection {...props} model={model} />
     }
-    if (props.model.seedaudio_pricing) {
-      return <SeedAudioPricingSection model={props.model} groupRatio={props.groupRatio} usableGroup={props.usableGroup} usdExchangeRate={props.usdExchangeRate} priceRate={props.priceRate} showRechargePrice={showRechargePrice} />
+    if (model.seedaudio_pricing) {
+      return (
+        <SeedAudioPricingSection
+          model={model}
+          groupRatio={props.groupRatio}
+          usableGroup={props.usableGroup}
+          usdExchangeRate={props.usdExchangeRate}
+          priceRate={props.priceRate}
+          showRechargePrice={showRechargePrice}
+        />
+      )
     }
-    if (props.model.happywan_pricing || (props.model.doubao_video_output_pricing?.length ?? 0) > 0) {
-      return <VideoProtocolPricingSection model={props.model} groupRatio={props.groupRatio} usableGroup={props.usableGroup} priceRate={props.priceRate} usdExchangeRate={props.usdExchangeRate} tokenUnit={props.tokenUnit} showRechargePrice={showRechargePrice} />
+    if (
+      model.happywan_pricing ||
+      (model.doubao_video_output_pricing?.length ?? 0) > 0
+    ) {
+      return (
+        <VideoProtocolPricingSection
+          model={model}
+          groupRatio={props.groupRatio}
+          usableGroup={props.usableGroup}
+          priceRate={props.priceRate}
+          usdExchangeRate={props.usdExchangeRate}
+          tokenUnit={props.tokenUnit}
+          showRechargePrice={showRechargePrice}
+        />
+      )
     }
-    return <PriceSection model={props.model} priceRate={props.priceRate} usdExchangeRate={props.usdExchangeRate} tokenUnit={props.tokenUnit} showRechargePrice={showRechargePrice} />
+    return (
+      <PriceSection
+        model={model}
+        priceRate={props.priceRate}
+        usdExchangeRate={props.usdExchangeRate}
+        tokenUnit={props.tokenUnit}
+        showRechargePrice={showRechargePrice}
+      />
+    )
+  }
+  const hasOpenAIVideoPricing =
+    Object.keys(props.model.openai_video_resolution_pricing ?? {}).length > 0
+  const renderBasePricing = () => {
+    if (hasOpenAIVideoPricing) {
+      return (
+        <OpenAIVideoPricingSection
+          {...props}
+          renderLegacy={renderLegacyPricing}
+        />
+      )
+    }
+    return renderLegacyPricing(props.model)
   }
 
   return (
@@ -1725,10 +2011,17 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
           <section className='bg-card/60 space-y-5 rounded-xl border p-4 shadow-sm'>
             <SectionTitle>{t('Pricing')}</SectionTitle>
             {renderBasePricing()}
-            {!hasImageResolutionPricing && isDynamic && (
-              <DynamicPricingBreakdown billingExpr={props.model.billing_expr} />
-            )}
-            {!hasImageResolutionPricing && !props.model.seedaudio_pricing && !props.model.happywan_pricing &&
+            {!hasOpenAIVideoPricing &&
+              !hasImageResolutionPricing &&
+              isDynamic && (
+                <DynamicPricingBreakdown
+                  billingExpr={props.model.billing_expr}
+                />
+              )}
+            {!hasOpenAIVideoPricing &&
+              !hasImageResolutionPricing &&
+              !props.model.seedaudio_pricing &&
+              !props.model.happywan_pricing &&
               (props.model.doubao_video_output_pricing?.length ?? 0) === 0 && (
                 <GroupPricingSection
                   model={props.model}

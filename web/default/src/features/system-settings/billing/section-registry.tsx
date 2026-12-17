@@ -120,10 +120,13 @@ const BILLING_SECTIONS = [
           HappyWanPricing: settings.HappyWanPricing ?? '{}',
           SeedAudioPricing: settings.SeedAudioPricing ?? '{}',
           ImageResolutionPricing: settings.ImageResolutionPricing ?? '{}',
+          OpenAIVideoResolutionPricing:
+            settings.OpenAIVideoResolutionPricing ?? '{}',
         }}
         visibleTabs={[
           'models',
           'video-prices',
+          'openai-video-prices',
           'audio-prices',
           'image-prices',
           'tool-prices',

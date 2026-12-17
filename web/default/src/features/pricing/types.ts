@@ -50,6 +50,8 @@ export type PricingModel = {
   create_cache_ratio?: number | null
   image_ratio?: number | null
   image_resolution_pricing?: Record<string, number>
+  image_pricing_parameter?: 'resolution' | 'size'
+  openai_video_resolution_pricing?: Record<string, number>
   reference_image_pricing?: {
     free_count: number
     unit_price: number

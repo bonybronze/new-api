@@ -88,11 +88,18 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) types.
 func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta) (types.PriceData, error) {
 	modelPrice, usePrice := ratio_setting.GetModelPrice(info.OriginModelName, false)
 	imageResolutionPrice := false
-	if meta != nil && meta.ImageResolution != "" {
-		if price, matched, configured := ratio_setting.GetImageResolutionPrice(info.OriginModelName, meta.ImageResolution); configured && matched {
-			modelPrice = price
-			usePrice = true
-			imageResolutionPrice = true
+	if meta != nil {
+		parameter, configured := ratio_setting.GetImagePricingParameter(info.OriginModelName)
+		tier := meta.ImageResolution
+		if parameter == ratio_setting.ImagePricingParameterSize {
+			tier = meta.ImageSize
+		}
+		if configured && tier != "" {
+			if price, matched, _ := ratio_setting.GetImagePricing(info.OriginModelName, tier); matched {
+				modelPrice = price
+				usePrice = true
+				imageResolutionPrice = true
+			}
 		}
 	}
 
@@ -292,6 +299,9 @@ func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (types
 }
 
 func HasModelBillingConfig(modelName string) bool {
+	if _, ok := ratio_setting.GetOpenAIVideoResolutionPricing(modelName); ok {
+		return true
+	}
 	if _, ok := ratio_setting.GetModelPrice(modelName, false); ok {
 		return true
 	}

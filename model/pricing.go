@@ -16,35 +16,37 @@ import (
 )
 
 type Pricing struct {
-	ModelName               string                  `json:"model_name"`
-	Description             string                  `json:"description,omitempty"`
-	DescriptionEn           string                  `json:"description_en,omitempty"`
-	Icon                    string                  `json:"icon,omitempty"`
-	Tags                    string                  `json:"tags,omitempty"`
-	VendorID                int                     `json:"vendor_id,omitempty"`
-	Recommended             int                     `json:"recommended,omitempty"`
-	IsVideoModel            int                     `json:"is_video_model,omitempty"`
-	QuotaType               int                     `json:"quota_type"`
-	ModelRatio              float64                 `json:"model_ratio"`
-	ModelPrice              float64                 `json:"model_price"`
-	RequestPriceUnits       int                     `json:"request_price_units,omitempty"`
-	RequestPriceDisplayUnit string                  `json:"request_price_display_unit,omitempty"`
-	OwnerBy                 string                  `json:"owner_by"`
-	CompletionRatio         float64                 `json:"completion_ratio"`
-	CacheRatio              *float64                `json:"cache_ratio,omitempty"`
-	CreateCacheRatio        *float64                `json:"create_cache_ratio,omitempty"`
-	ImageRatio              *float64                `json:"image_ratio,omitempty"`
-	ImageResolutionPricing  map[string]float64      `json:"image_resolution_pricing,omitempty"`
-	ReferenceImagePricing   *ratio_setting.ReferenceImagePricing `json:"reference_image_pricing,omitempty"`
-	AudioRatio              *float64                `json:"audio_ratio,omitempty"`
-	AudioCompletionRatio    *float64                `json:"audio_completion_ratio,omitempty"`
-	EnableGroup             []string                `json:"enable_groups"`
-	GroupChannelTypes       map[string][]int        `json:"group_channel_types,omitempty"`
-	SupportedEndpointTypes  []constant.EndpointType `json:"supported_endpoint_types"`
-	Endpoints               string                  `json:"endpoints,omitempty"`
-	BillingMode             string                  `json:"billing_mode,omitempty"`
-	BillingExpr             string                  `json:"billing_expr,omitempty"`
-	PricingVersion          string                  `json:"pricing_version,omitempty"`
+	ModelName                    string                               `json:"model_name"`
+	Description                  string                               `json:"description,omitempty"`
+	DescriptionEn                string                               `json:"description_en,omitempty"`
+	Icon                         string                               `json:"icon,omitempty"`
+	Tags                         string                               `json:"tags,omitempty"`
+	VendorID                     int                                  `json:"vendor_id,omitempty"`
+	Recommended                  int                                  `json:"recommended,omitempty"`
+	IsVideoModel                 int                                  `json:"is_video_model,omitempty"`
+	QuotaType                    int                                  `json:"quota_type"`
+	ModelRatio                   float64                              `json:"model_ratio"`
+	ModelPrice                   float64                              `json:"model_price"`
+	RequestPriceUnits            int                                  `json:"request_price_units,omitempty"`
+	RequestPriceDisplayUnit      string                               `json:"request_price_display_unit,omitempty"`
+	OwnerBy                      string                               `json:"owner_by"`
+	CompletionRatio              float64                              `json:"completion_ratio"`
+	CacheRatio                   *float64                             `json:"cache_ratio,omitempty"`
+	CreateCacheRatio             *float64                             `json:"create_cache_ratio,omitempty"`
+	ImageRatio                   *float64                             `json:"image_ratio,omitempty"`
+	OpenAIVideoResolutionPricing map[string]float64                   `json:"openai_video_resolution_pricing,omitempty"`
+	ImageResolutionPricing       map[string]float64                   `json:"image_resolution_pricing,omitempty"`
+	ImagePricingParameter        string                               `json:"image_pricing_parameter,omitempty"`
+	ReferenceImagePricing        *ratio_setting.ReferenceImagePricing `json:"reference_image_pricing,omitempty"`
+	AudioRatio                   *float64                             `json:"audio_ratio,omitempty"`
+	AudioCompletionRatio         *float64                             `json:"audio_completion_ratio,omitempty"`
+	EnableGroup                  []string                             `json:"enable_groups"`
+	GroupChannelTypes            map[string][]int                     `json:"group_channel_types,omitempty"`
+	SupportedEndpointTypes       []constant.EndpointType              `json:"supported_endpoint_types"`
+	Endpoints                    string                               `json:"endpoints,omitempty"`
+	BillingMode                  string                               `json:"billing_mode,omitempty"`
+	BillingExpr                  string                               `json:"billing_expr,omitempty"`
+	PricingVersion               string                               `json:"pricing_version,omitempty"`
 }
 
 type PricingVendor struct {
@@ -354,7 +356,9 @@ func updatePricing() {
 		if imageRatio, ok := ratio_setting.GetImageRatio(model); ok {
 			pricing.ImageRatio = &imageRatio
 		}
+		pricing.OpenAIVideoResolutionPricing, _ = ratio_setting.GetOpenAIVideoResolutionPricing(model)
 		pricing.ImageResolutionPricing, _ = ratio_setting.GetImageResolutionPricing(model)
+		pricing.ImagePricingParameter, _ = ratio_setting.GetImagePricingParameter(model)
 		if referenceImagePricing, ok := ratio_setting.GetReferenceImagePricing(model); ok {
 			pricing.ReferenceImagePricing = &referenceImagePricing
 		}

@@ -157,8 +157,13 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		return nil, service.TaskErrorWrapperLocal(fmt.Errorf("invalid api platform: %s", platform), "invalid_api_platform", http.StatusBadRequest)
 	}
 	adaptor.Init(info)
-	if taskErr := adaptor.ValidateRequestAndSetAction(c, info); taskErr != nil {
-		return nil, taskErr
+	if err := helper.PrepareOpenAIVideoSecondBilling(c, info); err != nil {
+		return nil, service.TaskErrorWrapperLocal(err, "invalid_video_pricing_request", http.StatusBadRequest)
+	}
+	if info.OpenAIVideoSecondBilling == nil {
+		if taskErr := adaptor.ValidateRequestAndSetAction(c, info); taskErr != nil {
+			return nil, taskErr
+		}
 	}
 
 	// 2. 确定模型名称
@@ -183,7 +188,13 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	// 4. 价格计算：基础模型价格
 	info.OriginModelName = modelName
 	var priceData types.PriceData
-	if info.ChannelType == constant.ChannelTypeHappyWan {
+	if info.OpenAIVideoSecondBilling != nil {
+		var err error
+		priceData, err = helper.OpenAIVideoSecondPriceData(c, info)
+		if err != nil {
+			return nil, service.TaskErrorWrapperLocal(err, "invalid_video_charge", http.StatusBadRequest)
+		}
+	} else if info.ChannelType == constant.ChannelTypeHappyWan {
 		groupRatioInfo := helper.HandleGroupRatio(c, info)
 		priceData = types.PriceData{GroupRatioInfo: groupRatioInfo}
 	} else {
@@ -201,12 +212,14 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	// 5. 计费估算：让适配器根据用户请求提供 OtherRatios（时长、分辨率等）
 	//    必须在 ModelPriceHelperPerCall 之后调用（它会重建 PriceData）。
 	//    ResolveOriginTask 可能已在 remix 路径中预设了 OtherRatios，此处合并。
-	if estimatedRatios := adaptor.EstimateBilling(c, info); len(estimatedRatios) > 0 {
-		for k, v := range estimatedRatios {
-			info.PriceData.AddOtherRatio(k, v)
+	if info.OpenAIVideoSecondBilling == nil {
+		if estimatedRatios := adaptor.EstimateBilling(c, info); len(estimatedRatios) > 0 {
+			for k, v := range estimatedRatios {
+				info.PriceData.AddOtherRatio(k, v)
+			}
 		}
 	}
-	if info.ChannelType == constant.ChannelTypeHappyWan {
+	if info.ChannelType == constant.ChannelTypeHappyWan && info.OpenAIVideoSecondBilling == nil {
 		if !info.HappyWanPricingReady {
 			return nil, service.TaskErrorWrapperLocal(fmt.Errorf("HappyWan pricing is not configured"), "pricing_not_configured", http.StatusBadRequest)
 		}
@@ -266,13 +279,14 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 
 	// 11. 提交后计费调整：让适配器根据上游实际返回调整 OtherRatios
 	finalQuota := info.PriceData.Quota
-	if adjustedRatios := adaptor.AdjustBillingOnSubmit(info, taskData); len(adjustedRatios) > 0 {
-		// 基于调整后的 ratios 重新计算 quota
-		finalQuota = recalcQuotaFromRatios(info, adjustedRatios)
-		info.PriceData.OtherRatios = adjustedRatios
-		info.PriceData.Quota = finalQuota
+	if info.OpenAIVideoSecondBilling == nil {
+		if adjustedRatios := adaptor.AdjustBillingOnSubmit(info, taskData); len(adjustedRatios) > 0 {
+			// 基于调整后的 ratios 重新计算 quota
+			finalQuota = recalcQuotaFromRatios(info, adjustedRatios)
+			info.PriceData.OtherRatios = adjustedRatios
+			info.PriceData.Quota = finalQuota
+		}
 	}
-
 	return &TaskSubmitResult{
 		UpstreamTaskID: upstreamTaskID,
 		TaskData:       taskData,

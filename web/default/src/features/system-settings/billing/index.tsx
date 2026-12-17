@@ -52,6 +52,7 @@ const defaultBillingSettings: BillingSettings = {
   HappyWanPricing: '{}',
   SeedAudioPricing: '{}',
   ImageResolutionPricing: '{}',
+  OpenAIVideoResolutionPricing: '{}',
   ExposeRatioEnabled: false,
   'billing_setting.billing_mode': '{}',
   'billing_setting.billing_expr': '{}',

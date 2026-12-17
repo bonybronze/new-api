@@ -595,7 +595,7 @@ func RelayTask(c *gin.Context) {
 		})
 
 		referenceVideoTokenBilling := false
-		if c.Request.Method == http.MethodPost &&
+		if relayInfo.OpenAIVideoSecondBilling == nil && c.Request.Method == http.MethodPost &&
 			c.Request.URL.Path == "/v1/videos" &&
 			billing_setting.GetBillingMode(relayInfo.OriginModelName) == billing_setting.BillingModePerRequestReferenceVideo {
 			request, requestErr := relaycommon.GetTaskRequest(c)
@@ -609,6 +609,7 @@ func RelayTask(c *gin.Context) {
 		task.PrivateData.TokenId = relayInfo.TokenId
 		task.PrivateData.NodeName = common.NodeName
 		task.PrivateData.BillingContext = &model.TaskBillingContext{
+			OpenAIVideoSecondBilling:   relayInfo.OpenAIVideoSecondBilling,
 			ModelPrice:                 relayInfo.PriceData.ModelPrice,
 			GroupRatio:                 relayInfo.PriceData.GroupRatioInfo.GroupRatio,
 			ModelRatio:                 relayInfo.PriceData.ModelRatio,

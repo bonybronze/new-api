@@ -12,9 +12,9 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { useUpdateOption } from '../hooks/use-update-option'
-import { usePricingSymbol } from './use-pricing-symbol'
 import {
   HappyWanPricingFields,
   parseHappyWanPricing,
@@ -23,6 +23,7 @@ import {
   parseSeedAudioPricing,
   SeedAudioPricingFields,
 } from './seedaudio-pricing-fields'
+import { usePricingSymbol } from './use-pricing-symbol'
 
 type Props = {
   HappyWanPricing: string
@@ -102,9 +103,29 @@ export function AudioModelPricingTab({
   )
 }
 
-export function ImageModelPricingTab({
-  ImageResolutionPricing: imageRaw,
-}: Props) {
+export function ImageModelPricingTab(props: Props) {
+  return (
+    <ResolutionPricingEditor
+      value={props.ImageResolutionPricing}
+      video={false}
+    />
+  )
+}
+
+export function OpenAIVideoPricingTab(props: { value: string }) {
+  return <ResolutionPricingEditor value={props.value} video />
+}
+
+function ResolutionPricingEditor(props: { value: string; video: boolean }) {
+  const imageRaw = props.value
+  const currency = useSystemConfigStore((state) => state.config.currency)
+  let exchangeRate = 1
+  if (props.video && currency.quotaDisplayType === 'CNY') {
+    exchangeRate = currency.usdExchangeRate || 1
+  }
+  if (props.video && currency.quotaDisplayType === 'CUSTOM') {
+    exchangeRate = currency.customCurrencyExchangeRate || 1
+  }
   const { t } = useTranslation()
   const update = useUpdateOption()
   const currencySymbol = usePricingSymbol()
@@ -112,6 +133,7 @@ export function ImageModelPricingTab({
   const [models, setModels] = useState<Record<string, Record<string, string>>>(
     {}
   )
+  const [parameters, setParameters] = useState<Record<string, 'resolution' | 'size'>>({})
   const [newTiers, setNewTiers] = useState<Record<string, string>>({})
   useEffect(() => {
     try {
@@ -119,48 +141,68 @@ export function ImageModelPricingTab({
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         setModels(
           Object.fromEntries(
-            Object.entries(parsed as Record<string, Record<string, number>>).map(
-              ([name, prices]) => [
-                name,
-                Object.fromEntries(
-                  Object.entries(prices || {}).map(([tier, price]) => [
-                    tier,
-                    String(price),
-                  ])
-                ),
-              ]
-            )
+            Object.entries(
+            parsed as Record<string, Record<string, number> | { parameter?: string; prices?: Record<string, number> }>
+          ).map(([name, entry]) => {
+              const structured = 'prices' in entry && entry.prices
+              const prices = structured ? entry.prices : entry
+              return [name,
+              Object.fromEntries(
+                Object.entries(prices || {}).map(([tier, price]) => [
+                  props.video ? tier.toLowerCase() : tier,
+                  props.video
+                    ? String(Number((price * exchangeRate).toFixed(10)))
+                    : String(price),
+                ])
+              )] as const
+            })
           )
+        )
+        setParameters(
+          Object.fromEntries(
+            Object.entries(parsed as Record<string, { parameter?: string }>).map(([name, entry]) => [
+              name,
+              entry && typeof entry === 'object' && entry.parameter === 'size' ? 'size' : 'resolution',
+            ])
+          ) as Record<string, 'resolution' | 'size'>
         )
       }
     } catch {
-      setModels({})
+    setModels({})
+    setParameters({})
     }
-  }, [imageRaw])
-  const updateModel = (
-    name: string,
-    prices: Record<string, string>
-  ) => setModels((current) => ({ ...current, [name]: prices }))
+  }, [imageRaw, exchangeRate, props.video])
+  const updateModel = (name: string, prices: Record<string, string>) =>
+    setModels((current) => ({ ...current, [name]: prices }))
   const hasIncompletePrices = Object.values(models).some(
     (prices) =>
       Object.keys(prices).length === 0 ||
       Object.values(prices).some(
-        (value) => value.trim() === '' || !Number.isFinite(Number(value))
+        (value) =>
+          value.trim() === '' ||
+          !Number.isFinite(Number(value)) ||
+          Number(value) < 0
       )
   )
   const save = () => {
     const numericModels = Object.fromEntries(
       Object.entries(models).map(([name, prices]) => [
         name,
-        Object.fromEntries(
+        props.video ? Object.fromEntries(
           Object.entries(prices)
             .filter(([, value]) => value.trim() !== '')
-            .map(([tier, value]) => [tier, Number(value)])
-        ),
+            .map(([tier, value]) => [tier, Number(value) / exchangeRate])
+        ) : { parameter: parameters[name] ?? 'resolution', prices: Object.fromEntries(
+          Object.entries(prices)
+            .filter(([, value]) => value.trim() !== '')
+            .map(([tier, value]) => [tier, Number(value) / exchangeRate])
+        ) },
       ])
     )
     update.mutate({
-      key: 'ImageResolutionPricing',
+      key: props.video
+        ? 'OpenAIVideoResolutionPricing'
+        : 'ImageResolutionPricing',
       value: JSON.stringify(numericModels, null, 2),
     })
   }
@@ -168,12 +210,18 @@ export function ImageModelPricingTab({
     <div className='space-y-5 rounded-lg border p-4'>
       <div>
         <h3 className='text-sm font-semibold'>
-          {t('Image model resolution prices')}
+          {props.video
+            ? t('OpenAI video model prices')
+            : t('Image model tier prices')}
         </h3>
         <p className='text-muted-foreground mt-1 text-sm'>
-          {t(
-          'Add the resolution tiers supported by each model and set a price per image. These models require resolution; size is rejected.'
-          )}
+          {props.video
+            ? t(
+                'Set a price per output second for each resolution. Applies only to POST /v1/videos and overrides ordinary model prices. Resolution and duration (or seconds) are required.'
+              )
+            : t(
+                'Choose resolution or size as the pricing parameter, then set a price per image for each tier. Ratio is passed through and does not affect pricing.'
+              )}
         </p>
       </div>
       <div className='flex max-w-xl gap-2'>
@@ -191,6 +239,7 @@ export function ImageModelPricingTab({
               return
             }
             updateModel(name, {})
+            if (!props.video) setParameters((current) => ({ ...current, [name]: 'resolution' }))
             setNewModel('')
           }}
         >
@@ -210,6 +259,7 @@ export function ImageModelPricingTab({
                 const next = { ...models }
                 delete next[modelName]
                 setModels(next)
+                if (!props.video) setParameters((current) => { const nextParameters = { ...current }; delete nextParameters[modelName]; return nextParameters })
                 setNewTiers((current) => {
                   const nextTiers = { ...current }
                   delete nextTiers[modelName]
@@ -221,15 +271,33 @@ export function ImageModelPricingTab({
               {t('Delete')}
             </Button>
           </div>
+          {!props.video && (
+            <label className='flex items-center gap-2 text-sm'>
+              <span>{t('Pricing parameter')}</span>
+              <select
+                className='bg-background border-input rounded-md border px-2 py-1'
+                value={parameters[modelName] ?? 'resolution'}
+                onChange={(event) => setParameters((current) => ({ ...current, [modelName]: event.target.value as 'resolution' | 'size' }))}
+              >
+                <option value='resolution'>resolution</option>
+                <option value='size'>size</option>
+              </select>
+            </label>
+          )}
           <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
             {Object.entries(prices).map(([tier, price]) => (
               <label key={tier} className='space-y-1 text-sm'>
                 <span className='flex items-center justify-between gap-2'>
-                  <span>{tier} · {currencySymbol}/{t('Image')}</span>
+                  <span>
+                    {tier} · {currencySymbol}/
+                    {props.video ? t('second') : t('Image')}
+                  </span>
                   <button
                     type='button'
                     className='text-muted-foreground hover:text-destructive'
-                    aria-label={t('Remove resolution {{resolution}}', { resolution: tier })}
+                    aria-label={t('Remove pricing tier {{resolution}}', {
+                      resolution: tier,
+                    })}
                     onClick={() => {
                       const next = { ...prices }
                       delete next[tier]
@@ -245,11 +313,16 @@ export function ImageModelPricingTab({
                   placeholder='0.00'
                   onChange={(e) => {
                     const value = e.target.value
-                    if (value !== '' && !/^\d*(\.\d{0,2})?$/.test(value)) {
+                    if (
+                      value !== '' &&
+                      !(
+                        props.video ? /^\d*(\.\d{0,6})?$/ : /^\d*(\.\d{0,2})?$/
+                      ).test(value)
+                    ) {
                       return
                     }
                     const next = { ...prices }
-                    if (value === '') {
+                    if (value === '' && !props.video) {
                       delete next[tier]
                     } else {
                       next[tier] = value
@@ -263,7 +336,11 @@ export function ImageModelPricingTab({
           <div className='flex max-w-xl gap-2'>
             <Input
               value={newTiers[modelName] ?? ''}
-              placeholder={t('Resolution, e.g. 1K or 6K')}
+              placeholder={
+                props.video
+                  ? t('Resolution, e.g. 480p or 1080p')
+                  : t('Pricing tier, e.g. 1K, 1.5K or 2K')
+              }
               onChange={(event) =>
                 setNewTiers((current) => ({
                   ...current,
@@ -273,8 +350,15 @@ export function ImageModelPricingTab({
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault()
-                  const tier = (newTiers[modelName] ?? '').trim().toUpperCase()
-                  if (!/^[A-Z0-9][A-Z0-9._-]{0,31}$/.test(tier) || prices[tier] !== undefined) return
+                  const tier = props.video
+                    ? (newTiers[modelName] ?? '').trim().toLowerCase()
+                    : (newTiers[modelName] ?? '').trim().toUpperCase()
+                  if (
+                    !/^[A-Z0-9][A-Z0-9._-]{0,31}$/i.test(tier) ||
+                    prices[tier] !== undefined
+                  ) {
+                    return
+                  }
                   updateModel(modelName, { ...prices, [tier]: '' })
                   setNewTiers((current) => ({ ...current, [modelName]: '' }))
                 }
@@ -284,8 +368,15 @@ export function ImageModelPricingTab({
               type='button'
               variant='outline'
               onClick={() => {
-                const tier = (newTiers[modelName] ?? '').trim().toUpperCase()
-                if (!/^[A-Z0-9][A-Z0-9._-]{0,31}$/.test(tier) || prices[tier] !== undefined) return
+                const tier = props.video
+                  ? (newTiers[modelName] ?? '').trim().toLowerCase()
+                  : (newTiers[modelName] ?? '').trim().toUpperCase()
+                if (
+                  !/^[A-Z0-9][A-Z0-9._-]{0,31}$/i.test(tier) ||
+                  prices[tier] !== undefined
+                ) {
+                  return
+                }
                 updateModel(modelName, { ...prices, [tier]: '' })
                 setNewTiers((current) => ({ ...current, [modelName]: '' }))
               }}

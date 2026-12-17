@@ -47,6 +47,7 @@ import { Route as AuthenticatedUsageLogsIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedSystemSettingsIndexRouteImport } from './routes/_authenticated/system-settings/index'
 import { Route as AuthenticatedSystemInfoIndexRouteImport } from './routes/_authenticated/system-info/index'
 import { Route as AuthenticatedSubscriptionsIndexRouteImport } from './routes/_authenticated/subscriptions/index'
+import { Route as AuthenticatedSmartGroupsIndexRouteImport } from './routes/_authenticated/smart-groups/index'
 import { Route as AuthenticatedScriptVersionsIndexRouteImport } from './routes/_authenticated/script-versions/index'
 import { Route as AuthenticatedScriptReviewIndexRouteImport } from './routes/_authenticated/script-review/index'
 import { Route as AuthenticatedRedemptionCodesIndexRouteImport } from './routes/_authenticated/redemption-codes/index'
@@ -62,8 +63,6 @@ import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedChannelsIndexRouteImport } from './routes/_authenticated/channels/index'
 import { Route as AuthenticatedBuyAitokenIndexRouteImport } from './routes/_authenticated/buy-aitoken/index'
 import { Route as AuthenticatedAffiliateIndexRouteImport } from './routes/_authenticated/affiliate/index'
-import { Route as AuthenticatedAffiliateTasksUserIdRouteImport } from './routes/_authenticated/affiliate/tasks/$userId'
-import { Route as AuthenticatedSmartGroupsIndexRouteImport } from './routes/_authenticated/smart-groups/index'
 import { Route as AuthenticatedUsageLogsSectionRouteImport } from './routes/_authenticated/usage-logs/$section'
 import { Route as AuthenticatedModelsSectionRouteImport } from './routes/_authenticated/models/$section'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
@@ -84,6 +83,7 @@ import { Route as AuthenticatedSystemSettingsModelsSectionRouteImport } from './
 import { Route as AuthenticatedSystemSettingsContentSectionRouteImport } from './routes/_authenticated/system-settings/content/$section'
 import { Route as AuthenticatedSystemSettingsBillingSectionRouteImport } from './routes/_authenticated/system-settings/billing/$section'
 import { Route as AuthenticatedSystemSettingsAuthSectionRouteImport } from './routes/_authenticated/system-settings/auth/$section'
+import { Route as AuthenticatedAffiliateTasksUserIdRouteImport } from './routes/_authenticated/affiliate/tasks/$userId'
 
 const UserAgreementRoute = UserAgreementRouteImport.update({
   id: '/user-agreement',
@@ -280,6 +280,12 @@ const AuthenticatedSubscriptionsIndexRoute =
     path: '/subscriptions/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSmartGroupsIndexRoute =
+  AuthenticatedSmartGroupsIndexRouteImport.update({
+    id: '/smart-groups/',
+    path: '/smart-groups/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedScriptVersionsIndexRoute =
   AuthenticatedScriptVersionsIndexRouteImport.update({
     id: '/script-versions/',
@@ -367,18 +373,6 @@ const AuthenticatedAffiliateIndexRoute =
   AuthenticatedAffiliateIndexRouteImport.update({
     id: '/affiliate/',
     path: '/affiliate/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedAffiliateTasksUserIdRoute =
-  AuthenticatedAffiliateTasksUserIdRouteImport.update({
-    id: '/affiliate/tasks/$userId',
-    path: '/affiliate/tasks/$userId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedSmartGroupsIndexRoute =
-  AuthenticatedSmartGroupsIndexRouteImport.update({
-    id: '/smart-groups/',
-    path: '/smart-groups/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedUsageLogsSectionRoute =
@@ -499,6 +493,12 @@ const AuthenticatedSystemSettingsAuthSectionRoute =
     path: '/auth/$section',
     getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
   } as any)
+const AuthenticatedAffiliateTasksUserIdRoute =
+  AuthenticatedAffiliateTasksUserIdRouteImport.update({
+    id: '/affiliate/tasks/$userId',
+    path: '/affiliate/tasks/$userId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -537,8 +537,6 @@ export interface FileRoutesByFullPath {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/affiliate/': typeof AuthenticatedAffiliateIndexRoute
-  '/affiliate/tasks/$userId': typeof AuthenticatedAffiliateTasksUserIdRoute
-  '/smart-groups/': typeof AuthenticatedSmartGroupsIndexRoute
   '/buy-aitoken/': typeof AuthenticatedBuyAitokenIndexRoute
   '/channels/': typeof AuthenticatedChannelsIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -553,6 +551,7 @@ export interface FileRoutesByFullPath {
   '/redemption-codes/': typeof AuthenticatedRedemptionCodesIndexRoute
   '/script-review/': typeof AuthenticatedScriptReviewIndexRoute
   '/script-versions/': typeof AuthenticatedScriptVersionsIndexRoute
+  '/smart-groups/': typeof AuthenticatedSmartGroupsIndexRoute
   '/subscriptions/': typeof AuthenticatedSubscriptionsIndexRoute
   '/system-info/': typeof AuthenticatedSystemInfoIndexRoute
   '/system-settings/': typeof AuthenticatedSystemSettingsIndexRoute
@@ -560,6 +559,7 @@ export interface FileRoutesByFullPath {
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/wallet/': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
+  '/affiliate/tasks/$userId': typeof AuthenticatedAffiliateTasksUserIdRoute
   '/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -611,8 +611,6 @@ export interface FileRoutesByTo {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/affiliate': typeof AuthenticatedAffiliateIndexRoute
-  '/affiliate/tasks/$userId': typeof AuthenticatedAffiliateTasksUserIdRoute
-  '/smart-groups': typeof AuthenticatedSmartGroupsIndexRoute
   '/buy-aitoken': typeof AuthenticatedBuyAitokenIndexRoute
   '/channels': typeof AuthenticatedChannelsIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
@@ -627,6 +625,7 @@ export interface FileRoutesByTo {
   '/redemption-codes': typeof AuthenticatedRedemptionCodesIndexRoute
   '/script-review': typeof AuthenticatedScriptReviewIndexRoute
   '/script-versions': typeof AuthenticatedScriptVersionsIndexRoute
+  '/smart-groups': typeof AuthenticatedSmartGroupsIndexRoute
   '/subscriptions': typeof AuthenticatedSubscriptionsIndexRoute
   '/system-info': typeof AuthenticatedSystemInfoIndexRoute
   '/system-settings': typeof AuthenticatedSystemSettingsIndexRoute
@@ -634,6 +633,7 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersIndexRoute
   '/wallet': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId': typeof PricingModelIdIndexRoute
+  '/affiliate/tasks/$userId': typeof AuthenticatedAffiliateTasksUserIdRoute
   '/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -689,8 +689,6 @@ export interface FileRoutesById {
   '/_authenticated/models/$section': typeof AuthenticatedModelsSectionRoute
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/_authenticated/affiliate/': typeof AuthenticatedAffiliateIndexRoute
-  '/_authenticated/affiliate/tasks/$userId': typeof AuthenticatedAffiliateTasksUserIdRoute
-  '/_authenticated/smart-groups/': typeof AuthenticatedSmartGroupsIndexRoute
   '/_authenticated/buy-aitoken/': typeof AuthenticatedBuyAitokenIndexRoute
   '/_authenticated/channels/': typeof AuthenticatedChannelsIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -705,6 +703,7 @@ export interface FileRoutesById {
   '/_authenticated/redemption-codes/': typeof AuthenticatedRedemptionCodesIndexRoute
   '/_authenticated/script-review/': typeof AuthenticatedScriptReviewIndexRoute
   '/_authenticated/script-versions/': typeof AuthenticatedScriptVersionsIndexRoute
+  '/_authenticated/smart-groups/': typeof AuthenticatedSmartGroupsIndexRoute
   '/_authenticated/subscriptions/': typeof AuthenticatedSubscriptionsIndexRoute
   '/_authenticated/system-info/': typeof AuthenticatedSystemInfoIndexRoute
   '/_authenticated/system-settings/': typeof AuthenticatedSystemSettingsIndexRoute
@@ -712,6 +711,7 @@ export interface FileRoutesById {
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/wallet/': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
+  '/_authenticated/affiliate/tasks/$userId': typeof AuthenticatedAffiliateTasksUserIdRoute
   '/_authenticated/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
   '/_authenticated/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/_authenticated/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
@@ -766,8 +766,6 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/usage-logs/$section'
     | '/affiliate/'
-    | '/affiliate/tasks/$userId'
-    | '/smart-groups/'
     | '/buy-aitoken/'
     | '/channels/'
     | '/dashboard/'
@@ -782,6 +780,7 @@ export interface FileRouteTypes {
     | '/redemption-codes/'
     | '/script-review/'
     | '/script-versions/'
+    | '/smart-groups/'
     | '/subscriptions/'
     | '/system-info/'
     | '/system-settings/'
@@ -789,6 +788,7 @@ export interface FileRouteTypes {
     | '/users/'
     | '/wallet/'
     | '/pricing/$modelId/'
+    | '/affiliate/tasks/$userId'
     | '/system-settings/auth/$section'
     | '/system-settings/billing/$section'
     | '/system-settings/content/$section'
@@ -840,8 +840,6 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/usage-logs/$section'
     | '/affiliate'
-    | '/affiliate/tasks/$userId'
-    | '/smart-groups'
     | '/buy-aitoken'
     | '/channels'
     | '/dashboard'
@@ -856,6 +854,7 @@ export interface FileRouteTypes {
     | '/redemption-codes'
     | '/script-review'
     | '/script-versions'
+    | '/smart-groups'
     | '/subscriptions'
     | '/system-info'
     | '/system-settings'
@@ -863,6 +862,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/wallet'
     | '/pricing/$modelId'
+    | '/affiliate/tasks/$userId'
     | '/system-settings/auth/$section'
     | '/system-settings/billing/$section'
     | '/system-settings/content/$section'
@@ -917,8 +917,6 @@ export interface FileRouteTypes {
     | '/_authenticated/models/$section'
     | '/_authenticated/usage-logs/$section'
     | '/_authenticated/affiliate/'
-    | '/_authenticated/affiliate/tasks/$userId'
-    | '/_authenticated/smart-groups/'
     | '/_authenticated/buy-aitoken/'
     | '/_authenticated/channels/'
     | '/_authenticated/dashboard/'
@@ -933,6 +931,7 @@ export interface FileRouteTypes {
     | '/_authenticated/redemption-codes/'
     | '/_authenticated/script-review/'
     | '/_authenticated/script-versions/'
+    | '/_authenticated/smart-groups/'
     | '/_authenticated/subscriptions/'
     | '/_authenticated/system-info/'
     | '/_authenticated/system-settings/'
@@ -940,6 +939,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users/'
     | '/_authenticated/wallet/'
     | '/pricing/$modelId/'
+    | '/_authenticated/affiliate/tasks/$userId'
     | '/_authenticated/system-settings/auth/$section'
     | '/_authenticated/system-settings/billing/$section'
     | '/_authenticated/system-settings/content/$section'
@@ -1249,6 +1249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSubscriptionsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/smart-groups/': {
+      id: '/_authenticated/smart-groups/'
+      path: '/smart-groups'
+      fullPath: '/smart-groups/'
+      preLoaderRoute: typeof AuthenticatedSmartGroupsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/script-versions/': {
       id: '/_authenticated/script-versions/'
       path: '/script-versions'
@@ -1354,13 +1361,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAffiliateIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/affiliate/tasks/$userId': {
-      id: '/_authenticated/affiliate/tasks/$userId'
-      path: '/affiliate/tasks/$userId'
-      fullPath: '/affiliate/tasks/$userId'
-      preLoaderRoute: typeof AuthenticatedAffiliateTasksUserIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/usage-logs/$section': {
       id: '/_authenticated/usage-logs/$section'
       path: '/usage-logs/$section'
@@ -1394,13 +1394,6 @@ declare module '@tanstack/react-router' {
       path: '/chat/$chatId'
       fullPath: '/chat/$chatId'
       preLoaderRoute: typeof AuthenticatedChatChatIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/smart-groups/': {
-      id: '/_authenticated/smart-groups/'
-      path: '/smart-groups'
-      fullPath: '/smart-groups/'
-      preLoaderRoute: typeof AuthenticatedSmartGroupsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/(auth)/user/reset': {
@@ -1508,6 +1501,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSystemSettingsAuthSectionRouteImport
       parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
     }
+    '/_authenticated/affiliate/tasks/$userId': {
+      id: '/_authenticated/affiliate/tasks/$userId'
+      path: '/affiliate/tasks/$userId'
+      fullPath: '/affiliate/tasks/$userId'
+      preLoaderRoute: typeof AuthenticatedAffiliateTasksUserIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -1604,8 +1604,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedModelsSectionRoute: typeof AuthenticatedModelsSectionRoute
   AuthenticatedUsageLogsSectionRoute: typeof AuthenticatedUsageLogsSectionRoute
   AuthenticatedAffiliateIndexRoute: typeof AuthenticatedAffiliateIndexRoute
-  AuthenticatedAffiliateTasksUserIdRoute: typeof AuthenticatedAffiliateTasksUserIdRoute
-  AuthenticatedSmartGroupsIndexRoute: typeof AuthenticatedSmartGroupsIndexRoute
   AuthenticatedBuyAitokenIndexRoute: typeof AuthenticatedBuyAitokenIndexRoute
   AuthenticatedChannelsIndexRoute: typeof AuthenticatedChannelsIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
@@ -1620,11 +1618,13 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRedemptionCodesIndexRoute: typeof AuthenticatedRedemptionCodesIndexRoute
   AuthenticatedScriptReviewIndexRoute: typeof AuthenticatedScriptReviewIndexRoute
   AuthenticatedScriptVersionsIndexRoute: typeof AuthenticatedScriptVersionsIndexRoute
+  AuthenticatedSmartGroupsIndexRoute: typeof AuthenticatedSmartGroupsIndexRoute
   AuthenticatedSubscriptionsIndexRoute: typeof AuthenticatedSubscriptionsIndexRoute
   AuthenticatedSystemInfoIndexRoute: typeof AuthenticatedSystemInfoIndexRoute
   AuthenticatedUsageLogsIndexRoute: typeof AuthenticatedUsageLogsIndexRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedWalletIndexRoute: typeof AuthenticatedWalletIndexRoute
+  AuthenticatedAffiliateTasksUserIdRoute: typeof AuthenticatedAffiliateTasksUserIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1638,8 +1638,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedModelsSectionRoute: AuthenticatedModelsSectionRoute,
   AuthenticatedUsageLogsSectionRoute: AuthenticatedUsageLogsSectionRoute,
   AuthenticatedAffiliateIndexRoute: AuthenticatedAffiliateIndexRoute,
-  AuthenticatedAffiliateTasksUserIdRoute: AuthenticatedAffiliateTasksUserIdRoute,
-  AuthenticatedSmartGroupsIndexRoute: AuthenticatedSmartGroupsIndexRoute,
   AuthenticatedBuyAitokenIndexRoute: AuthenticatedBuyAitokenIndexRoute,
   AuthenticatedChannelsIndexRoute: AuthenticatedChannelsIndexRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
@@ -1656,11 +1654,14 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedRedemptionCodesIndexRoute,
   AuthenticatedScriptReviewIndexRoute: AuthenticatedScriptReviewIndexRoute,
   AuthenticatedScriptVersionsIndexRoute: AuthenticatedScriptVersionsIndexRoute,
+  AuthenticatedSmartGroupsIndexRoute: AuthenticatedSmartGroupsIndexRoute,
   AuthenticatedSubscriptionsIndexRoute: AuthenticatedSubscriptionsIndexRoute,
   AuthenticatedSystemInfoIndexRoute: AuthenticatedSystemInfoIndexRoute,
   AuthenticatedUsageLogsIndexRoute: AuthenticatedUsageLogsIndexRoute,
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
   AuthenticatedWalletIndexRoute: AuthenticatedWalletIndexRoute,
+  AuthenticatedAffiliateTasksUserIdRoute:
+    AuthenticatedAffiliateTasksUserIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

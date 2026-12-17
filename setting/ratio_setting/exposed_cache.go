@@ -42,13 +42,14 @@ func GetExposedData() gin.H {
 		return cloneGinH(c.data)
 	}
 	newData := gin.H{
-		"model_ratio":        GetModelRatioCopy(),
-		"completion_ratio":   GetCompletionRatioCopy(),
-		"cache_ratio":        GetCacheRatioCopy(),
-		"create_cache_ratio": GetCreateCacheRatioCopy(),
-		"model_price":        GetModelPriceCopy(),
-		"happywan_pricing":   GetHappyWanPricingCopy(),
-		"seedaudio_pricing":  GetSeedAudioPricingCopy(),
+		"model_ratio":                     GetModelRatioCopy(),
+		"completion_ratio":                GetCompletionRatioCopy(),
+		"cache_ratio":                     GetCacheRatioCopy(),
+		"create_cache_ratio":              GetCreateCacheRatioCopy(),
+		"model_price":                     GetModelPriceCopy(),
+		"openai_video_resolution_pricing": GetOpenAIVideoResolutionPricingCopy(),
+		"happywan_pricing":                GetHappyWanPricingCopy(),
+		"seedaudio_pricing":               GetSeedAudioPricingCopy(),
 	}
 	exposedData.Store(&exposedCache{
 		data:      newData,

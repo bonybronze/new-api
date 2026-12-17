@@ -37,6 +37,7 @@ import { ModelRatioForm } from './model-ratio-form'
 import {
   AudioModelPricingTab,
   ImageModelPricingTab,
+  OpenAIVideoPricingTab,
   VideoModelPricingTab,
 } from './special-pricing-tabs'
 import { ToolPriceSettings } from './tool-price-settings'
@@ -219,9 +220,11 @@ const createGroupSchema = (t: Translate) =>
 
 type ModelFormValues = z.infer<ReturnType<typeof createModelSchema>>
 type GroupFormValues = z.infer<ReturnType<typeof createGroupSchema>>
+
 type RatioTabId =
   | 'models'
   | 'video-prices'
+  | 'openai-video-prices'
   | 'audio-prices'
   | 'image-prices'
   | 'groups'
@@ -236,6 +239,7 @@ type RatioSettingsCardProps = {
     HappyWanPricing: string
     SeedAudioPricing: string
     ImageResolutionPricing: string
+    OpenAIVideoResolutionPricing: string
   }
   titleKey?: string
   visibleTabs?: RatioTabId[]
@@ -249,6 +253,7 @@ export function RatioSettingsCard({
     HappyWanPricing: '{}',
     SeedAudioPricing: '{}',
     ImageResolutionPricing: '{}',
+    OpenAIVideoResolutionPricing: '{}',
   },
   titleKey = 'Pricing Ratios',
   visibleTabs = ['models', 'groups', 'tool-prices', 'upstream-sync'],
@@ -663,21 +668,13 @@ export function RatioSettingsCard({
   const tabLabels: Record<RatioTabId, string> = {
     models: 'Model prices',
     'video-prices': 'Video model prices',
+    'openai-video-prices': 'OpenAI video model prices',
     'audio-prices': 'Audio model prices',
     'image-prices': 'Image model prices',
     groups: 'Group ratios',
     'tool-prices': 'Tool prices',
     'upstream-sync': 'Upstream price sync',
   }
-  const tabsGridClass =
-    {
-      1: 'grid-cols-1',
-      2: 'grid-cols-2',
-      3: 'grid-cols-3',
-      4: 'grid-cols-4',
-      5: 'grid-cols-5',
-      6: 'grid-cols-6',
-    }[visibleTabs.length] ?? 'grid-cols-6'
   const defaultTab = visibleTabs[0] ?? 'models'
 
   const renderTabContent = (tab: RatioTabId) => {
@@ -704,6 +701,13 @@ export function RatioSettingsCard({
     }
     if (tab === 'tool-prices') {
       return <ToolPriceSettings defaultValue={toolPricesDefault} />
+    }
+    if (tab === 'openai-video-prices') {
+      return (
+        <OpenAIVideoPricingTab
+          value={specialPricing.OpenAIVideoResolutionPricing}
+        />
+      )
     }
     if (tab === 'video-prices') {
       return <VideoModelPricingTab {...specialPricing} />
@@ -733,13 +737,15 @@ export function RatioSettingsCard({
   }
 
   const renderTabSwitcher = () => (
-    <TabsList className={`grid w-fit max-w-full ${tabsGridClass}`}>
-      {visibleTabs.map((tab) => (
-        <TabsTrigger key={tab} value={tab}>
-          {t(tabLabels[tab])}
-        </TabsTrigger>
-      ))}
-    </TabsList>
+    <div className='max-w-full overflow-x-auto'>
+      <TabsList className='w-max min-w-fit'>
+        {visibleTabs.map((tab) => (
+          <TabsTrigger key={tab} value={tab}>
+            {t(tabLabels[tab])}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </div>
   )
 
   return (

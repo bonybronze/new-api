@@ -217,6 +217,7 @@ export type ModelSettings = {
   HappyWanPricing: string
   SeedAudioPricing: string
   ImageResolutionPricing: string
+  OpenAIVideoResolutionPricing: string
   ExposeRatioEnabled: boolean
   'billing_setting.billing_mode': string
   'billing_setting.billing_expr': string
@@ -278,6 +279,7 @@ export type BillingSettings = {
   HappyWanPricing: string
   SeedAudioPricing: string
   ImageResolutionPricing: string
+  OpenAIVideoResolutionPricing: string
   ExposeRatioEnabled: boolean
   'billing_setting.billing_mode': string
   'billing_setting.billing_expr': string

@@ -28,6 +28,7 @@ type TokenCountMeta struct {
 
 	ImagePriceRatio float64 `json:"image_ratio,omitempty"` // Ratio for image size, if applicable
 	ImageResolution string  `json:"image_resolution,omitempty"`
+	ImageSize       string  `json:"image_size,omitempty"`
 	//IsStreaming   bool        `json:"is_streaming,omitempty"`   // Indicates if the request is streaming
 }
 

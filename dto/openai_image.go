@@ -165,6 +165,7 @@ func (i *ImageRequest) GetTokenCountMeta() *types.TokenCountMeta {
 	if i.Resolution != nil {
 		imageResolution = strings.ToUpper(strings.TrimSpace(*i.Resolution))
 	}
+	imageSize := strings.ToUpper(strings.TrimSpace(i.Size))
 
 	// n is NOT included here; it is handled via OtherRatio("n") in
 	// image_handler.go (default) or channel adaptors (actual count).
@@ -175,6 +176,7 @@ func (i *ImageRequest) GetTokenCountMeta() *types.TokenCountMeta {
 		MaxTokens:       1584,
 		ImagePriceRatio: sizeRatio * qualityRatio,
 		ImageResolution: imageResolution,
+		ImageSize:       imageSize,
 	}
 }
 

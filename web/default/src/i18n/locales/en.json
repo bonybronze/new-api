@@ -5915,6 +5915,12 @@
     "Copy example": "Copy example",
     "Request and response": "Request and response",
     "group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.": "group_id is the 4-digit ID shown on each group card. name is optional. The response data includes the new key, key ID, group ID, and current group name.",
-    "The full key is returned only once. Store it securely.": "The full key is returned only once. Store it securely."
+    "The full key is returned only once. Store it securely.": "The full key is returned only once. Store it securely.",
+    "OpenAI video model prices": "OpenAI video model prices",
+    "Set a price per output second for each resolution. Applies only to POST /v1/videos and overrides ordinary model prices. Resolution and duration (or seconds) are required.": "Set a price per output second for each resolution. Applies only to POST /v1/videos and overrides ordinary model prices. Resolution and duration (or seconds) are required.",
+    "Resolution, e.g. 480p or 1080p": "Resolution, e.g. 480p or 1080p",
+    "API protocol": "API protocol",
+    "Other API pricing": "Other API pricing",
+    "Video fee = resolution price per second × requested duration × group multiplier.": "Video fee = resolution price per second × requested duration × group multiplier."
   }
 }
