@@ -960,6 +960,9 @@ function ImageResolutionPricingSection(props: ModelDetailsContentProps) {
   const { t } = useTranslation()
   const prices = props.model.image_resolution_pricing
   const pricingParameter = props.model.image_pricing_parameter ?? 'resolution'
+  const pricingParameterLabel = t(
+    pricingParameter === 'size' ? 'Size' : 'Resolution'
+  )
   const referencePricing = props.model.reference_image_pricing
   const groups = getVisibleModelGroups(props.model, props.usableGroup)
   const [selectedGroup, setSelectedGroup] = useState('')
@@ -975,11 +978,15 @@ function ImageResolutionPricingSection(props: ModelDetailsContentProps) {
   const retailMultiplier = props.showRechargePrice ? props.priceRate : 1
   return (
     <section className='space-y-3'>
-      <SectionTitle>{t('Image {{parameter}} prices', { parameter: pricingParameter })}</SectionTitle>
+      <SectionTitle>
+        {t('Image {{parameter}} prices', {
+          parameter: pricingParameterLabel,
+        })}
+      </SectionTitle>
       <p className='text-muted-foreground text-xs'>
         {t(
           'The {{parameter}} value determines the image price. Ratio only controls the aspect ratio and does not affect pricing.',
-          { parameter: pricingParameter }
+          { parameter: pricingParameterLabel }
         )}
       </p>
       {groups.length > 0 && (
@@ -1011,11 +1018,24 @@ function ImageResolutionPricingSection(props: ModelDetailsContentProps) {
                 className='bg-muted/20 rounded-lg border p-3'
               >
                 <div className='text-muted-foreground text-xs'>
-                  {pricingParameter}: {resolution}
+                  {pricingParameterLabel}: {resolution}
                 </div>
-                <div className='mt-1 font-mono text-sm font-semibold'>
-                  {formatCurrencyFromUSD(price * ratio * retailMultiplier)} /{' '}
-                  {t('Image')}
+                <div className='mt-1 space-y-0.5 font-mono text-sm'>
+                  {ratio < 1 && (
+                    <div className='text-muted-foreground text-xs'>
+                      <span>{t('Official original price')}: </span>
+                      <s>{formatCurrencyFromUSD(price * retailMultiplier)}</s>
+                    </div>
+                  )}
+                  <div className='font-semibold'>
+                    {ratio < 1 && (
+                      <span className='mr-1 font-sans text-xs font-normal text-muted-foreground'>
+                        {t('Discounted price')}:
+                      </span>
+                    )}
+                    {formatCurrencyFromUSD(price * ratio * retailMultiplier)} /{' '}
+                    {t('Image')}
+                  </div>
                 </div>
               </div>
             ))}
@@ -1027,11 +1047,28 @@ function ImageResolutionPricingSection(props: ModelDetailsContentProps) {
             <div className='text-muted-foreground text-xs'>
               {t('Reference image price per image')}
             </div>
-            <div className='mt-1 font-mono text-sm font-semibold'>
-              {formatCurrencyFromUSD(
-                referencePricing.unit_price * ratio * retailMultiplier
-              )}{' '}
-              / {t('Image')}
+            <div className='mt-1 space-y-0.5 font-mono text-sm'>
+              {ratio < 1 && (
+                <div className='text-muted-foreground text-xs'>
+                  <span>{t('Official original price')}: </span>
+                  <s>
+                    {formatCurrencyFromUSD(
+                      referencePricing.unit_price * retailMultiplier
+                    )}
+                  </s>
+                </div>
+              )}
+              <div className='font-semibold'>
+                {ratio < 1 && (
+                  <span className='mr-1 font-sans text-xs font-normal text-muted-foreground'>
+                    {t('Discounted price')}:
+                  </span>
+                )}
+                {formatCurrencyFromUSD(
+                  referencePricing.unit_price * ratio * retailMultiplier
+                )}{' '}
+                / {t('Image')}
+              </div>
             </div>
           </div>
           <div>
