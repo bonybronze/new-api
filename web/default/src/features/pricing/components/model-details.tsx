@@ -1254,33 +1254,45 @@ function DoubaoVideoPricingSection(props: {
               <tr key={tier.resolution}>
                 <td className='px-3 py-2.5 font-medium'>{tier.resolution}</td>
                 <td className='px-3 py-2 text-right font-mono tabular-nums'>
-                  {activeGroupRatio !== 1 && (
-                    <div className='text-muted-foreground text-[11px]'>
-                      <span className='sr-only'>
-                        {t('Official original price')}{' '}
+                  {tier.without_video_configured ? (
+                    <>
+                      {activeGroupRatio !== 1 && (
+                        <div className='text-muted-foreground text-[11px]'>
+                          <span className='sr-only'>
+                            {t('Official original price')}{' '}
+                          </span>
+                          <s>{formatOutputPrice(tier.without_video_ratio, 1)}</s>
+                        </div>
+                      )}
+                      <span className='font-semibold'>
+                        {formatOutputPrice(
+                          tier.without_video_ratio,
+                          activeGroupRatio
+                        )}
                       </span>
-                      <s>{formatOutputPrice(tier.without_video_ratio, 1)}</s>
-                    </div>
+                    </>
+                  ) : (
+                    <span className='text-muted-foreground'>—</span>
                   )}
-                  <span className='font-semibold'>
-                    {formatOutputPrice(
-                      tier.without_video_ratio,
-                      activeGroupRatio
-                    )}
-                  </span>
                 </td>
                 <td className='px-3 py-2 text-right font-mono tabular-nums'>
-                  {activeGroupRatio !== 1 && (
-                    <div className='text-muted-foreground text-[11px]'>
-                      <span className='sr-only'>
-                        {t('Official original price')}{' '}
+                  {tier.with_video_configured ? (
+                    <>
+                      {activeGroupRatio !== 1 && (
+                        <div className='text-muted-foreground text-[11px]'>
+                          <span className='sr-only'>
+                            {t('Official original price')}{' '}
+                          </span>
+                          <s>{formatOutputPrice(tier.with_video_ratio, 1)}</s>
+                        </div>
+                      )}
+                      <span className='font-semibold'>
+                        {formatOutputPrice(tier.with_video_ratio, activeGroupRatio)}
                       </span>
-                      <s>{formatOutputPrice(tier.with_video_ratio, 1)}</s>
-                    </div>
+                    </>
+                  ) : (
+                    <span className='text-muted-foreground'>—</span>
                   )}
-                  <span className='font-semibold'>
-                    {formatOutputPrice(tier.with_video_ratio, activeGroupRatio)}
-                  </span>
                 </td>
               </tr>
             ))}

@@ -14,6 +14,8 @@ var ModelList = []string{
 	"doubao-seedance-2-0-mini-260615",
 	"doubao-seedance-2-5-260628",
 	"doubao-seedance-2-5-flash-261115",
+	"doubao-seedance-2-6-261215",
+	"doubao-seedance-2-6-flash-261215",
 }
 
 var ChannelName = "doubao-video"
@@ -24,11 +26,10 @@ type videoPriceKey struct {
 	hasVideo   bool
 }
 
-const videoBaseResolution = "480p"
-
 // videoPriceTable stores RMB prices per million billing tokens. Every model's
-// configured ModelRatio must correspond to its 480p price without reference video.
-// Both task billing and the pricing catalog divide by that same base price.
+// configured ModelRatio must correspond to its lowest supported resolution price
+// without reference video. Both task billing and the pricing catalog divide by
+// that same base price.
 // HappyWan prices use the agreed 24 FPS conversion rounded up; the upstream
 // already weights prime input seconds by 0.6 in usage.total_tokens.
 var videoPriceTable = map[string]map[videoPriceKey]float64{
@@ -88,13 +89,36 @@ var videoPriceTable = map[string]map[videoPriceKey]float64{
 		{resolution: "1080p", hasVideo: false}: 51.0,
 		{resolution: "1080p", hasVideo: true}:  31.0,
 	},
+	"doubao-seedance-2-6-261215": {
+		{resolution: "720p", hasVideo: false}:  70.0,
+		{resolution: "720p", hasVideo: true}:   42.0,
+		{resolution: "1080p", hasVideo: false}: 77.0,
+		{resolution: "1080p", hasVideo: true}:  46.0,
+		{resolution: "4k", hasVideo: false}:    31.0,
+		{resolution: "4k", hasVideo: true}:     19.0,
+	},
+	"doubao-seedance-2-6-flash-261215": {
+		{resolution: "720p", hasVideo: false}:  46.0,
+		{resolution: "720p", hasVideo: true}:   28.0,
+		{resolution: "1080p", hasVideo: false}: 51.0,
+		{resolution: "1080p", hasVideo: true}:  31.0,
+	},
+}
+
+func videoBasePrice(prices map[videoPriceKey]float64) float64 {
+	for _, resolution := range []string{"480p", "720p", "1080p", "4k"} {
+		if price := prices[videoPriceKey{resolution: resolution}]; price > 0 {
+			return price
+		}
+	}
+	return 0
 }
 
 // GetVideoInputRatio returns the resolution/reference price relative to the
-// configured 480p price. The bool reports whether the model has a price table.
+// model's lowest supported resolution. The bool reports whether the model has a price table.
 func GetVideoInputRatio(modelName, resolution string, hasVideo bool) (float64, bool) {
 	prices, ok := videoPriceTable[modelName]
-	base := prices[videoPriceKey{resolution: videoBaseResolution}]
+	base := videoBasePrice(prices)
 	if !ok || base <= 0 {
 		return 0, false
 	}
@@ -126,13 +150,13 @@ type VideoOutputPricingTier struct {
 }
 
 // GetVideoOutputPricing exposes exactly the configured resolution tiers,
-// using the same 480p base as task pre-charge and completion settlement.
+// using the same lowest-supported-resolution base as task pre-charge and completion settlement.
 func GetVideoOutputPricing(modelName string) []VideoOutputPricingTier {
 	prices, ok := videoPriceTable[modelName]
 	if !ok {
 		return nil
 	}
-	base := prices[videoPriceKey{resolution: videoBaseResolution}]
+	base := videoBasePrice(prices)
 	if base <= 0 {
 		return nil
 	}
