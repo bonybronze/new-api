@@ -5888,6 +5888,8 @@
     "Successful tasks": "成功任务",
     "Failed tasks": "失败任务",
     "Running tasks": "运行中任务",
+    "Deleted tasks": "已删除任务",
+    "API deleted": "接口已隐藏",
     "View tasks": "查看任务",
     "Back to direct subordinates": "返回直属下级",
     "Subordinate tasks": "下级任务",

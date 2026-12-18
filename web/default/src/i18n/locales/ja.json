@@ -5878,6 +5878,8 @@
     "Successful tasks": "成功したタスク",
     "Failed tasks": "失敗したタスク",
     "Running tasks": "実行中のタスク",
+    "Deleted tasks": "削除済みタスク",
+    "API deleted": "APIから非表示",
     "View tasks": "タスクを表示",
     "Back to direct subordinates": "直属の部下に戻る",
     "Subordinate tasks": "部下のタスク",

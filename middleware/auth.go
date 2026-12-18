@@ -527,6 +527,19 @@ func TokenAuth() func(c *gin.Context) {
 	}
 }
 
+// DoubaoAPIKeyHeader accepts the native x-api-key header on the Doubao v3
+// compatibility endpoints while keeping TokenAuth as the single validator.
+func DoubaoAPIKeyHeader() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if strings.TrimSpace(c.Request.Header.Get("Authorization")) == "" {
+			if key := strings.TrimSpace(c.Request.Header.Get("x-api-key")); key != "" {
+				c.Request.Header.Set("Authorization", "Bearer "+key)
+			}
+		}
+		c.Next()
+	}
+}
+
 func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) error {
 	if token == nil {
 		return fmt.Errorf("token is nil")

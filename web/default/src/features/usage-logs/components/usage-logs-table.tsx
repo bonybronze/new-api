@@ -217,6 +217,11 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       )}
       skeletonKeyPrefix='usage-log-skeleton'
       applyHeaderSize
+      pinnedColumns={
+        logCategory === 'task' && isRoot
+          ? [{ columnId: 'actions', side: 'right' }]
+          : undefined
+      }
       tableClassName={cn(
         '[&_[data-slot=table]]:text-[13px] [&_[data-slot=table]_td]:text-[13px] [&_[data-slot=table]_td_*]:text-[13px] [&_[data-slot=table]_th]:text-[13px] [&_[data-slot=table]_th_*]:text-[13px]'
       )}
@@ -234,7 +239,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
           <TaskLogsFilterBar table={table} logCategory={logCategory} />
         )
       }
-      renderRow={(row) => {
+      renderRow={(row, helpers) => {
         const logType = (row.original as Record<string, unknown>).type as
           | number
           | undefined
@@ -246,7 +251,12 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
             key={row.id}
             row={row}
             className={cn('transition-colors', tintClass)}
-            getColumnClassName={() => (isCommon ? 'py-2' : 'py-3.5')}
+            getColumnClassName={(columnId) =>
+              helpers.getCellClassName(
+                columnId,
+                isCommon ? 'py-2' : 'py-3.5'
+              )
+            }
           />
         )
       }}

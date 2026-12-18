@@ -337,13 +337,23 @@ export function useTaskLogsColumns(
       cell: ({ row }) => {
         const status = row.getValue('status') as string
         return (
-          <StatusBadge
-            label={t(taskStatusMapper.getLabel(status, status || 'Submitting'))}
-            variant={taskStatusMapper.getVariant(status)}
-            size='sm'
-            copyable={false}
-            className='-ml-1.5'
-          />
+          <div className='flex flex-wrap items-center gap-1'>
+            <StatusBadge
+              label={t(taskStatusMapper.getLabel(status, status || 'Submitting'))}
+              variant={taskStatusMapper.getVariant(status)}
+              size='sm'
+              copyable={false}
+              className='-ml-1.5'
+            />
+            {row.original.deleted && (
+              <StatusBadge
+                label={t('API deleted')}
+                variant='neutral'
+                size='sm'
+                copyable={false}
+              />
+            )}
+          </div>
         )
       },
     },
@@ -462,7 +472,9 @@ export function useTaskLogsColumns(
           </>
         )
       },
-      size: 90,
+      size: 72,
+      minSize: 72,
+      maxSize: 72,
     })
   }
 

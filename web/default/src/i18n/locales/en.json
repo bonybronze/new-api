@@ -5888,6 +5888,8 @@
     "Successful tasks": "Successful tasks",
     "Failed tasks": "Failed tasks",
     "Running tasks": "Running tasks",
+    "Deleted tasks": "Deleted tasks",
+    "API deleted": "API deleted",
     "View tasks": "View tasks",
     "Back to direct subordinates": "Back to direct subordinates",
     "Subordinate tasks": "Subordinate tasks",

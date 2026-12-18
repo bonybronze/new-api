@@ -10,6 +10,7 @@ const (
 	ContextKeyOriginalModel    ContextKey = "original_model"
 	ContextKeyRequestStartTime ContextKey = "request_start_time"
 	ContextKeyPublicTaskID     ContextKey = "public_task_id"
+	ContextKeyTaskAPIProtocol  ContextKey = "task_api_protocol"
 
 	/* token related keys */
 	ContextKeyTokenUnlimited         ContextKey = "token_unlimited_quota"

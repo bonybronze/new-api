@@ -5878,6 +5878,8 @@
     "Successful tasks": "Successful tasks",
     "Failed tasks": "Failed tasks",
     "Running tasks": "Tác vụ đang chạy",
+    "Deleted tasks": "Tác vụ đã xóa",
+    "API deleted": "Đã ẩn khỏi API",
     "View tasks": "Xem tác vụ",
     "Back to direct subordinates": "Quay lại danh sách cấp dưới trực tiếp",
     "Subordinate tasks": "Tác vụ của cấp dưới",

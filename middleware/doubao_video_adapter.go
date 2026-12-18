@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/model"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/gin-gonic/gin"
 )
@@ -17,6 +18,10 @@ import (
 func DoubaoVideoProtocolConvert() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.Request.Method == http.MethodGet {
+			if c.Param("task_id") == "" {
+				c.Next()
+				return
+			}
 			c.Request.URL.Path = "/v1/video/generations/" + c.Param("task_id")
 			c.Set("relay_mode", relayconstant.RelayModeVideoFetchByID)
 			c.Next()
@@ -75,6 +80,7 @@ func DoubaoVideoProtocolConvert() gin.HandlerFunc {
 			"prompt":   prompt,
 			"metadata": original,
 		}
+		common.SetContextKey(c, constant.ContextKeyTaskAPIProtocol, model.TaskAPIProtocolDoubaoV3)
 		if len(images) > 0 {
 			unified["images"] = images
 		}

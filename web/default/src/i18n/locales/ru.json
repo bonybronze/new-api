@@ -5878,6 +5878,8 @@
     "Successful tasks": "Successful tasks",
     "Failed tasks": "Failed tasks",
     "Running tasks": "Задачи в процессе",
+    "Deleted tasks": "Удалённые задачи",
+    "API deleted": "Скрыта в API",
     "View tasks": "Просмотреть задачи",
     "Back to direct subordinates": "Назад к прямым подчинённым",
     "Subordinate tasks": "Задачи подчинённого",

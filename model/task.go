@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"database/sql/driver"
 	"encoding/json"
+	"errors"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -42,6 +44,7 @@ const (
 	TaskStatusSuccess                  = "SUCCESS"
 	TaskStatusUnknown                  = "UNKNOWN"
 	TaskStatusFilterRunning            = "RUNNING"
+	TaskStatusFilterDeleted            = "DELETED"
 )
 
 type Task struct {
@@ -67,7 +70,13 @@ type Task struct {
 	// 禁止返回给用户，内部可能包含key等隐私信息
 	PrivateData TaskPrivateData `json:"-" gorm:"column:private_data;type:json"`
 	Data        json.RawMessage `json:"data" gorm:"type:json"`
+	APIProtocol string          `json:"-" gorm:"type:varchar(32);index"`
+	APIHidden   bool            `json:"-" gorm:"index"`
 }
+
+const TaskAPIProtocolDoubaoV3 = "doubao_v3"
+
+var ErrInvalidDoubaoTaskStatusFilter = errors.New("invalid task status filter")
 
 func (t *Task) SetData(data any) {
 	b, _ := common.Marshal(data)
@@ -220,7 +229,9 @@ func applyTaskQueryFilters(query *gorm.DB, queryParams SyncTaskQueryParams, admi
 	if queryParams.Action != "" {
 		query = query.Where("action = ?", queryParams.Action)
 	}
-	if queryParams.Status == TaskStatusFilterRunning {
+	if queryParams.Status == TaskStatusFilterDeleted {
+		query = query.Where("api_hidden = ?", true)
+	} else if queryParams.Status == TaskStatusFilterRunning {
 		query = query.Where("(status IS NULL OR status NOT IN ?)", []TaskStatus{TaskStatusSuccess, TaskStatusFailure})
 	} else if queryParams.Status != "" {
 		query = query.Where("status = ?", queryParams.Status)
@@ -376,6 +387,59 @@ func GetByTaskId(userId int, taskId string) (*Task, bool, error) {
 		return nil, false, err
 	}
 	return task, exist, err
+}
+
+func GetDoubaoAPITaskList(userID, pageNum, pageSize int, status, modelName string) ([]*Task, int64, error) {
+	query := DB.Model(&Task{}).
+		Where("user_id = ? AND api_protocol = ? AND api_hidden = ?", userID, TaskAPIProtocolDoubaoV3, false)
+	if modelName != "" {
+		query = query.Where("model_name = ?", modelName)
+	}
+	if status != "" {
+		switch strings.ToLower(status) {
+		case "queued":
+			query = query.Where("status IN ?", []TaskStatus{TaskStatusNotStart, TaskStatusSubmitted, TaskStatusQueued})
+		case "running":
+			query = query.Where("status = ?", TaskStatusInProgress)
+		case "succeeded":
+			query = query.Where("status = ?", TaskStatusSuccess)
+		case "failed":
+			query = query.Where("status = ?", TaskStatusFailure)
+		default:
+			return nil, 0, ErrInvalidDoubaoTaskStatusFilter
+		}
+	}
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var tasks []*Task
+	err := query.Order("created_at DESC, id DESC").Limit(pageSize).Offset((pageNum - 1) * pageSize).Find(&tasks).Error
+	return tasks, total, err
+}
+
+// HideTaskFromDoubaoAPI hides a terminal task from the compatible API without
+// deleting the task row used by polling, billing, and usage-log queries.
+func HideTaskFromDoubaoAPI(userID int, taskID string) (bool, bool, error) {
+	result := DB.Model(&Task{}).
+		Where("user_id = ? AND task_id = ? AND api_hidden = ?", userID, taskID, false).
+		Where("status IN ?", []TaskStatus{TaskStatusSuccess, TaskStatusFailure}).
+		Update("api_hidden", true)
+	if result.Error != nil {
+		return false, false, result.Error
+	}
+	if result.RowsAffected > 0 {
+		return true, true, nil
+	}
+	var task Task
+	err := DB.Select("id", "status", "api_hidden").Where("user_id = ? AND task_id = ?", userID, taskID).First(&task).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) || task.APIHidden {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	return true, false, nil
 }
 
 func GetByTaskIds(userId int, taskIds []any) ([]*Task, error) {

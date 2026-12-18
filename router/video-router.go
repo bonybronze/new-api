@@ -48,10 +48,21 @@ func SetVideoRouter(router *gin.Engine) {
 	// request/response contract expected by a DoubaoVideo downstream channel.
 	doubaoV3Router := router.Group("/api/v3/contents/generations")
 	doubaoV3Router.Use(middleware.RouteTag("relay"))
-	doubaoV3Router.Use(middleware.TokenAuth(), middleware.ChannelPause(), middleware.DoubaoVideoProtocolConvert(), middleware.Distribute())
+	doubaoV3CreateRouter := doubaoV3Router.Group("")
+	doubaoV3CreateRouter.Use(middleware.DoubaoAPIKeyHeader(), middleware.TokenAuth(), middleware.ChannelPause(), middleware.DoubaoVideoProtocolConvert(), middleware.Distribute())
 	{
-		doubaoV3Router.POST("/tasks", middleware.DoubaoVideoCreateResponseConvert(), controller.RelayTask)
-		doubaoV3Router.GET("/tasks/:task_id", controller.RelayDoubaoVideoTaskFetch)
+		doubaoV3CreateRouter.POST("/tasks", middleware.DoubaoVideoCreateResponseConvert(), controller.RelayTask)
+	}
+	doubaoV3FetchRouter := doubaoV3Router.Group("")
+	doubaoV3FetchRouter.Use(middleware.DoubaoAPIKeyHeader(), middleware.TokenAuth(), middleware.ChannelPause(), middleware.DoubaoVideoProtocolConvert(), middleware.Distribute())
+	{
+		doubaoV3FetchRouter.GET("/tasks/:task_id", controller.RelayDoubaoVideoTaskFetch)
+	}
+	doubaoV3ReadRouter := doubaoV3Router.Group("")
+	doubaoV3ReadRouter.Use(middleware.DoubaoAPIKeyHeader(), middleware.TokenAuth())
+	{
+		doubaoV3ReadRouter.GET("/tasks", controller.ListDoubaoVideoTasks)
+		doubaoV3ReadRouter.DELETE("/tasks/:task_id", controller.DeleteDoubaoVideoTask)
 	}
 
 	klingV1Router := router.Group("/kling/v1")

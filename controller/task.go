@@ -96,8 +96,8 @@ func ForceFailTask(c *gin.Context) {
 	}
 
 	common.ApiSuccess(c, gin.H{
-		"task_id": task.TaskID,
-		"status":  task.Status,
+		"task_id":        task.TaskID,
+		"status":         task.Status,
 		"refunded_quota": quota,
 	})
 }
@@ -244,6 +244,7 @@ func tasksToDto(tasks []*model.Task, fillUser bool) []*dto.TaskDto {
 			}
 		}
 		result[i] = relay.TaskModel2Dto(task)
+		result[i].Deleted = task.APIHidden
 		if fillUser {
 			result[i].DisplayName = displayNameMap[task.UserId]
 		}

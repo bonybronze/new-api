@@ -5878,6 +5878,8 @@
     "Successful tasks": "Successful tasks",
     "Failed tasks": "Failed tasks",
     "Running tasks": "Tâches en cours",
+    "Deleted tasks": "Tâches supprimées",
+    "API deleted": "Masquée de l’API",
     "View tasks": "Voir les tâches",
     "Back to direct subordinates": "Retour aux subordonnés directs",
     "Subordinate tasks": "Tâches du subordonné",
