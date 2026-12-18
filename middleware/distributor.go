@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,23 +40,14 @@ func Distribute() func(c *gin.Context) {
 			return
 		}
 		tokenGroup := common.GetContextKeyString(c, constant.ContextKeyTokenGroup)
-		if model.IsSmartGroup(tokenGroup) && shouldSelectChannel {
-			parameterValue, parameterErr := getSmartGroupParameterValue(c, model.GetSmartGroups()[tokenGroup].Parameter)
-			if parameterErr != nil {
-				abortWithOpenAiMessage(c, http.StatusBadRequest, parameterErr.Error())
-				return
-			}
-			pricingGroup, _, resolveErr := model.ResolveSmartGroupRoute(
-				model.GetSmartGroups()[tokenGroup],
-				parameterValue,
-				func(parameter string) (bool, error) {
-					return getSmartGroupParameterHasValue(c, parameter)
-				},
-			)
+		group, smartGroup := model.GetSmartGroups()[tokenGroup]
+		if smartGroup && shouldSelectChannel {
+			decision, resolveErr := model.EvaluateSmartGroup(group, smartGroupRequestInput(c))
 			if resolveErr != nil {
 				abortWithOpenAiMessage(c, http.StatusBadRequest, resolveErr.Error())
 				return
 			}
+			pricingGroup := decision.Group
 			if !ratio_setting.ContainsGroupRatio(pricingGroup) {
 				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, "smart group resolved to a missing pricing group")
 				return
@@ -124,7 +116,7 @@ func Distribute() func(c *gin.Context) {
 						return
 					}
 					if playgroundRequest.Group != "" {
-						if model.IsSmartGroup(common.GetContextKeyString(c, constant.ContextKeyTokenGroup)) && playgroundRequest.Group != usingGroup {
+						if smartGroup && playgroundRequest.Group != usingGroup {
 							abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorGroupAccessDenied))
 							return
 						}
@@ -487,68 +479,76 @@ func getModelRequest(c *gin.Context) (*ModelRequest, bool, error) {
 	return &modelRequest, shouldSelectChannel, nil
 }
 
-func getSmartGroupParameterValue(c *gin.Context, parameter string) (string, error) {
-	parameter = strings.TrimSpace(parameter)
-	if parameter == "" {
-		return "", errors.New("smart group request parameter is not configured")
+func smartGroupRequestInput(c *gin.Context) model.SmartGroupInput {
+	contentType := c.Request.Header.Get("Content-Type")
+	input := model.SmartGroupInput{
+		Query:         c.Request.URL.Query(),
+		JSON:          strings.Contains(contentType, "json"),
+		PostFormValue: c.Request.PostFormValue,
+		ReadBody: func() ([]byte, error) {
+			storage, err := common.GetBodyStorage(c)
+			if err != nil {
+				return nil, err
+			}
+			return storage.Bytes()
+		},
+		ParseForm: func(legacy bool) (form url.Values, err error) {
+			if legacy {
+				if err := c.Request.ParseForm(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+					return nil, err
+				}
+				return c.Request.PostForm, nil
+			}
+			if !strings.Contains(contentType, gin.MIMEPOSTForm) && !strings.Contains(contentType, gin.MIMEMultipartPOSTForm) {
+				return c.Request.PostForm, nil
+			}
+			storage, err := common.GetBodyStorage(c)
+			if err != nil {
+				return nil, err
+			}
+			c.Request.Body = io.NopCloser(storage)
+			defer func() {
+				if _, seekErr := storage.Seek(0, io.SeekStart); err == nil && seekErr != nil {
+					err = seekErr
+				}
+			}()
+			if strings.Contains(contentType, gin.MIMEMultipartPOSTForm) {
+				err = c.Request.ParseMultipartForm(32 << 20)
+			} else {
+				err = c.Request.ParseForm()
+			}
+			return c.Request.PostForm, err
+		},
 	}
-	if value := c.Request.URL.Query().Get(parameter); value != "" {
-		return value, nil
+	if value, ok := c.Get(smartGroupOriginalJSONKey); ok {
+		input.OriginalJSON, _ = value.(map[string]any)
 	}
-	if value := c.Request.PostFormValue(parameter); value != "" {
-		return value, nil
-	}
-	storage, err := common.GetBodyStorage(c)
-	if err != nil {
-		return "", err
-	}
-	body, err := storage.Bytes()
-	if err != nil {
-		return "", err
-	}
-	value := gjson.GetBytes(body, parameter)
-	if !value.Exists() {
-		value = gjson.GetBytes(body, "metadata."+parameter)
-	}
-	if value.Exists() && value.Type == gjson.String {
-		return value.String(), nil
-	}
-	if value.Exists() && value.Type != gjson.Null {
-		return value.Raw, nil
-	}
-	return "", nil
+	return input
 }
 
-func getSmartGroupParameterHasValue(c *gin.Context, parameter string) (bool, error) {
-	parameter = strings.TrimSpace(parameter)
-	if parameter == "" {
-		return false, errors.New("smart group second-level parameter is not configured")
+// SmartGroupPreviewInput applies the same normalization as relay middleware
+// without interacting with channels or billing.
+func SmartGroupPreviewInput(body []byte, doubao bool) (model.SmartGroupInput, error) {
+	var original map[string]any
+	if err := common.Unmarshal(body, &original); err != nil {
+		return model.SmartGroupInput{}, err
 	}
-	for _, value := range c.Request.URL.Query()[parameter] {
-		if strings.TrimSpace(value) != "" {
-			return true, nil
+	if original == nil {
+		return model.SmartGroupInput{}, errors.New("expected a JSON request object")
+	}
+	input := model.SmartGroupInput{Body: body, JSON: true}
+	if doubao {
+		unified, _, err := normalizeDoubaoVideoRequest(original)
+		if err != nil {
+			return model.SmartGroupInput{}, err
 		}
-	}
-	if err := c.Request.ParseForm(); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		return false, err
-	}
-	for _, value := range c.Request.PostForm[parameter] {
-		if strings.TrimSpace(value) != "" {
-			return true, nil
+		input.Body, err = common.Marshal(unified)
+		if err != nil {
+			return model.SmartGroupInput{}, err
 		}
+		input.OriginalJSON = original
 	}
-	if !strings.Contains(c.Request.Header.Get("Content-Type"), "json") {
-		return false, nil
-	}
-	storage, err := common.GetBodyStorage(c)
-	if err != nil {
-		return false, err
-	}
-	body, err := storage.Bytes()
-	if err != nil {
-		return false, err
-	}
-	return model.SmartGroupJSONPathHasValue(body, parameter)
+	return input, nil
 }
 
 // 修复 #4834: GET /v1/video/generations/:task_id && /v1/video/:task_id 此前不解析 model，

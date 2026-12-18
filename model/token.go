@@ -462,7 +462,7 @@ func CountUserTokensByGroup(userId int) (map[string]int64, error) {
 	err := DB.Model(&Token{}).
 		Select(commonGroupCol+" AS group_name, COUNT(*) AS key_count").
 		Where("user_id = ?", userId).
-		Group(commonGroupCol).
+		Group("group").
 		Scan(&rows).Error
 	if err != nil {
 		return nil, err

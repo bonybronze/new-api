@@ -15,20 +15,26 @@ import {
 } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import {
+  createRoutingNode,
+  upgradeLegacyRouting,
+  validateRouting,
+  type LegacyPresence,
+  type RoutingNode,
+} from '@/features/smart-groups/routing'
+import { RoutingPreview } from '@/features/smart-groups/routing-preview'
+import { RoutingTreeEditor } from '@/features/smart-groups/routing-tree-editor'
 import { api } from '@/lib/api'
 
 type SmartRoute = { values: string[]; group: string; presence?: PresenceRoute }
-type PresenceRoute = {
-  parameter: string
-  present_group: string
-  absent_group: string
-}
+type PresenceRoute = LegacyPresence
 type SmartGroup = {
   description: string
   parameter: string
   routes: SmartRoute[]
   default_group: string
   default_presence?: PresenceRoute
+  tree?: RoutingNode
   user_selectable?: boolean
   user_ids?: number[]
 }
@@ -47,6 +53,7 @@ type SmartGroupDraft = Omit<
   savedName?: string
   routes: RouteDraft[]
   default_presence?: PresenceRoute
+  legacyConfig?: SmartGroup
   user_selectable: boolean
   user_ids: number[]
 }
@@ -358,6 +365,8 @@ function parseGroups(value: string): SmartGroupDraft[] {
       ),
       default_group: group.default_group || '',
       default_presence: group.default_presence,
+      tree: group.tree,
+      legacyConfig: group.tree ? undefined : group,
       user_selectable: group.user_selectable ?? true,
       user_ids: group.user_ids || [],
     }))
@@ -490,12 +499,18 @@ export function SmartGroupsEditor({
   const invalid = useMemo(() => {
     if (duplicateNames.length > 0 || mixedGroupChanges) return true
     return rows.some((row) => {
+      const name = row.name.trim()
+      if (
+        !name ||
+        name === 'auto' ||
+        name === 'default' ||
+        groupNames.includes(name)
+      ) {
+        return true
+      }
+      if (row.tree) return !validateRouting(row.tree, groupNames)
       const values = row.routes.map((route) => route.value.trim())
       return (
-        !row.name.trim() ||
-        row.name.trim() === 'auto' ||
-        row.name.trim() === 'default' ||
-        groupNames.includes(row.name.trim()) ||
         !row.parameter.trim() ||
         (row.default_presence
           ? !isValidParameterPath(row.default_presence.parameter) ||
@@ -520,12 +535,31 @@ export function SmartGroupsEditor({
   const emit = useCallback(
     (nextRows: SmartGroupDraft[]) => {
       setRows(nextRows)
-      const config: Record<string, SmartGroup> = {}
+      const config: Record<string, SmartGroup> = Object.create(null)
       for (const row of nextRows) {
         const name = row.name.trim()
         if (!name) continue
-        config[name] = {
+        const metadata = {
           description: row.description,
+          user_selectable: row.user_selectable,
+          user_ids: row.user_ids,
+        }
+        if (row.tree) {
+          config[name] = {
+            ...metadata,
+            parameter: '',
+            routes: [],
+            default_group: '',
+            tree: row.tree,
+          }
+          continue
+        }
+        if (row.legacyConfig) {
+          config[name] = { ...row.legacyConfig, ...metadata }
+          continue
+        }
+        config[name] = {
+          ...metadata,
           parameter: row.parameter.trim(),
           routes: row.routes
             .filter(
@@ -541,8 +575,6 @@ export function SmartGroupsEditor({
               return serializedRoute
             }),
           default_group: row.default_group,
-          user_selectable: row.user_selectable,
-          user_ids: row.user_ids,
         }
         if (row.default_presence) {
           config[name].default_presence = row.default_presence
@@ -570,10 +602,11 @@ export function SmartGroupsEditor({
         id,
         name,
         description: '',
-        parameter: 'resolution',
+        parameter: '',
         routes: [],
-        default_group: groupNames[0] || '',
+        default_group: '',
         default_presence: undefined,
+        tree: createRoutingNode(groupNames[0] || ''),
         user_selectable: true,
         user_ids: [],
       },
@@ -611,9 +644,20 @@ export function SmartGroupsEditor({
   }
 
   const updateRow = (index: number, patch: Partial<SmartGroupDraft>) => {
+    const changesLegacyRouting =
+      'parameter' in patch ||
+      'routes' in patch ||
+      'default_group' in patch ||
+      'default_presence' in patch
     emit(
       rows.map((row, rowIndex) =>
-        rowIndex === index ? { ...row, ...patch } : row
+        rowIndex === index
+          ? {
+              ...row,
+              ...patch,
+              legacyConfig: changesLegacyRouting ? undefined : row.legacyConfig,
+            }
+          : row
       )
     )
   }
@@ -730,10 +774,15 @@ export function SmartGroupsEditor({
                           {row.name}
                         </p>
                         <p className='text-muted-foreground text-xs'>
-                          {row.description || row.parameter} ·{' '}
-                          {t('{{count}} routing rules', {
-                            count: row.routes.length,
-                          })}
+                          {row.description ||
+                            row.tree?.parameter ||
+                            row.parameter}{' '}
+                          ·{' '}
+                          {row.tree
+                            ? t('Multi-level routing')
+                            : t('{{count}} routing rules', {
+                                count: row.routes.length,
+                              })}
                         </p>
                       </div>
                       <div className='flex shrink-0 items-center gap-1'>
@@ -841,6 +890,8 @@ export function SmartGroupsEditor({
               const values = row.routes
                 .map((route) => route.value.trim())
                 .filter(Boolean)
+              const legacy = savedGroups[row.savedName || '']
+              const canUndoUpgrade = row.tree && legacy && !legacy.tree
               return (
                 <div key={row.id} className='space-y-3 rounded-md border p-3'>
                   <div className='grid gap-3 md:grid-cols-3'>
@@ -863,16 +914,18 @@ export function SmartGroupsEditor({
                         }
                       />
                     </label>
-                    <label className='space-y-1 text-sm'>
-                      <span>{t('Request parameter')}</span>
-                      <Input
-                        value={row.parameter}
-                        placeholder='resolution'
-                        onChange={(event) =>
-                          updateRow(index, { parameter: event.target.value })
-                        }
-                      />
-                    </label>
+                    {!row.tree && (
+                      <label className='space-y-1 text-sm'>
+                        <span>{t('Request parameter')}</span>
+                        <Input
+                          value={row.parameter}
+                          placeholder='resolution'
+                          onChange={(event) =>
+                            updateRow(index, { parameter: event.target.value })
+                          }
+                        />
+                      </label>
+                    )}
                   </div>
                   <div className='space-y-3 rounded-md border p-3'>
                     <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -901,125 +954,184 @@ export function SmartGroupsEditor({
                       </label>
                     </div>
                   </div>
-                  <div className='space-y-2'>
-                    <div className='flex items-center justify-between gap-2'>
-                      <span className='text-sm font-medium'>
-                        {t('Routing rules')}
-                      </span>
-                      <Button
-                        type='button'
-                        size='sm'
-                        variant='outline'
-                        onClick={() =>
-                          updateRow(index, {
-                            routes: [
-                              ...row.routes,
-                              {
-                                id: crypto.randomUUID(),
-                                value: '',
-                                group: groupNames[0] || '',
-                              },
-                            ],
-                          })
-                        }
-                      >
-                        <Plus className='mr-2 h-4 w-4' />
-                        {t('Add routing rule')}
-                      </Button>
-                    </div>
-                    {row.routes.map((route) => (
-                      <div
-                        key={route.id}
-                        className='grid gap-2 rounded-md border p-3 md:grid-cols-[minmax(0,1fr)_minmax(14rem,0.8fr)_2.5rem] md:items-end'
-                      >
-                        <label className='space-y-1 text-sm'>
-                          <span>{t('Parameter value')}</span>
-                          <Input
-                            value={route.value}
-                            aria-invalid={
-                              !route.value.trim() ||
-                              values.filter(
-                                (item) => item === route.value.trim()
-                              ).length > 1
-                            }
-                            placeholder={t('Enter a value, for example 720p')}
-                            onChange={(event) =>
-                              updateRow(index, {
-                                routes: row.routes.map((item) =>
-                                  item.id === route.id
-                                    ? { ...item, value: event.target.value }
-                                    : item
-                                ),
-                              })
-                            }
-                          />
-                        </label>
-                        <SmartGroupTargetEditor
-                          group={route.group}
-                          presence={route.presence}
-                          groupNames={groupNames}
-                          onChange={(group, presence) =>
-                            updateRow(index, {
-                              routes: row.routes.map((item) =>
-                                item.id === route.id
-                                  ? { ...item, group, presence }
-                                  : item
-                              ),
-                            })
-                          }
-                        />
+                  {row.tree ? (
+                    <>
+                      <RoutingTreeEditor
+                        tree={row.tree}
+                        groupNames={groupNames}
+                        onChange={(tree) => updateRow(index, { tree })}
+                      />
+                      {canUndoUpgrade && (
                         <Button
                           type='button'
-                          variant='ghost'
-                          size='icon'
-                          aria-label={t('Delete')}
+                          size='sm'
+                          variant='outline'
+                          onClick={() => updateRow(index, { tree: undefined })}
+                        >
+                          {t('Undo upgrade to multi-level routing')}
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div className='flex flex-wrap items-center gap-2'>
+                        <span className='text-muted-foreground text-xs'>
+                          {t(
+                            'Classic routing keeps the behavior of your existing rules.'
+                          )}
+                        </span>
+                        <Button
+                          type='button'
+                          size='sm'
+                          variant='outline'
                           onClick={() =>
                             updateRow(index, {
-                              routes: row.routes.filter(
-                                (item) => item.id !== route.id
+                              tree: upgradeLegacyRouting(
+                                row.parameter.trim(),
+                                row.legacyConfig?.routes ??
+                                  row.routes.map((route) => ({
+                                    values: [route.value.trim()],
+                                    group: route.group,
+                                    presence: route.presence,
+                                  })),
+                                row.default_group,
+                                row.default_presence
                               ),
                             })
                           }
                         >
-                          <Trash2 className='h-4 w-4' />
+                          {t('Upgrade to multi-level routing')}
                         </Button>
                       </div>
-                    ))}
-                    <p className='text-muted-foreground text-xs'>
-                      {t(
-                        'Unmatched or missing parameter values use the default pricing group.'
-                      )}
-                    </p>
-                  </div>
-                  <div className='grid gap-3 md:grid-cols-[minmax(12rem,1fr)_auto] md:items-end'>
-                    <div>
-                      <p className='mb-1 text-sm font-medium'>
-                        {t('Default pricing group')}
-                      </p>
-                      <SmartGroupTargetEditor
-                        group={row.default_group}
-                        presence={row.default_presence}
-                        groupNames={groupNames}
-                        onChange={(defaultGroup, defaultPresence) =>
-                          updateRow(index, {
-                            default_group: defaultGroup,
-                            default_presence: defaultPresence,
-                          })
-                        }
-                      />
-                    </div>
-                    {canDelete && (
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon'
-                        aria-label={t('Delete')}
-                        onClick={() => setDeleteTarget(row)}
-                      >
-                        <Trash2 className='h-4 w-4' />
-                      </Button>
-                    )}
-                  </div>
+                      <div className='space-y-2'>
+                        <div className='flex items-center justify-between gap-2'>
+                          <span className='text-sm font-medium'>
+                            {t('Routing rules')}
+                          </span>
+                          <Button
+                            type='button'
+                            size='sm'
+                            variant='outline'
+                            onClick={() =>
+                              updateRow(index, {
+                                routes: [
+                                  ...row.routes,
+                                  {
+                                    id: crypto.randomUUID(),
+                                    value: '',
+                                    group: groupNames[0] || '',
+                                  },
+                                ],
+                              })
+                            }
+                          >
+                            <Plus className='mr-2 h-4 w-4' />
+                            {t('Add routing rule')}
+                          </Button>
+                        </div>
+                        {row.routes.map((route) => (
+                          <div
+                            key={route.id}
+                            className='grid gap-2 rounded-md border p-3 md:grid-cols-[minmax(0,1fr)_minmax(14rem,0.8fr)_2.5rem] md:items-end'
+                          >
+                            <label className='space-y-1 text-sm'>
+                              <span>{t('Parameter value')}</span>
+                              <Input
+                                value={route.value}
+                                aria-invalid={
+                                  !route.value.trim() ||
+                                  values.filter(
+                                    (item) => item === route.value.trim()
+                                  ).length > 1
+                                }
+                                placeholder={t(
+                                  'Enter a value, for example 720p'
+                                )}
+                                onChange={(event) =>
+                                  updateRow(index, {
+                                    routes: row.routes.map((item) =>
+                                      item.id === route.id
+                                        ? { ...item, value: event.target.value }
+                                        : item
+                                    ),
+                                  })
+                                }
+                              />
+                            </label>
+                            <SmartGroupTargetEditor
+                              group={route.group}
+                              presence={route.presence}
+                              groupNames={groupNames}
+                              onChange={(group, presence) =>
+                                updateRow(index, {
+                                  routes: row.routes.map((item) =>
+                                    item.id === route.id
+                                      ? { ...item, group, presence }
+                                      : item
+                                  ),
+                                })
+                              }
+                            />
+                            <Button
+                              type='button'
+                              variant='ghost'
+                              size='icon'
+                              aria-label={t('Delete')}
+                              onClick={() =>
+                                updateRow(index, {
+                                  routes: row.routes.filter(
+                                    (item) => item.id !== route.id
+                                  ),
+                                })
+                              }
+                            >
+                              <Trash2 className='h-4 w-4' />
+                            </Button>
+                          </div>
+                        ))}
+                        <p className='text-muted-foreground text-xs'>
+                          {t(
+                            'Unmatched or missing parameter values use the default pricing group.'
+                          )}
+                        </p>
+                      </div>
+                      <div className='grid gap-3 md:grid-cols-[minmax(12rem,1fr)_auto] md:items-end'>
+                        <div>
+                          <p className='mb-1 text-sm font-medium'>
+                            {t('Default pricing group')}
+                          </p>
+                          <SmartGroupTargetEditor
+                            group={row.default_group}
+                            presence={row.default_presence}
+                            groupNames={groupNames}
+                            onChange={(defaultGroup, defaultPresence) =>
+                              updateRow(index, {
+                                default_group: defaultGroup,
+                                default_presence: defaultPresence,
+                              })
+                            }
+                          />
+                        </div>
+                        {canDelete && (
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='icon'
+                            aria-label={t('Delete')}
+                            onClick={() => setDeleteTarget(row)}
+                          >
+                            <Trash2 className='h-4 w-4' />
+                          </Button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                  <RoutingPreview
+                    name={row.name.trim()}
+                    config={sourceValue}
+                    savedName={canUndoUpgrade ? row.savedName : undefined}
+                    disabled={badName || invalid}
+                  />
                 </div>
               )
             })}
@@ -1044,12 +1156,16 @@ export function SmartGroupsEditor({
             )}
             {rows.some(
               (row) =>
-                row.routes.some((route) => !route.value.trim()) ||
-                new Set(
-                  row.routes.map((route) => route.value.trim()).filter(Boolean)
-                ).size !==
-                  row.routes.map((route) => route.value.trim()).filter(Boolean)
-                    .length
+                !row.tree &&
+                (row.routes.some((route) => !route.value.trim()) ||
+                  new Set(
+                    row.routes
+                      .map((route) => route.value.trim())
+                      .filter(Boolean)
+                  ).size !==
+                    row.routes
+                      .map((route) => route.value.trim())
+                      .filter(Boolean).length)
             ) && (
               <p className='text-destructive text-sm'>
                 {t(
@@ -1059,22 +1175,34 @@ export function SmartGroupsEditor({
             )}
             {rows.some(
               (row) =>
-                row.routes.some((route) =>
+                !row.tree &&
+                (row.routes.some((route) =>
                   route.presence
                     ? !isValidParameterPath(route.presence.parameter) ||
                       !groupNames.includes(route.presence.present_group) ||
                       !groupNames.includes(route.presence.absent_group)
                     : !groupNames.includes(route.group)
                 ) ||
-                (row.default_presence
-                  ? !isValidParameterPath(row.default_presence.parameter) ||
-                    !groupNames.includes(row.default_presence.present_group) ||
-                    !groupNames.includes(row.default_presence.absent_group)
-                  : !groupNames.includes(row.default_group))
+                  (row.default_presence
+                    ? !isValidParameterPath(row.default_presence.parameter) ||
+                      !groupNames.includes(
+                        row.default_presence.present_group
+                      ) ||
+                      !groupNames.includes(row.default_presence.absent_group)
+                    : !groupNames.includes(row.default_group)))
             ) && (
               <p className='text-destructive text-sm'>
                 {t(
                   'Every route and default must target an existing pricing group.'
+                )}
+              </p>
+            )}
+            {rows.some(
+              (row) => row.tree && !validateRouting(row.tree, groupNames)
+            ) && (
+              <p className='text-destructive text-sm'>
+                {t(
+                  'Complete the highlighted routing fields. Use unique values per step and an existing pricing group on every ending branch.'
                 )}
               </p>
             )}

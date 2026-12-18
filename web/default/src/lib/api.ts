@@ -197,24 +197,48 @@ export async function getUserModels(): Promise<{
   return res.data
 }
 
+export type SmartGroupRoutingTarget =
+  | { group: string; node?: never }
+  | { group?: never; node: SmartGroupRoutingNode }
+
+export type SmartGroupRoutingNode =
+  | {
+      parameter: string
+      mode: 'value'
+      routes?: { values: string[]; target: SmartGroupRoutingTarget }[]
+      default: SmartGroupRoutingTarget
+    }
+  | {
+      parameter: string
+      mode: 'presence'
+      present: SmartGroupRoutingTarget
+      absent: SmartGroupRoutingTarget
+    }
+
+export type SmartGroupRoutingDestination = {
+  available: boolean
+  ratio?: number
+}
+
+export type UserGroupInfo = {
+  id?: string
+  desc: string
+  smart_group_assigned?: boolean
+  ratio?: number | string
+  type?: 'smart' | 'pricing' | 'auto'
+  parameter?: string
+  default_group?: string
+  key_count?: number
+  models?: string[]
+  routing?: SmartGroupRoutingNode
+  routing_targets?: Record<string, SmartGroupRoutingDestination>
+}
+
 // Get user groups with descriptions and ratios
 export async function getUserGroups(): Promise<{
   success: boolean
   message?: string
-  data?: Record<
-    string,
-    {
-      id?: string
-      desc: string
-      smart_group_assigned?: boolean
-      ratio?: number | string
-      type?: 'smart' | 'pricing' | 'auto'
-      parameter?: string
-      default_group?: string
-      key_count?: number
-      models?: string[]
-    }
-  >
+  data?: Record<string, UserGroupInfo>
 }> {
   const res = await api.get('/api/user/self/groups?include_smart=true')
   return res.data

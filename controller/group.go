@@ -72,6 +72,19 @@ func GetGroups(c *gin.Context) {
 }
 
 func GetUserGroups(c *gin.Context) {
+	getUserGroups(c, false)
+}
+
+func GetSelfUserGroups(c *gin.Context) {
+	getUserGroups(c, c.GetInt("id") > 0 && c.Query("include_smart") == "true")
+}
+
+type smartGroupCustomerTarget struct {
+	Available bool     `json:"available"`
+	Ratio     *float64 `json:"ratio,omitempty"`
+}
+
+func getUserGroups(c *gin.Context, includeSmart bool) {
 	usableGroups := make(map[string]map[string]interface{})
 	userGroup := ""
 	userId := c.GetInt("id")
@@ -90,6 +103,7 @@ func GetUserGroups(c *gin.Context) {
 	userUsableGroups := service.GetUserUsableGroupsWithSmartGroups(userGroup, restricted, smartGroupPricingGroups)
 	authorized := service.GetUserAuthorizedGroups(userGroup, append(additionalAuthorizedGroups, smartGroupPricingGroups...))
 	authorizationRequiredGroups := setting.GetAuthorizationRequiredGroupsCopy()
+	pricingGroups := ratio_setting.GetGroupRatioCopy()
 	keyCounts, err := model.CountUserTokensByGroup(userId)
 	if err != nil {
 		common.ApiError(c, err)
@@ -99,10 +113,12 @@ func GetUserGroups(c *gin.Context) {
 	for groupName := range userUsableGroups {
 		modelGroups = append(modelGroups, groupName)
 	}
-	smartGroups := model.GetSmartGroups()
 	selectableSmartGroups := make(map[string]model.SmartGroup)
-	for groupName, smartGroup := range smartGroups {
-		if c.Query("include_smart") == "true" && smartGroup.CanBeSelectedBy(userId) {
+	if includeSmart {
+		for groupName, smartGroup := range model.GetSmartGroups() {
+			if !smartGroup.CanBeSelectedBy(userId) {
+				continue
+			}
 			selectableSmartGroups[groupName] = smartGroup
 			modelGroups = append(modelGroups, smartGroup.TargetPricingGroups()...)
 		}
@@ -131,7 +147,7 @@ func GetUserGroups(c *gin.Context) {
 		sort.Strings(models)
 		return models
 	}
-	for groupName, _ := range ratio_setting.GetGroupRatioCopy() {
+	for groupName := range pricingGroups {
 		if desc, ok := userUsableGroups[groupName]; ok {
 			groupID, idErr := model.GetGroupIdentifier(model.GroupIdentifierPricing, groupName)
 			if idErr != nil {
@@ -151,25 +167,48 @@ func GetUserGroups(c *gin.Context) {
 			}
 		}
 	}
-	if c.Query("include_smart") == "true" {
-		for groupName, group := range selectableSmartGroups {
-			groupID, idErr := model.GetGroupIdentifier(model.GroupIdentifierSmart, groupName)
-			if idErr != nil {
-				common.ApiError(c, idErr)
-				return
+	for groupName, group := range selectableSmartGroups {
+		groupID, idErr := model.GetGroupIdentifier(model.GroupIdentifierSmart, groupName)
+		if idErr != nil {
+			common.ApiError(c, idErr)
+			return
+		}
+		targetGroups := group.TargetPricingGroups()
+		targets := make(map[string]smartGroupCustomerTarget, len(targetGroups))
+		for _, target := range targetGroups {
+			_, usable := userUsableGroups[target]
+			_, hasAuthorization := authorized[target]
+			baseRatio, exists := pricingGroups[target]
+			available := exists && usable && (!authorizationRequiredGroups[target] || hasAuthorization)
+			details := smartGroupCustomerTarget{Available: available}
+			if available {
+				ratio, hasSpecialRatio := ratio_setting.GetGroupGroupRatio(userGroup, target)
+				if !hasSpecialRatio {
+					ratio = baseRatio
+				}
+				details.Ratio = &ratio
 			}
-			usableGroups[groupName] = map[string]interface{}{
-				"id":              groupID,
-				"type":          "smart",
-				"desc":          group.Description,
-				"parameter":     group.Parameter,
-				"routes":        group.Routes,
-				"default_group": group.DefaultGroup,
-				"user_selectable": group.IsUserSelectable(),
-				"key_count":       keyCounts[groupName],
-				"models":          collectModels(group.TargetPricingGroups()),
+			targets[target] = details
+		}
+		info := map[string]interface{}{
+			"id":              groupID,
+			"type":            "smart",
+			"desc":            group.Description,
+			"user_selectable": group.IsUserSelectable(),
+			"key_count":       keyCounts[groupName],
+			"models":          collectModels(targetGroups),
+			"routing":         group.RoutingTree(),
+			"routing_targets": targets,
+		}
+		if group.Tree == nil {
+			info["parameter"] = group.Parameter
+			info["routes"] = group.Routes
+			info["default_group"] = group.DefaultGroup
+			if group.DefaultPresence != nil {
+				info["default_presence"] = group.DefaultPresence
 			}
 		}
+		usableGroups[groupName] = info
 	}
 	if _, ok := userUsableGroups["auto"]; ok {
 		groupID, idErr := model.GetGroupIdentifier(model.GroupIdentifierAuto, "auto")
@@ -178,12 +217,12 @@ func GetUserGroups(c *gin.Context) {
 			return
 		}
 		usableGroups["auto"] = map[string]interface{}{
-			"id":   groupID,
-			"type": "auto",
-			"ratio": "自动",
-			"desc":  setting.GetUsableGroupDescription("auto"),
+			"id":        groupID,
+			"type":      "auto",
+			"ratio":     "自动",
+			"desc":      setting.GetUsableGroupDescription("auto"),
 			"key_count": keyCounts["auto"],
-			"models": collectModels(autoGroups),
+			"models":    collectModels(autoGroups),
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{

@@ -72,7 +72,7 @@ func RenameGroup(oldName, newName string) error {
 			Group   string `gorm:"column:group_value"`
 			Setting string
 		}
-		if err = tx.Table("users").Select("id, "+commonGroupCol+" AS group_value, setting").Scan(&userRows).Error; err != nil {
+		if err = tx.Table("users").Select("id, " + commonGroupCol + " AS group_value, setting").Scan(&userRows).Error; err != nil {
 			return err
 		}
 		for _, row := range userRows {
@@ -120,14 +120,14 @@ func RenameGroup(oldName, newName string) error {
 
 		var channelRows []struct {
 			Id       int
-			Group    string  `gorm:"column:group_value"`
+			Group    string `gorm:"column:group_value"`
 			Models   string
 			Status   int
 			Priority *int64
 			Weight   *uint
 			Tag      *string
 		}
-		if err = tx.Table("channels").Select("id, "+commonGroupCol+" AS group_value, models, status, priority, weight, tag").Scan(&channelRows).Error; err != nil {
+		if err = tx.Table("channels").Select("id, " + commonGroupCol + " AS group_value, models, status, priority, weight, tag").Scan(&channelRows).Error; err != nil {
 			return err
 		}
 		for _, row := range channelRows {
@@ -233,6 +233,14 @@ func getGroupOptions(tx *gorm.DB) ([]Option, map[string]string, error) {
 
 func ensureGroupUnused(db *gorm.DB, name string) error {
 	for smartName, smartGroup := range GetSmartGroups() {
+		if smartGroup.Tree != nil {
+			for _, target := range smartGroup.TargetPricingGroups() {
+				if target == name {
+					return fmt.Errorf("group %q is a target of smart group %q", name, smartName)
+				}
+			}
+			continue
+		}
 		if smartGroup.DefaultPresence == nil && smartGroup.DefaultGroup == name {
 			return fmt.Errorf("group %q is the default target of smart group %q", name, smartName)
 		}
@@ -438,30 +446,11 @@ func renameGroupOption(key, value, oldName, newName string) (string, error) {
 			return value, err
 		}
 		for name, group := range groups {
-			if group.DefaultPresence == nil && group.DefaultGroup == oldName {
-				group.DefaultGroup = newName
-			}
-			if group.DefaultPresence != nil {
-				if group.DefaultPresence.PresentGroup == oldName {
-					group.DefaultPresence.PresentGroup = newName
+			group.visitPricingGroupTargets(func(target *string) {
+				if *target == oldName {
+					*target = newName
 				}
-				if group.DefaultPresence.AbsentGroup == oldName {
-					group.DefaultPresence.AbsentGroup = newName
-				}
-			}
-			for index := range group.Routes {
-				if group.Routes[index].Presence == nil && group.Routes[index].Group == oldName {
-					group.Routes[index].Group = newName
-				}
-				if group.Routes[index].Presence != nil {
-					if group.Routes[index].Presence.PresentGroup == oldName {
-						group.Routes[index].Presence.PresentGroup = newName
-					}
-					if group.Routes[index].Presence.AbsentGroup == oldName {
-						group.Routes[index].Presence.AbsentGroup = newName
-					}
-				}
-			}
+			})
 			groups[name] = group
 		}
 		raw, err := common.Marshal(groups)

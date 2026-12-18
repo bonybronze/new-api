@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -12,6 +13,8 @@ import (
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/gin-gonic/gin"
 )
+
+const smartGroupOriginalJSONKey = "smart_group_original_json"
 
 // DoubaoVideoProtocolConvert adapts the official content-generation protocol
 // to the task request shape used by the existing video relay pipeline.
@@ -33,66 +36,21 @@ func DoubaoVideoProtocolConvert() gin.HandlerFunc {
 			abortWithOpenAiMessage(c, http.StatusBadRequest, "Invalid request body")
 			return
 		}
-
-		modelName, _ := original["model"].(string)
-		if strings.TrimSpace(modelName) == "" {
-			abortWithOpenAiMessage(c, http.StatusBadRequest, "model field is required")
-			return
-		}
-
-		var prompts []string
-		var images []string
-		var content []any
-		if parsedContent, ok := original["content"].([]any); ok {
-			content = parsedContent
-			for _, rawItem := range content {
-				item, ok := rawItem.(map[string]any)
-				if !ok {
-					continue
-				}
-				switch item["type"] {
-				case "text":
-					if text, _ := item["text"].(string); strings.TrimSpace(text) != "" {
-						prompts = append(prompts, text)
-					}
-				case "image_url":
-					if image, ok := item["image_url"].(map[string]any); ok {
-						if url, _ := image["url"].(string); strings.TrimSpace(url) != "" {
-							images = append(images, url)
-						}
-					}
-				}
-			}
-		}
-
-		prompt := strings.Join(prompts, "\n")
-		allowDraftTaskWithoutText := strings.EqualFold(strings.TrimSpace(modelName), "doubao-seedance-2-5-260628") && hasDoubaoDraftTask(content)
-		if strings.TrimSpace(prompt) == "" && !allowDraftTaskWithoutText {
-			abortWithOpenAiMessage(c, http.StatusBadRequest, "text content is required")
+		unified, allowDraftTaskWithoutText, err := normalizeDoubaoVideoRequest(original)
+		if err != nil {
+			abortWithOpenAiMessage(c, http.StatusBadRequest, err.Error())
 			return
 		}
 		if allowDraftTaskWithoutText {
 			c.Set("doubao_draft_task_without_text", true)
 		}
-
-		unified := map[string]any{
-			"model":    modelName,
-			"prompt":   prompt,
-			"metadata": original,
-		}
 		common.SetContextKey(c, constant.ContextKeyTaskAPIProtocol, model.TaskAPIProtocolDoubaoV3)
-		if len(images) > 0 {
-			unified["images"] = images
-		}
-		if duration, ok := original["duration"]; ok {
-			unified["duration"] = duration
-		}
-
 		body, err := common.Marshal(unified)
 		if err != nil {
 			abortWithOpenAiMessage(c, http.StatusInternalServerError, "Failed to convert request body")
 			return
 		}
+		c.Set(smartGroupOriginalJSONKey, original)
 
 		common.CleanupBodyStorage(c)
 		c.Request.Body = io.NopCloser(bytes.NewReader(body))
@@ -103,6 +61,58 @@ func DoubaoVideoProtocolConvert() gin.HandlerFunc {
 		c.Set("relay_mode", relayconstant.RelayModeVideoSubmit)
 		c.Next()
 	}
+}
+
+func normalizeDoubaoVideoRequest(original map[string]any) (map[string]any, bool, error) {
+	modelName, _ := original["model"].(string)
+	if strings.TrimSpace(modelName) == "" {
+		return nil, false, errors.New("model field is required")
+	}
+
+	var prompts []string
+	var images []string
+	var content []any
+	if parsedContent, ok := original["content"].([]any); ok {
+		content = parsedContent
+		for _, rawItem := range content {
+			item, ok := rawItem.(map[string]any)
+			if !ok {
+				continue
+			}
+			switch item["type"] {
+			case "text":
+				if text, _ := item["text"].(string); strings.TrimSpace(text) != "" {
+					prompts = append(prompts, text)
+				}
+			case "image_url":
+				if image, ok := item["image_url"].(map[string]any); ok {
+					if url, _ := image["url"].(string); strings.TrimSpace(url) != "" {
+						images = append(images, url)
+					}
+				}
+			}
+		}
+	}
+
+	prompt := strings.Join(prompts, "\n")
+	allowDraftTaskWithoutText := strings.EqualFold(strings.TrimSpace(modelName), "doubao-seedance-2-5-260628") && hasDoubaoDraftTask(content)
+	if strings.TrimSpace(prompt) == "" && !allowDraftTaskWithoutText {
+		return nil, false, errors.New("text content is required")
+	}
+
+	unified := map[string]any{
+		"model":    modelName,
+		"prompt":   prompt,
+		"metadata": original,
+	}
+	if len(images) > 0 {
+		unified["images"] = images
+	}
+	if duration, ok := original["duration"]; ok {
+		unified["duration"] = duration
+	}
+
+	return unified, allowDraftTaskWithoutText, nil
 }
 
 func hasDoubaoDraftTask(content []any) bool {

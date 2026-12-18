@@ -1,7 +1,6 @@
 package model
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -35,6 +34,7 @@ type SmartGroup struct {
 	DefaultPresence *SmartGroupPresenceRoute `json:"default_presence,omitempty"`
 	UserSelectable  *bool                    `json:"user_selectable,omitempty"`
 	UserIDs         []int                    `json:"user_ids,omitempty"`
+	Tree            *SmartGroupNode          `json:"tree,omitempty"`
 }
 
 type SmartGroupMap map[string]SmartGroup
@@ -42,23 +42,12 @@ type SmartGroupMap map[string]SmartGroup
 // TargetPricingGroups returns every possible destination, including both
 // branches of secondary routes. Model discovery has no task body to route.
 func (group SmartGroup) TargetPricingGroups() []string {
-	targets := []string{group.DefaultGroup}
-	if group.DefaultPresence != nil {
-		targets = []string{group.DefaultPresence.PresentGroup, group.DefaultPresence.AbsentGroup}
-	}
-	for _, route := range group.Routes {
-		if route.Presence != nil {
-			targets = append(targets, route.Presence.PresentGroup, route.Presence.AbsentGroup)
-		} else {
-			targets = append(targets, route.Group)
+	unique := make(map[string]struct{})
+	group.visitPricingGroupTargets(func(target *string) {
+		if *target != "" {
+			unique[*target] = struct{}{}
 		}
-	}
-	unique := make(map[string]struct{}, len(targets))
-	for _, target := range targets {
-		if target != "" {
-			unique[target] = struct{}{}
-		}
-	}
+	})
 	result := make([]string, 0, len(unique))
 	for target := range unique {
 		result = append(result, target)
@@ -122,9 +111,6 @@ func ValidateSmartGroups(raw string) error {
 		if trimmedName == "" || trimmedName != name || name == "auto" || name == "default" || pricingGroupExists {
 			return fmt.Errorf("invalid or conflicting smart group name %q", name)
 		}
-		if strings.TrimSpace(group.Parameter) == "" {
-			return fmt.Errorf("smart group %q requires a request parameter", name)
-		}
 		seenUsers := map[int]struct{}{}
 		for _, userID := range group.UserIDs {
 			if userID <= 0 {
@@ -134,6 +120,19 @@ func ValidateSmartGroups(raw string) error {
 				return fmt.Errorf("smart group %q has a duplicate user id %d", name, userID)
 			}
 			seenUsers[userID] = struct{}{}
+		}
+		if group.Tree != nil {
+			if group.Parameter != "" || len(group.Routes) > 0 || group.DefaultGroup != "" || group.DefaultPresence != nil {
+				return fmt.Errorf("smart group %q cannot combine a routing tree with legacy routes", name)
+			}
+			remaining := SmartGroupMaxNodes - 1
+			if err := group.Tree.validate(pricingGroups, 1, &remaining); err != nil {
+				return fmt.Errorf("smart group %q: %w", name, err)
+			}
+			continue
+		}
+		if strings.TrimSpace(group.Parameter) == "" {
+			return fmt.Errorf("smart group %q requires a request parameter", name)
 		}
 		if group.DefaultPresence == nil {
 			if group.DefaultGroup != strings.TrimSpace(group.DefaultGroup) ||
@@ -211,15 +210,15 @@ func SmartGroupJSONPathHasValue(body []byte, path string) (bool, error) {
 		return false, err
 	}
 	var value any
-	if err := json.Unmarshal(body, &value); err != nil {
+	if err := common.Unmarshal(body, &value); err != nil {
 		return false, err
 	}
-	return smartGroupPathHasValue(value, strings.Split(strings.TrimSpace(path), ".")), nil
+	return visitSmartGroupPath(value, strings.Split(strings.TrimSpace(path), "."), smartGroupValueIsMeaningful), nil
 }
 
-func smartGroupPathHasValue(value any, parts []string) bool {
+func visitSmartGroupPath(value any, parts []string, visit func(any) bool) bool {
 	if len(parts) == 0 {
-		return smartGroupValueIsMeaningful(value)
+		return visit(value)
 	}
 	part := parts[0]
 	traverseArray := strings.HasSuffix(part, "[]")
@@ -238,13 +237,13 @@ func smartGroupPathHasValue(value any, parts []string) bool {
 			return false
 		}
 		for _, item := range items {
-			if smartGroupPathHasValue(item, parts[1:]) {
+			if visitSmartGroupPath(item, parts[1:], visit) {
 				return true
 			}
 		}
 		return false
 	}
-	return smartGroupPathHasValue(child, parts[1:])
+	return visitSmartGroupPath(child, parts[1:], visit)
 }
 
 func smartGroupValueIsMeaningful(value any) bool {
@@ -514,23 +513,12 @@ func syncSmartGroupUserPermissions(tx *gorm.DB, groups SmartGroupMap, onlyUserID
 func smartGroupPricingGroupsByUser(groups SmartGroupMap, userSelectableGroups map[string]string, authorizationRequired map[string]bool) map[int][]string {
 	users := map[int]map[string]struct{}{}
 	for _, smartGroup := range groups {
-		targets := map[string]struct{}{}
-		if smartGroup.DefaultPresence == nil {
-			targets[smartGroup.DefaultGroup] = struct{}{}
-		} else {
-			targets[smartGroup.DefaultPresence.PresentGroup] = struct{}{}
-			targets[smartGroup.DefaultPresence.AbsentGroup] = struct{}{}
+		if len(smartGroup.UserIDs) == 0 {
+			continue
 		}
-		for _, route := range smartGroup.Routes {
-			if route.Presence == nil {
-				targets[route.Group] = struct{}{}
-			} else {
-				targets[route.Presence.PresentGroup] = struct{}{}
-				targets[route.Presence.AbsentGroup] = struct{}{}
-			}
-		}
+		targets := smartGroup.TargetPricingGroups()
 		for _, userID := range smartGroup.UserIDs {
-			for group := range targets {
+			for _, group := range targets {
 				_, userSelectable := userSelectableGroups[group]
 				if userSelectable && !authorizationRequired[group] {
 					continue

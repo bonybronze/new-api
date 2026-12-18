@@ -41,22 +41,13 @@ import {
 } from '@/components/ui/tooltip'
 import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
 import type { ApiInfoItem } from '@/features/dashboard/types'
-import { getUserGroups } from '@/lib/api'
+import { getUserGroups, type UserGroupInfo } from '@/lib/api'
 import { getBgColorClass } from '@/lib/colors'
 
 import { useApiKeys } from './api-keys-provider'
+import { SmartGroupRoutingBadge } from './smart-group-routing-badge'
 
 const route = getRouteApi('/_authenticated/keys/')
-
-type UserGroupInfo = {
-  smart_group_assigned?: boolean
-  id?: string
-  desc?: string
-  ratio?: number | string
-  type?: 'smart' | 'pricing' | 'auto'
-  key_count?: number
-  models?: string[]
-}
 
 function QuickReferenceSection({
   title,
@@ -138,27 +129,7 @@ function UserGroupCard({
   const [modelsOpen, setModelsOpen] = useState(false)
   let groupBadge: ReactNode = null
   if (info.type === 'smart') {
-    groupBadge = (
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <span className='pointer-events-auto relative z-10 inline-flex cursor-help' />
-          }
-        >
-          <Badge
-            variant='outline'
-            className='h-4 border-red-600/30 bg-red-500/10 px-1 text-[9px] text-red-700 dark:text-red-300'
-          >
-            {t('Smart group')}
-          </Badge>
-        </TooltipTrigger>
-        <TooltipContent className='max-w-xs whitespace-normal'>
-          {t(
-            'Smart groups route requests to pricing groups based on request parameters. Billing uses the multiplier of the final pricing group.'
-          )}
-        </TooltipContent>
-      </Tooltip>
-    )
+    groupBadge = <SmartGroupRoutingBadge name={name} info={info} />
   } else if (name === 'auto') {
     groupBadge = (
       <Badge variant='outline' className='h-4 px-1 text-[9px]'>

@@ -1,10 +1,12 @@
 package controller
 
 import (
+	"encoding/json"
 	"net/http"
 	"sort"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
@@ -52,6 +54,52 @@ func UpdateSmartGroupSettings(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
+}
+
+func PreviewSmartGroup(c *gin.Context) {
+	var req struct {
+		Name      string           `json:"name" binding:"required"`
+		Group     model.SmartGroup `json:"group"`
+		Body      json.RawMessage  `json:"body" binding:"required"`
+		Protocol  string           `json:"protocol"`
+		SavedName string           `json:"saved_name"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
+	if err := c.ShouldBindJSON(&req); err != nil || (req.Protocol != "json" && req.Protocol != "doubao") {
+		common.ApiErrorMsg(c, "Invalid routing preview request")
+		return
+	}
+	raw, err := common.Marshal(model.SmartGroupMap{req.Name: req.Group})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if err := model.ValidateSmartGroups(string(raw)); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	input, err := middleware.SmartGroupPreviewInput(req.Body, req.Protocol == "doubao")
+	if err != nil {
+		common.ApiErrorMsg(c, "The request body is invalid for the selected API format")
+		return
+	}
+	draft, err := model.EvaluateSmartGroup(req.Group, input)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	data := gin.H{"draft": draft}
+	if req.SavedName != "" {
+		if savedGroup, ok := model.GetSmartGroups()[req.SavedName]; ok {
+			saved, err := model.EvaluateSmartGroup(savedGroup, input)
+			if err != nil {
+				common.ApiError(c, err)
+				return
+			}
+			data["saved"] = saved
+		}
+	}
+	common.ApiSuccess(c, data)
 }
 
 // MutateSmartGroup updates one persisted group without submitting routing drafts.

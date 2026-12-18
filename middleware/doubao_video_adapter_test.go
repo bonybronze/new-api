@@ -8,10 +8,52 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestDoubaoSmartGroupPreviewUsesLiveRoutingFields(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var groups model.SmartGroupMap
+	require.NoError(t, common.UnmarshalJsonStr(`{
+		"modern":{"tree":{"mode":"value","parameter":"resolution",
+			"routes":[{"values":["720p"],"target":{"node":{
+				"mode":"presence","parameter":"content[].image_url.url",
+				"present":{"group":"with-image"},"absent":{"group":"without-image"}
+			}}}],"default":{"group":"other"}}},
+		"legacy":{"parameter":"resolution","routes":[{"values":["720p"],"presence":{
+			"parameter":"metadata.content[].image_url.url","present_group":"with-image","absent_group":"without-image"
+		}}],"default_group":"other"}
+	}`, &groups))
+	groups["upgraded"] = model.SmartGroup{Tree: groups["legacy"].RoutingTree()}
+	body := `{"model":"seedance","resolution":"720p","content":[
+		{"type":"text","text":"test scene"},
+		{"type":"image_url","image_url":{"url":"https://example.test/reference.png"}}
+	]}`
+	preview, err := SmartGroupPreviewInput([]byte(body), true)
+	require.NoError(t, err)
+	router := gin.New()
+	router.POST("/tasks", DoubaoVideoProtocolConvert(), func(c *gin.Context) {
+		defer common.CleanupBodyStorage(c)
+		input := smartGroupRequestInput(c)
+		for _, name := range []string{"modern", "legacy", "upgraded"} {
+			got, err := model.EvaluateSmartGroup(groups[name], input)
+			require.NoError(t, err)
+			want, err := model.EvaluateSmartGroup(groups[name], preview)
+			require.NoError(t, err)
+			assert.Equal(t, want, got, name)
+			assert.Equal(t, "with-image", got.Group, name)
+		}
+		c.Status(http.StatusOK)
+	})
+	request := httptest.NewRequest(http.MethodPost, "/tasks", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+}
 
 func TestDoubaoVideoProtocolConvertPreservesOfficialMetadata(t *testing.T) {
 	gin.SetMode(gin.TestMode)
