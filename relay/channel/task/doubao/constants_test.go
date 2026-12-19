@@ -117,6 +117,60 @@ func TestSeedance25FlashVideoInputRatio(t *testing.T) {
 	}
 }
 
+func TestSeedance26FlashVideoPricing(t *testing.T) {
+	const model = "doubao-seedance-2-6-flash-261215"
+	found := false
+	for _, candidate := range ModelList {
+		if candidate == model {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("ModelList does not include %q", model)
+	}
+
+	for _, test := range []struct {
+		resolution string
+		without    float64
+		with       float64
+	}{
+		{resolution: "720p", without: 28, with: 17},
+		{resolution: "1080p", without: 25, with: 15},
+	} {
+		t.Run(test.resolution, func(t *testing.T) {
+			for _, hasVideo := range []bool{false, true} {
+				price := test.without
+				if hasVideo {
+					price = test.with
+				}
+				want := price / 28
+				got, ok := GetVideoInputRatio(model, test.resolution, hasVideo)
+				if !ok {
+					t.Fatal("expected Seedance 2.6 Flash pricing configuration")
+				}
+				if math.Abs(got-want) > 1e-9 {
+					t.Fatalf("GetVideoInputRatio() = %v, want %v", got, want)
+				}
+			}
+
+			for _, tier := range GetVideoOutputPricing(model) {
+				if tier.Resolution != test.resolution {
+					continue
+				}
+				if math.Abs(tier.WithoutVideoRatio-test.without/28) > 1e-9 {
+					t.Fatalf("without-video output ratio = %v, want %v", tier.WithoutVideoRatio, test.without/28)
+				}
+				if math.Abs(tier.WithVideoRatio-test.with/28) > 1e-9 {
+					t.Fatalf("with-video output ratio = %v, want %v", tier.WithVideoRatio, test.with/28)
+				}
+				return
+			}
+			t.Fatalf("missing output pricing tier for %s", test.resolution)
+		})
+	}
+}
+
 func TestSeedance20MiniVideoInputRatio(t *testing.T) {
 	const model = "doubao-seedance-2-0-mini-260615"
 	found := false

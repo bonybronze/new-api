@@ -98,10 +98,10 @@ var videoPriceTable = map[string]map[videoPriceKey]float64{
 		{resolution: "4k", hasVideo: true}:     19.0,
 	},
 	"doubao-seedance-2-6-flash-261215": {
-		{resolution: "720p", hasVideo: false}:  46.0,
-		{resolution: "720p", hasVideo: true}:   28.0,
-		{resolution: "1080p", hasVideo: false}: 51.0,
-		{resolution: "1080p", hasVideo: true}:  31.0,
+		{resolution: "720p", hasVideo: false}:  28.0,
+		{resolution: "720p", hasVideo: true}:   17.0,
+		{resolution: "1080p", hasVideo: false}: 25.0,
+		{resolution: "1080p", hasVideo: true}:  15.0,
 	},
 }
 
