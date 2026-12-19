@@ -278,7 +278,7 @@ function UserGroupCard({
         </div>
       </div>
       <Dialog open={modelsOpen} onOpenChange={setModelsOpen}>
-        <DialogContent className='max-h-[85vh] overflow-y-auto sm:max-w-lg'>
+        <DialogContent className='max-h-[85vh] overflow-y-auto sm:max-w-xl'>
           <DialogHeader>
             <DialogTitle>
               {t('Models in {{group}}', { group: name })}
@@ -290,16 +290,39 @@ function UserGroupCard({
             )}
           </DialogHeader>
           {info.models?.length ? (
-            <ul className='max-h-[60vh] space-y-1 overflow-y-auto rounded-md border p-2'>
-              {info.models.map((modelName) => (
-                <li
-                  key={modelName}
-                  className='bg-muted/40 rounded px-2 py-1.5 font-mono text-xs break-all'
-                >
-                  {modelName}
-                </li>
-              ))}
-            </ul>
+            <div className='max-h-[60vh] min-w-0 overflow-auto rounded-md border'>
+              <table className='w-full table-fixed text-left text-xs'>
+                <thead className='bg-muted'>
+                  <tr>
+                    <th scope='col' className='px-3 py-2 font-medium'>
+                      {t('Model name')}
+                    </th>
+                    <th scope='col' className='w-2/5 px-3 py-2 font-medium'>
+                      {t('Resolution')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className='divide-y'>
+                  {info.models.map((modelName) => (
+                    <tr key={modelName} className='even:bg-muted/30'>
+                      <th
+                        scope='row'
+                        className='px-3 py-2 align-top font-mono font-normal break-all'
+                      >
+                        {modelName}
+                      </th>
+                      <td className='text-muted-foreground px-3 py-2 align-top'>
+                        {info.model_resolutions?.[modelName]
+                          ?.map((resolution) =>
+                            resolution === '4k' ? '4K' : resolution
+                          )
+                          .join(' / ') || '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <p className='text-muted-foreground text-sm'>
               {t('No available models')}

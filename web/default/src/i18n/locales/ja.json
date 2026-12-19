@@ -2429,6 +2429,7 @@
     "Group prices cannot be expanded because this expression is not a standard tiered pricing expression.": "この式は標準の段階制料金式ではないため、グループ別価格を展開できません。",
     "Group Pricing": "グループ料金",
     "Admin authorization required": "管理者の承認が必要",
+    "Filter lowest resolution": "最低解像度を非表示",
     "Add smart group": "スマートグループを追加",
     "Create a pricing group before configuring smart groups.": "スマートグループを設定する前に料金グループを作成してください。",
     "Default pricing group": "既定の料金グループ",

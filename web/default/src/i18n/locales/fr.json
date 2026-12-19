@@ -2429,6 +2429,7 @@
     "Group prices cannot be expanded because this expression is not a standard tiered pricing expression.": "Les prix par groupe ne peuvent pas être détaillés car cette expression n'est pas une expression tarifaire par paliers standard.",
     "Group Pricing": "Tarification des groupes",
     "Admin authorization required": "Autorisation administrateur requise",
+    "Filter lowest resolution": "Masquer la résolution la plus basse",
     "Add smart group": "Ajouter un groupe intelligent",
     "Create a pricing group before configuring smart groups.": "Créez un groupe tarifaire avant de configurer les groupes intelligents.",
     "Default pricing group": "Groupe tarifaire par défaut",

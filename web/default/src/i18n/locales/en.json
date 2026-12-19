@@ -2486,6 +2486,7 @@
     "Group prices cannot be expanded because this expression is not a standard tiered pricing expression.": "Group prices cannot be expanded because this expression is not a standard tiered pricing expression.",
     "Group Pricing": "Group Pricing",
     "Admin authorization required": "Admin authorization required",
+    "Filter lowest resolution": "Filter lowest resolution",
     "Add smart group": "Add smart group",
     "Create a pricing group before configuring smart groups.": "Create a pricing group before configuring smart groups.",
     "Default pricing group": "Default pricing group",

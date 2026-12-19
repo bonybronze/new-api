@@ -2429,6 +2429,7 @@
     "Group prices cannot be expanded because this expression is not a standard tiered pricing expression.": "Không thể mở rộng giá theo nhóm vì biểu thức này không phải là biểu thức giá theo bậc tiêu chuẩn.",
     "Group Pricing": "Định giá nhóm",
     "Admin authorization required": "Yêu cầu quản trị viên cấp quyền",
+    "Filter lowest resolution": "Ẩn độ phân giải thấp nhất",
     "Add smart group": "Thêm nhóm thông minh",
     "Create a pricing group before configuring smart groups.": "Hãy tạo nhóm giá trước khi cấu hình nhóm thông minh.",
     "Default pricing group": "Nhóm giá mặc định",

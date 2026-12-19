@@ -87,6 +87,7 @@ import type {
   ModelCapability,
   PriceType,
   PricingModel,
+  PricingUsableGroups,
   TokenUnit,
 } from '../types'
 import { DynamicPricingBreakdown } from './dynamic-pricing-breakdown'
@@ -1088,10 +1089,7 @@ function ImageResolutionPricingSection(props: ModelDetailsContentProps) {
 function DoubaoVideoPricingSection(props: {
   model: PricingModel
   groupRatio: Record<string, number>
-  usableGroup: Record<
-    string,
-    { desc: string; ratio: number; smart_group_assigned?: boolean }
-  >
+  usableGroup: PricingUsableGroups
   priceRate: number
   usdExchangeRate: number
   tokenUnit: TokenUnit
@@ -1123,6 +1121,12 @@ function DoubaoVideoPricingSection(props: {
   const groupDescription = props.usableGroup[activeGroup]?.desc?.trim()
   const hasSmartGroupAccess =
     props.usableGroup[activeGroup]?.smart_group_assigned
+  const hiddenResolution = props.usableGroup[activeGroup]?.filter_lowest_resolution
+    ? props.model.seedance_lowest_resolution
+    : undefined
+  const visibleTiers = hiddenResolution
+    ? tiers.filter((tier) => tier.resolution !== hiddenResolution)
+    : tiers
   const tokenUnitLabel = props.tokenUnit === 'K' ? '1K' : '1M'
   const savingsPercent = Math.round((1 - activeGroupRatio) * 10000) / 100
   const baseTier =
@@ -1250,7 +1254,7 @@ function DoubaoVideoPricingSection(props: {
             </tr>
           </thead>
           <tbody className='divide-y'>
-            {tiers.map((tier) => (
+            {visibleTiers.map((tier) => (
               <tr key={tier.resolution}>
                 <td className='px-3 py-2.5 font-medium'>{tier.resolution}</td>
                 <td className='px-3 py-2 text-right font-mono tabular-nums'>
@@ -1490,10 +1494,7 @@ function SeedAudioPricingSection(props: {
 function VideoProtocolPricingSection(props: {
   model: PricingModel
   groupRatio: Record<string, number>
-  usableGroup: Record<
-    string,
-    { desc: string; ratio: number; smart_group_assigned?: boolean }
-  >
+  usableGroup: PricingUsableGroups
   priceRate: number
   usdExchangeRate: number
   tokenUnit: TokenUnit
@@ -1953,10 +1954,7 @@ const TAB_META: Record<
 export interface ModelDetailsContentProps {
   model: PricingModel
   groupRatio: Record<string, number>
-  usableGroup: Record<
-    string,
-    { desc: string; ratio: number; smart_group_assigned?: boolean }
-  >
+  usableGroup: PricingUsableGroups
   endpointMap: Record<string, { path?: string; method?: string }>
   autoGroups: string[]
   priceRate: number

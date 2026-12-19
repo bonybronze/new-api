@@ -67,6 +67,7 @@ type GroupFormValues = {
   GroupDescriptions: string
   UserUsableGroups: string
   AuthorizationRequiredGroups: string
+  SeedanceFilterLowestResolutionGroups: string
   GroupGroupRatio: string
   AutoGroups: string
   DefaultUseAutoGroup: boolean
@@ -146,6 +147,9 @@ export const GroupRatioForm = memo(function GroupRatioForm({
               userUsableGroups={form.watch('UserUsableGroups')}
               authorizationRequiredGroups={form.watch(
                 'AuthorizationRequiredGroups'
+              )}
+              seedanceFilterLowestResolutionGroups={form.watch(
+                'SeedanceFilterLowestResolutionGroups'
               )}
               groupGroupRatio={form.watch('GroupGroupRatio')}
               autoGroups={form.watch('AutoGroups')}
@@ -252,6 +256,20 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                       'JSON map of group → description exposed when users create API keys.'
                     )}
                   </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='SeedanceFilterLowestResolutionGroups'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Filter lowest resolution')}</FormLabel>
+                  <FormControl>
+                    <Textarea rows={6} {...field} />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}

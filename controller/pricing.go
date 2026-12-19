@@ -15,8 +15,9 @@ import (
 
 type pricingResponseModel struct {
 	model.Pricing
-	DoubaoVideoOutputPricing []doubao.VideoOutputPricingTier `json:"doubao_video_output_pricing,omitempty"`
-	HappyWanPricing          *ratio_setting.HappyWanModelPricing `json:"happywan_pricing,omitempty"`
+	DoubaoVideoOutputPricing []doubao.VideoOutputPricingTier      `json:"doubao_video_output_pricing,omitempty"`
+	SeedanceLowestResolution string                               `json:"seedance_lowest_resolution,omitempty"`
+	HappyWanPricing          *ratio_setting.HappyWanModelPricing  `json:"happywan_pricing,omitempty"`
 	SeedAudioPricing         *ratio_setting.SeedAudioModelPricing `json:"seedaudio_pricing,omitempty"`
 }
 
@@ -34,6 +35,7 @@ func toPricingResponse(item model.Pricing) pricingResponseModel {
 	return pricingResponseModel{
 		Pricing:                  item,
 		DoubaoVideoOutputPricing: doubao.GetVideoOutputPricing(item.ModelName),
+		SeedanceLowestResolution: doubao.GetSeedanceLowestResolution(item.ModelName),
 		HappyWanPricing:          happyWanPricing,
 		SeedAudioPricing:         seedAudioPricing,
 	}
@@ -164,14 +166,16 @@ func GetPricing(c *gin.Context) {
 	}
 
 	usableGroupResponse := make(map[string]gin.H, len(usableGroup))
+	filterLowestByGroup := setting.GetSeedanceFilterLowestResolutionGroups()
 	for groupName, desc := range usableGroup {
 		protected := setting.GetAuthorizationRequiredGroupsCopy()[groupName]
 		usableGroupResponse[groupName] = gin.H{
-			"smart_group_assigned": common.StringsContains(smartGroupPricingGroups, groupName),
-			"desc": desc,
-			"ratio": groupRatio[groupName],
-			"authorization_required": protected,
-			"authorized": !protected || authorizedGroups[groupName],
+			"smart_group_assigned":     common.StringsContains(smartGroupPricingGroups, groupName),
+			"desc":                     desc,
+			"ratio":                    groupRatio[groupName],
+			"authorization_required":   protected,
+			"authorized":               !protected || authorizedGroups[groupName],
+			"filter_lowest_resolution": groupName != "auto" && filterLowestByGroup[groupName],
 		}
 	}
 	c.JSON(200, gin.H{

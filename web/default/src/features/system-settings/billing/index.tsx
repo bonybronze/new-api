@@ -62,6 +62,7 @@ const defaultBillingSettings: BillingSettings = {
   UserUsableGroups: '',
   GroupDescriptions: '{}',
   AuthorizationRequiredGroups: '{}',
+  SeedanceFilterLowestResolutionGroups: '{}',
   GroupGroupRatio: '',
   AutoGroups: '',
   DefaultUseAutoGroup: false,

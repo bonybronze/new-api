@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/relay/channel/task/doubao"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/QuantumNous/new-api/setting"
@@ -84,6 +85,16 @@ type smartGroupCustomerTarget struct {
 	Ratio     *float64 `json:"ratio,omitempty"`
 }
 
+func groupModelResolutions(models []string, filterLowest bool) map[string][]string {
+	resolutions := make(map[string][]string)
+	for _, name := range models {
+		if supported := doubao.GetVideoResolutions(name, filterLowest); supported != nil {
+			resolutions[name] = supported
+		}
+	}
+	return resolutions
+}
+
 func getUserGroups(c *gin.Context, includeSmart bool) {
 	usableGroups := make(map[string]map[string]interface{})
 	userGroup := ""
@@ -103,6 +114,7 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 	userUsableGroups := service.GetUserUsableGroupsWithSmartGroups(userGroup, restricted, smartGroupPricingGroups)
 	authorized := service.GetUserAuthorizedGroups(userGroup, append(additionalAuthorizedGroups, smartGroupPricingGroups...))
 	authorizationRequiredGroups := setting.GetAuthorizationRequiredGroupsCopy()
+	filterLowestByGroup := setting.GetSeedanceFilterLowestResolutionGroups()
 	pricingGroups := ratio_setting.GetGroupRatioCopy()
 	keyCounts, err := model.CountUserTokensByGroup(userId)
 	if err != nil {
@@ -155,6 +167,7 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 				return
 			}
 			_, hasAuthorization := authorized[groupName]
+			models := collectModels([]string{groupName})
 			usableGroups[groupName] = map[string]interface{}{
 				"smart_group_assigned":   common.StringsContains(smartGroupPricingGroups, groupName),
 				"id":                     groupID,
@@ -163,7 +176,8 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 				"authorization_required": authorizationRequiredGroups[groupName],
 				"authorized":             !authorizationRequiredGroups[groupName] || hasAuthorization,
 				"key_count":              keyCounts[groupName],
-				"models":                 collectModels([]string{groupName}),
+				"models":                 models,
+				"model_resolutions":      groupModelResolutions(models, filterLowestByGroup[groupName]),
 			}
 		}
 	}
@@ -190,15 +204,17 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 			}
 			targets[target] = details
 		}
+		models := collectModels(targetGroups)
 		info := map[string]interface{}{
-			"id":              groupID,
-			"type":            "smart",
-			"desc":            group.Description,
-			"user_selectable": group.IsUserSelectable(),
-			"key_count":       keyCounts[groupName],
-			"models":          collectModels(targetGroups),
-			"routing":         group.RoutingTree(),
-			"routing_targets": targets,
+			"id":                groupID,
+			"type":              "smart",
+			"desc":              group.Description,
+			"user_selectable":   group.IsUserSelectable(),
+			"key_count":         keyCounts[groupName],
+			"models":            models,
+			"model_resolutions": groupModelResolutions(models, false),
+			"routing":           group.RoutingTree(),
+			"routing_targets":   targets,
 		}
 		if group.Tree == nil {
 			info["parameter"] = group.Parameter
@@ -216,13 +232,15 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 			common.ApiError(c, idErr)
 			return
 		}
+		models := collectModels(autoGroups)
 		usableGroups["auto"] = map[string]interface{}{
-			"id":        groupID,
-			"type":      "auto",
-			"ratio":     "自动",
-			"desc":      setting.GetUsableGroupDescription("auto"),
-			"key_count": keyCounts["auto"],
-			"models":    collectModels(autoGroups),
+			"id":                groupID,
+			"type":              "auto",
+			"ratio":             "自动",
+			"desc":              setting.GetUsableGroupDescription("auto"),
+			"key_count":         keyCounts["auto"],
+			"models":            models,
+			"model_resolutions": groupModelResolutions(models, false),
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{

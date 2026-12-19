@@ -149,6 +149,7 @@ func InitOptionMap() {
 	common.OptionMap["UserUsableGroups"] = setting.UserUsableGroups2JSONString()
 	common.OptionMap["GroupDescriptions"] = setting.GroupDescriptions2JSONString()
 	common.OptionMap["AuthorizationRequiredGroups"] = setting.AuthorizationRequiredGroups2JSONString()
+	common.OptionMap[setting.SeedanceFilterLowestResolutionGroupsOption] = setting.SeedanceFilterLowestResolutionGroups2JSONString()
 	common.OptionMap["CompletionRatio"] = ratio_setting.CompletionRatio2JSONString()
 	common.OptionMap["ImageRatio"] = ratio_setting.ImageRatio2JSONString()
 	common.OptionMap["AudioRatio"] = ratio_setting.AudioRatio2JSONString()
@@ -592,6 +593,8 @@ func updateOptionMap(key string, value string) (err error) {
 		err = setting.UpdateGroupDescriptionsByJSONString(value)
 	case "AuthorizationRequiredGroups":
 		err = setting.UpdateAuthorizationRequiredGroupsByJSONString(value)
+	case setting.SeedanceFilterLowestResolutionGroupsOption:
+		err = setting.UpdateSeedanceFilterLowestResolutionGroups(value)
 	case "CompletionRatio":
 		err = ratio_setting.UpdateCompletionRatioByJSONString(value)
 	case "ModelPrice":

@@ -69,6 +69,7 @@ export type PricingModel = {
   /** Raw expression describing dynamic / tiered billing */
   billing_expr?: string
   doubao_video_output_pricing?: DoubaoVideoOutputPricingTier[]
+  seedance_lowest_resolution?: string
   happywan_pricing?: {
     resolutions: Record<string, { input_price: number; output_price: number }>
   }
@@ -120,22 +121,25 @@ export type ModelCapability =
   | 'caching'
   | 'embeddings'
 
+export type PricingUsableGroups = Record<
+  string,
+  {
+    desc: string
+    ratio: number
+    authorization_required?: boolean
+    authorized?: boolean
+    smart_group_assigned?: boolean
+    filter_lowest_resolution?: boolean
+  }
+>
+
 export type PricingData = {
   success: boolean
   message?: string
   data: PricingModel[]
   vendors: PricingVendor[]
   group_ratio: Record<string, number>
-  usable_group: Record<
-    string,
-    {
-      desc: string
-      ratio: number
-      authorization_required?: boolean
-      authorized?: boolean
-      smart_group_assigned?: boolean
-    }
-  >
+  usable_group: PricingUsableGroups
   supported_endpoint: Record<string, string>
   auto_groups: string[]
 }

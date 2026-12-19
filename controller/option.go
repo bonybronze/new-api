@@ -263,6 +263,18 @@ func UpdateOption(c *gin.Context) {
 			})
 			return
 		}
+	case setting.SeedanceFilterLowestResolutionGroupsOption:
+		groups, parseErr := setting.ParseSeedanceFilterLowestResolutionGroups(option.Value.(string))
+		if parseErr != nil {
+			common.ApiError(c, parseErr)
+			return
+		}
+		for group := range groups {
+			if group == "auto" || !ratio_setting.ContainsGroupRatio(group) {
+				common.ApiErrorMsg(c, "unknown pricing group: "+group)
+				return
+			}
+		}
 	case "ImageRatio":
 		err = ratio_setting.UpdateImageRatioByJSONString(option.Value.(string))
 		if err != nil {
@@ -363,7 +375,11 @@ func UpdateOption(c *gin.Context) {
 			return
 		}
 	}
-	err = model.UpdateOption(option.Key, option.Value.(string))
+	if option.Key == setting.SeedanceFilterLowestResolutionGroupsOption {
+		err = model.UpdateOptionsBulk(map[string]string{option.Key: option.Value.(string)})
+	} else {
+		err = model.UpdateOption(option.Key, option.Value.(string))
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return

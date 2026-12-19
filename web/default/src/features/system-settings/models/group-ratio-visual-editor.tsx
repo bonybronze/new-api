@@ -48,6 +48,7 @@ type GroupRatioVisualEditorProps = {
   groupDescriptions: string
   userUsableGroups: string
   authorizationRequiredGroups: string
+  seedanceFilterLowestResolutionGroups: string
   groupGroupRatio: string
   autoGroups: string
   onChange: (field: string, value: string) => void
@@ -64,6 +65,7 @@ type GroupPricingRow = {
   ratio: number
   selectable: boolean
   authorizationRequired: boolean
+  filterLowestResolution: boolean
   description: string
 }
 
@@ -91,7 +93,8 @@ function buildGroupPricingRows(
   groupRatio: string,
   groupDescriptions: string,
   userUsableGroups: string,
-  authorizationRequiredGroups: string
+  authorizationRequiredGroups: string,
+  seedanceFilterLowestResolutionGroups: string
 ): GroupPricingRow[] {
   const ratioMap = safeJsonParse<Record<string, number>>(groupRatio, {
     fallback: {},
@@ -109,6 +112,10 @@ function buildGroupPricingRows(
     authorizationRequiredGroups,
     { fallback: {}, context: 'authorization-required groups' }
   )
+  const filterMap = safeJsonParse<Record<string, boolean>>(
+    seedanceFilterLowestResolutionGroups,
+    { fallback: {} }
+  )
   const names = new Set([
     ...Object.keys(ratioMap),
     ...Object.keys(usableMap),
@@ -121,6 +128,7 @@ function buildGroupPricingRows(
     ratio: normalizeRatio(ratioMap[name]),
     selectable: Object.hasOwn(usableMap, name),
     authorizationRequired: authorizationMap[name] === true,
+    filterLowestResolution: filterMap?.[name] === true,
     description: String(descriptions[name] ?? usableMap[name] ?? ''),
   }))
 }
@@ -130,6 +138,8 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
   const descriptions: Record<string, string> = {}
   const userUsableGroups: Record<string, string> = {}
   const authorizationRequiredGroups: Record<string, boolean> = {}
+  const filterLowestResolutionGroups: Record<string, boolean> =
+    Object.create(null)
 
   for (const row of rows) {
     const name = row.name.trim()
@@ -140,6 +150,7 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
       userUsableGroups[name] = row.description
     }
     if (row.authorizationRequired) authorizationRequiredGroups[name] = true
+    if (row.filterLowestResolution) filterLowestResolutionGroups[name] = true
   }
 
   return {
@@ -148,6 +159,11 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
     UserUsableGroups: JSON.stringify(userUsableGroups, null, 2),
     AuthorizationRequiredGroups: JSON.stringify(
       authorizationRequiredGroups,
+      null,
+      2
+    ),
+    SeedanceFilterLowestResolutionGroups: JSON.stringify(
+      filterLowestResolutionGroups,
       null,
       2
     ),
@@ -173,6 +189,10 @@ function groupPricingSignature(rows: GroupPricingRow[]): string {
       serialized.AuthorizationRequiredGroups,
       { fallback: {}, silent: true }
     ),
+    seedanceFilterLowestResolutionGroups: safeJsonParse(
+      serialized.SeedanceFilterLowestResolutionGroups,
+      { fallback: {}, silent: true }
+    ),
   })
 }
 
@@ -180,7 +200,8 @@ function sourceGroupPricingSignature(
   groupRatio: string,
   groupDescriptions: string,
   userUsableGroups: string,
-  authorizationRequiredGroups: string
+  authorizationRequiredGroups: string,
+  seedanceFilterLowestResolutionGroups: string
 ): string {
   return JSON.stringify({
     groupRatio: safeJsonParse(groupRatio, { fallback: {}, silent: true }),
@@ -196,6 +217,10 @@ function sourceGroupPricingSignature(
       fallback: {},
       silent: true,
     }),
+    seedanceFilterLowestResolutionGroups: safeJsonParse(
+      seedanceFilterLowestResolutionGroups,
+      { fallback: {}, silent: true }
+    ),
   })
 }
 
@@ -205,6 +230,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
   groupDescriptions,
   userUsableGroups,
   authorizationRequiredGroups,
+  seedanceFilterLowestResolutionGroups,
   groupGroupRatio,
   autoGroups,
   onChange,
@@ -452,6 +478,9 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
         groupDescriptions={groupDescriptions}
         userUsableGroups={userUsableGroups}
         authorizationRequiredGroups={authorizationRequiredGroups}
+        seedanceFilterLowestResolutionGroups={
+          seedanceFilterLowestResolutionGroups
+        }
         onChange={onChange}
       />
 
@@ -780,6 +809,7 @@ type GroupPricingTableProps = {
   groupDescriptions: string
   userUsableGroups: string
   authorizationRequiredGroups: string
+  seedanceFilterLowestResolutionGroups: string
   onChange: (field: string, value: string) => void
 }
 
@@ -788,6 +818,7 @@ function GroupPricingTable({
   groupDescriptions,
   userUsableGroups,
   authorizationRequiredGroups,
+  seedanceFilterLowestResolutionGroups,
   onChange,
 }: GroupPricingTableProps) {
   const { t } = useTranslation()
@@ -796,7 +827,8 @@ function GroupPricingTable({
       groupRatio,
       groupDescriptions,
       userUsableGroups,
-      authorizationRequiredGroups
+      authorizationRequiredGroups,
+      seedanceFilterLowestResolutionGroups
     )
   )
 
@@ -805,7 +837,8 @@ function GroupPricingTable({
       groupRatio,
       groupDescriptions,
       userUsableGroups,
-      authorizationRequiredGroups
+      authorizationRequiredGroups,
+      seedanceFilterLowestResolutionGroups
     )
     setRows((currentRows) => {
       if (groupPricingSignature(currentRows) === incomingSignature) {
@@ -815,7 +848,8 @@ function GroupPricingTable({
         groupRatio,
         groupDescriptions,
         userUsableGroups,
-        authorizationRequiredGroups
+        authorizationRequiredGroups,
+        seedanceFilterLowestResolutionGroups
       )
     })
   }, [
@@ -823,6 +857,7 @@ function GroupPricingTable({
     groupDescriptions,
     userUsableGroups,
     authorizationRequiredGroups,
+    seedanceFilterLowestResolutionGroups,
   ])
 
   const emitRows = useCallback(
@@ -835,6 +870,10 @@ function GroupPricingTable({
       onChange(
         'AuthorizationRequiredGroups',
         serialized.AuthorizationRequiredGroups
+      )
+      onChange(
+        'SeedanceFilterLowestResolutionGroups',
+        serialized.SeedanceFilterLowestResolutionGroups
       )
     },
     [onChange]
@@ -869,6 +908,7 @@ function GroupPricingTable({
         ratio: 1,
         selectable: true,
         authorizationRequired: false,
+        filterLowestResolution: false,
         description: '',
       },
     ])
@@ -915,6 +955,7 @@ function GroupPricingTable({
         <div className='space-y-3'>
           <StaticDataTable
             data={rows}
+            tableClassName='min-w-[1000px] table-fixed'
             getRowKey={(row) => row._id}
             emptyClassName='text-muted-foreground h-20 text-sm'
             emptyContent={t('No groups yet. Add a group to get started.')}
@@ -922,7 +963,7 @@ function GroupPricingTable({
               {
                 id: 'group',
                 header: t('Group name'),
-                className: 'min-w-40',
+                className: 'w-64',
                 cell: (row) => (
                   <Input
                     value={row.name}
@@ -936,7 +977,7 @@ function GroupPricingTable({
               {
                 id: 'ratio',
                 header: t('Ratio'),
-                className: 'w-28',
+                className: 'w-24',
                 cell: (row) => (
                   <Input
                     type='number'
@@ -956,7 +997,7 @@ function GroupPricingTable({
               {
                 id: 'selectable',
                 header: t('User selectable'),
-                className: 'w-28 text-center',
+                className: 'w-24 text-center whitespace-normal',
                 cell: (row) => (
                   <div className='flex justify-center'>
                     <Checkbox
@@ -972,7 +1013,7 @@ function GroupPricingTable({
               {
                 id: 'authorizationRequired',
                 header: t('Admin authorization required'),
-                className: 'w-36 text-center',
+                className: 'w-32 text-center whitespace-normal',
                 cell: (row) => (
                   <div className='flex justify-center'>
                     <Checkbox
@@ -990,9 +1031,28 @@ function GroupPricingTable({
                 ),
               },
               {
+                id: 'filterLowestResolution',
+                header: t('Filter lowest resolution'),
+                className: 'w-32 text-center whitespace-normal',
+                cell: (row) => (
+                  <div className='flex justify-center'>
+                    <Checkbox
+                      checked={row.filterLowestResolution}
+                      onCheckedChange={(checked) =>
+                        updateRow(
+                          row._id,
+                          'filterLowestResolution',
+                          checked === true
+                        )
+                      }
+                      aria-label={t('Filter lowest resolution')}
+                    />
+                  </div>
+                ),
+              },
+              {
                 id: 'description',
                 header: t('Description'),
-                className: 'min-w-56',
                 cell: (row) => (
                   <Input
                     value={row.description}
@@ -1006,7 +1066,7 @@ function GroupPricingTable({
               {
                 id: 'actions',
                 header: t('Actions'),
-                className: 'text-right',
+                className: 'w-16 text-right',
                 cellClassName: 'text-right',
                 cell: (row) => (
                   <Button

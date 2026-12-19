@@ -289,6 +289,7 @@ export type BillingSettings = {
   GroupDescriptions: string
   UserUsableGroups: string
   AuthorizationRequiredGroups: string
+  SeedanceFilterLowestResolutionGroups: string
   GroupGroupRatio: string
   AutoGroups: string
   DefaultUseAutoGroup: boolean

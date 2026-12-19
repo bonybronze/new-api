@@ -48,6 +48,8 @@ const getGroupDefaults = (settings: BillingSettings) => ({
   UserUsableGroups: settings.UserUsableGroups,
   GroupDescriptions: settings.GroupDescriptions,
   AuthorizationRequiredGroups: settings.AuthorizationRequiredGroups,
+  SeedanceFilterLowestResolutionGroups:
+    settings.SeedanceFilterLowestResolutionGroups ?? '{}',
   GroupGroupRatio: settings.GroupGroupRatio,
   AutoGroups: settings.AutoGroups,
   DefaultUseAutoGroup: settings.DefaultUseAutoGroup,

@@ -207,6 +207,14 @@ const createGroupSchema = (t: Translate) =>
     GroupDescriptions: createJsonStringField(t),
     UserUsableGroups: createJsonStringField(t),
     AuthorizationRequiredGroups: createJsonStringField(t),
+    SeedanceFilterLowestResolutionGroups: createJsonStringField(t, {
+      allowEmpty: false,
+      predicate: (parsed) =>
+        !!parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        Object.values(parsed).every((value) => typeof value === 'boolean'),
+    }),
     GroupGroupRatio: createJsonStringField(t),
     AutoGroups: createJsonStringField(t, {
       predicate: (parsed) =>
@@ -309,6 +317,9 @@ export function RatioSettingsCard({
     AuthorizationRequiredGroups: normalizeJsonString(
       groupDefaults.AuthorizationRequiredGroups
     ),
+    SeedanceFilterLowestResolutionGroups: normalizeJsonString(
+      groupDefaults.SeedanceFilterLowestResolutionGroups
+    ),
     GroupGroupRatio: normalizeJsonString(groupDefaults.GroupGroupRatio),
     AutoGroups: normalizeJsonString(groupDefaults.AutoGroups),
     DefaultUseAutoGroup: groupDefaults.DefaultUseAutoGroup,
@@ -352,6 +363,9 @@ export function RatioSettingsCard({
       UserUsableGroups: formatJsonForTextarea(groupDefaults.UserUsableGroups),
       AuthorizationRequiredGroups: formatJsonForTextarea(
         groupDefaults.AuthorizationRequiredGroups
+      ),
+      SeedanceFilterLowestResolutionGroups: formatJsonForTextarea(
+        groupDefaults.SeedanceFilterLowestResolutionGroups
       ),
       GroupGroupRatio: formatJsonForTextarea(groupDefaults.GroupGroupRatio),
       AutoGroups: formatJsonForTextarea(groupDefaults.AutoGroups),
@@ -409,6 +423,9 @@ export function RatioSettingsCard({
       AuthorizationRequiredGroups: normalizeJsonString(
         groupDefaults.AuthorizationRequiredGroups
       ),
+      SeedanceFilterLowestResolutionGroups: normalizeJsonString(
+        groupDefaults.SeedanceFilterLowestResolutionGroups
+      ),
       GroupGroupRatio: normalizeJsonString(groupDefaults.GroupGroupRatio),
       AutoGroups: normalizeJsonString(groupDefaults.AutoGroups),
       DefaultUseAutoGroup: groupDefaults.DefaultUseAutoGroup,
@@ -425,6 +442,9 @@ export function RatioSettingsCard({
       UserUsableGroups: formatJsonForTextarea(groupDefaults.UserUsableGroups),
       AuthorizationRequiredGroups: formatJsonForTextarea(
         groupDefaults.AuthorizationRequiredGroups
+      ),
+      SeedanceFilterLowestResolutionGroups: formatJsonForTextarea(
+        groupDefaults.SeedanceFilterLowestResolutionGroups
       ),
       GroupGroupRatio: formatJsonForTextarea(groupDefaults.GroupGroupRatio),
       AutoGroups: formatJsonForTextarea(groupDefaults.AutoGroups),
@@ -489,6 +509,9 @@ export function RatioSettingsCard({
         AuthorizationRequiredGroups: normalizeJsonString(
           values.AuthorizationRequiredGroups
         ),
+        SeedanceFilterLowestResolutionGroups: normalizeJsonString(
+          values.SeedanceFilterLowestResolutionGroups
+        ),
         GroupGroupRatio: normalizeJsonString(values.GroupGroupRatio),
         AutoGroups: normalizeJsonString(values.AutoGroups),
         DefaultUseAutoGroup: values.DefaultUseAutoGroup,
@@ -552,6 +575,12 @@ export function RatioSettingsCard({
             removedNames[0],
             addedNames[0]
           ),
+          SeedanceFilterLowestResolutionGroups: transformGroupSetting(
+            normalized.SeedanceFilterLowestResolutionGroups,
+            'SeedanceFilterLowestResolutionGroups',
+            removedNames[0],
+            addedNames[0]
+          ),
           GroupGroupRatio: transformGroupSetting(
             normalized.GroupGroupRatio,
             'GroupGroupRatio',
@@ -603,6 +632,12 @@ export function RatioSettingsCard({
             removedNames[0],
             null
           ),
+          SeedanceFilterLowestResolutionGroups: transformGroupSetting(
+            normalized.SeedanceFilterLowestResolutionGroups,
+            'SeedanceFilterLowestResolutionGroups',
+            removedNames[0],
+            null
+          ),
           GroupGroupRatio: transformGroupSetting(
             normalized.GroupGroupRatio,
             'GroupGroupRatio',
@@ -649,6 +684,7 @@ export function RatioSettingsCard({
         queryClient.invalidateQueries({ queryKey: ['system-options'] }),
         queryClient.invalidateQueries({ queryKey: ['groups'] }),
         queryClient.invalidateQueries({ queryKey: ['user-groups'] }),
+        queryClient.invalidateQueries({ queryKey: ['pricing'] }),
         queryClient.invalidateQueries({ queryKey: ['smart-group-settings'] }),
       ])
       toast.success(t('Group settings saved successfully'))

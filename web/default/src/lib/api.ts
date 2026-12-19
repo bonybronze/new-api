@@ -230,6 +230,7 @@ export type UserGroupInfo = {
   default_group?: string
   key_count?: number
   models?: string[]
+  model_resolutions?: Record<string, string[]>
   routing?: SmartGroupRoutingNode
   routing_targets?: Record<string, SmartGroupRoutingDestination>
 }
