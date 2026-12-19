@@ -28,6 +28,12 @@ export type PricingVendor = {
   description_en?: string
 }
 
+export type ResolutionPricingTable =
+  | 'doubao_video'
+  | 'happywan'
+  | 'openai_video'
+  | 'image'
+
 export type PricingModel = {
   id: number
   model_name: string
@@ -69,7 +75,7 @@ export type PricingModel = {
   /** Raw expression describing dynamic / tiered billing */
   billing_expr?: string
   doubao_video_output_pricing?: DoubaoVideoOutputPricingTier[]
-  seedance_lowest_resolution?: string
+  lowest_resolutions?: Partial<Record<ResolutionPricingTable, string>>
   happywan_pricing?: {
     resolutions: Record<string, { input_price: number; output_price: number }>
   }

@@ -88,6 +88,7 @@ import type {
   PriceType,
   PricingModel,
   PricingUsableGroups,
+  ResolutionPricingTable,
   TokenUnit,
 } from '../types'
 import { DynamicPricingBreakdown } from './dynamic-pricing-breakdown'
@@ -830,6 +831,15 @@ function PriceSection(props: {
   )
 }
 
+function getHiddenResolution(
+  props: { model: PricingModel; usableGroup: PricingUsableGroups },
+  group: string,
+  pricingTable: ResolutionPricingTable
+): string | undefined {
+  if (!props.usableGroup[group]?.filter_lowest_resolution) return undefined
+  return props.model.lowest_resolutions?.[pricingTable]
+}
+
 function OpenAIVideoPricingSection(
   props: ModelDetailsContentProps & {
     renderLegacy: (model: PricingModel) => ReactNode
@@ -844,6 +854,7 @@ function OpenAIVideoPricingSection(
       (a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1)
     )[0] ?? ''
   const group = groups.includes(selectedGroup) ? selectedGroup : fallback
+  const hiddenResolution = getHiddenResolution(props, group, 'openai_video')
   const types = props.model.group_channel_types?.[group] ?? []
   const hasOpenAI =
     types.length === 0 || types.includes(1) || types.includes(55)
@@ -911,6 +922,7 @@ function OpenAIVideoPricingSection(
           <code className='block text-xs'>POST /v1/videos</code>
           <div className='grid gap-2 sm:grid-cols-2 lg:grid-cols-4'>
             {Object.entries(props.model.openai_video_resolution_pricing ?? {})
+              .filter(([resolution]) => resolution !== hiddenResolution)
               .sort(([a], [b]) =>
                 a.localeCompare(b, undefined, { numeric: true })
               )
@@ -975,6 +987,7 @@ function ImageResolutionPricingSection(props: ModelDetailsContentProps) {
       (a, b) => (props.groupRatio[a] ?? 1) - (props.groupRatio[b] ?? 1)
     )[0] ?? ''
   const group = groups.includes(selectedGroup) ? selectedGroup : fallbackGroup
+  const hiddenResolution = getHiddenResolution(props, group, 'image')
   const ratio = group ? (props.groupRatio[group] ?? 1) : 1
   const retailMultiplier = props.showRechargePrice ? props.priceRate : 1
   return (
@@ -1012,6 +1025,7 @@ function ImageResolutionPricingSection(props: ModelDetailsContentProps) {
       {prices && Object.keys(prices).length > 0 && (
         <div className='grid gap-2 sm:grid-cols-2 lg:grid-cols-5'>
           {Object.entries(prices)
+            .filter(([resolution]) => resolution !== hiddenResolution)
             .sort(([a], [b]) => a.localeCompare(b))
             .map(([resolution, price]) => (
               <div
@@ -1121,9 +1135,7 @@ function DoubaoVideoPricingSection(props: {
   const groupDescription = props.usableGroup[activeGroup]?.desc?.trim()
   const hasSmartGroupAccess =
     props.usableGroup[activeGroup]?.smart_group_assigned
-  const hiddenResolution = props.usableGroup[activeGroup]?.filter_lowest_resolution
-    ? props.model.seedance_lowest_resolution
-    : undefined
+  const hiddenResolution = getHiddenResolution(props, activeGroup, 'doubao_video')
   const visibleTiers = hiddenResolution
     ? tiers.filter((tier) => tier.resolution !== hiddenResolution)
     : tiers
@@ -1337,6 +1349,7 @@ function HappyWanPricingSection(props: {
   const group = groups.includes(requestedGroup) ? requestedGroup : fallbackGroup
   const ratio = group ? (props.groupRatio[group] ?? 1) : 1
   const prices = props.model.happywan_pricing?.resolutions ?? {}
+  const hiddenResolution = getHiddenResolution(props, group, 'happywan')
   const format = (cnyPerSecond: number) => {
     const retailMultiplier = props.showRechargePrice ? props.priceRate : 1
     const usd =
@@ -1378,6 +1391,7 @@ function HappyWanPricingSection(props: {
           </thead>
           <tbody>
             {Object.entries(prices)
+              .filter(([resolution]) => resolution !== hiddenResolution)
               .sort(([a], [b]) => a.localeCompare(b))
               .map(([resolution, price]) => (
                 <tr key={resolution} className='border-t'>

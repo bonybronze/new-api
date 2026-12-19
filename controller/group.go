@@ -8,7 +8,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
-	"github.com/QuantumNous/new-api/relay/channel/task/doubao"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/QuantumNous/new-api/setting"
@@ -85,10 +84,10 @@ type smartGroupCustomerTarget struct {
 	Ratio     *float64 `json:"ratio,omitempty"`
 }
 
-func groupModelResolutions(models []string, filterLowest bool) map[string][]string {
+func groupModelResolutions(models []string, pricingByModel map[string]pricingResponseModel, group string, filterLowest bool) map[string][]string {
 	resolutions := make(map[string][]string)
 	for _, name := range models {
-		if supported := doubao.GetVideoResolutions(name, filterLowest); supported != nil {
+		if supported := pricingByModel[name].groupResolutions(group, filterLowest); len(supported) > 0 {
 			resolutions[name] = supported
 		}
 	}
@@ -145,6 +144,12 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 		common.ApiError(c, err)
 		return
 	}
+	pricingByModel := make(map[string]pricingResponseModel)
+	if len(modelsByGroup) > 0 {
+		for _, item := range model.GetPricing() {
+			pricingByModel[item.ModelName] = toPricingResponse(item)
+		}
+	}
 	collectModels := func(groups []string) []string {
 		unique := make(map[string]struct{})
 		for _, groupName := range groups {
@@ -177,7 +182,7 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 				"authorized":             !authorizationRequiredGroups[groupName] || hasAuthorization,
 				"key_count":              keyCounts[groupName],
 				"models":                 models,
-				"model_resolutions":      groupModelResolutions(models, filterLowestByGroup[groupName]),
+				"model_resolutions":      groupModelResolutions(models, pricingByModel, groupName, filterLowestByGroup[groupName]),
 			}
 		}
 	}
@@ -212,7 +217,7 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 			"user_selectable":   group.IsUserSelectable(),
 			"key_count":         keyCounts[groupName],
 			"models":            models,
-			"model_resolutions": groupModelResolutions(models, false),
+			"model_resolutions": groupModelResolutions(models, pricingByModel, "", false),
 			"routing":           group.RoutingTree(),
 			"routing_targets":   targets,
 		}
@@ -240,7 +245,7 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 			"desc":              setting.GetUsableGroupDescription("auto"),
 			"key_count":         keyCounts["auto"],
 			"models":            models,
-			"model_resolutions": groupModelResolutions(models, false),
+			"model_resolutions": groupModelResolutions(models, pricingByModel, "", false),
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{

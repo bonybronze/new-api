@@ -149,38 +149,6 @@ type VideoOutputPricingTier struct {
 	WithVideoSet      bool    `json:"with_video_configured"`
 }
 
-// GetSeedanceLowestResolution identifies the seven models covered by the group display option.
-func GetSeedanceLowestResolution(modelName string) string {
-	switch modelName {
-	case "doubao-seedance-2-0-260128",
-		"doubao-seedance-2-0-fast-260128",
-		"doubao-seedance-2-0-mini-260615",
-		"doubao-seedance-2-5-260628",
-		"doubao-seedance-2-5-flash-261115",
-		"doubao-seedance-2-6-261215",
-		"doubao-seedance-2-6-flash-261215":
-		if tiers := GetVideoOutputPricing(modelName); len(tiers) > 0 {
-			return tiers[0].Resolution
-		}
-	}
-	return ""
-}
-
-func GetVideoResolutions(modelName string, filterLowest bool) []string {
-	tiers := GetVideoOutputPricing(modelName)
-	if len(tiers) == 0 {
-		return nil
-	}
-	if filterLowest && tiers[0].Resolution == GetSeedanceLowestResolution(modelName) {
-		tiers = tiers[1:]
-	}
-	resolutions := make([]string, 0, len(tiers))
-	for _, tier := range tiers {
-		resolutions = append(resolutions, tier.Resolution)
-	}
-	return resolutions
-}
-
 // GetVideoOutputPricing exposes exactly the configured resolution tiers,
 // using the same lowest-supported-resolution base as task pre-charge and completion settlement.
 func GetVideoOutputPricing(modelName string) []VideoOutputPricingTier {
