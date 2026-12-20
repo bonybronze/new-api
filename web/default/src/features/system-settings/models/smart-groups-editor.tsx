@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Globe2, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -54,10 +54,28 @@ type SmartGroupDraft = Omit<
   routes: RouteDraft[]
   default_presence?: PresenceRoute
   legacyConfig?: SmartGroup
+  categoryId?: number
   user_selectable: boolean
   user_ids: number[]
 }
 type SmartGroupUser = { id: number; username: string; display_name: string }
+type GroupCategory = {
+  id: number
+  name: string
+  order: number
+  description: string
+}
+type CategoryGroup = {
+  id: string
+  name: string
+  type: 'pricing' | 'smart' | 'auto'
+  category_id?: number
+}
+type GroupCategoriesResponse = {
+  success: boolean
+  data?: { categories: GroupCategory[]; groups: CategoryGroup[] }
+  message?: string
+}
 
 function isValidParameterPath(path: string) {
   return /^[A-Za-z0-9_-]+(?:\[\])?(?:\.[A-Za-z0-9_-]+(?:\[\])?)*$/.test(
@@ -387,6 +405,13 @@ export function SmartGroupsEditor({
   onInvalidChange,
 }: Props) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const categoriesQuery = useQuery({
+    queryKey: ['group-categories'],
+    queryFn: async () =>
+      (await api.get<GroupCategoriesResponse>('/api/group/categories')).data,
+    staleTime: 60_000,
+  })
   const [rows, setRows] = useState(() => parseGroups(value))
   const [sourceValue, setSourceValue] = useState(value)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -417,6 +442,59 @@ export function SmartGroupsEditor({
     () => JSON.parse(savedValue) as Record<string, SmartGroup>,
     [savedValue]
   )
+  const categoryAssignment = useMutation({
+    mutationFn: async (request: {
+      groupId: string
+      categoryId: number | null
+    }) => {
+      const response = await api.put<{ success: boolean; message?: string }>(
+        '/api/group/category-assignment',
+        { group_id: request.groupId, category_id: request.categoryId },
+        { skipBusinessError: true }
+      )
+      if (!response.data.success) {
+        throw new Error(
+          response.data.message || t('Failed to assign group category')
+        )
+      }
+      return request
+    },
+    onSuccess: async (request) => {
+      const group = categoriesQuery.data?.data?.groups.find(
+        (item) => item.id === request.groupId
+      )
+      if (group) {
+        setRows((current) =>
+          current.map((row) =>
+            row.savedName === group.name
+              ? { ...row, categoryId: request.categoryId ?? undefined }
+              : row
+          )
+        )
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['group-categories'] }),
+        queryClient.invalidateQueries({ queryKey: ['user-groups'] }),
+      ])
+      toast.success(t('Group category saved'))
+    },
+    onError: (error: Error) => toast.error(t(error.message)),
+  })
+
+  useEffect(() => {
+    const categoryGroups = categoriesQuery.data?.data?.groups
+    if (!categoryGroups) return
+    setRows((current) =>
+      current.map((row) => {
+        if (!row.savedName) return row
+        const match = categoryGroups.find(
+          (item) => item.type === 'smart' && item.name === row.savedName
+        )
+        if (!match) return row
+        return { ...row, categoryId: match.category_id }
+      })
+    )
+  }, [categoriesQuery.data])
 
   useEffect(() => {
     const saved = JSON.parse(savedValue) as Record<string, SmartGroup>
@@ -913,6 +991,58 @@ export function SmartGroupsEditor({
                           updateRow(index, { description: event.target.value })
                         }
                       />
+                    </label>
+                    <label className='grid content-start gap-1 text-sm'>
+                      <span>{t('Group category')}</span>
+                      <select
+                        className='border-input bg-background focus-visible:ring-ring h-9 min-w-0 rounded-md border px-2 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60'
+                        value={row.categoryId ?? ''}
+                        disabled={
+                          !row.savedName ||
+                          categoriesQuery.isLoading ||
+                          categoriesQuery.isError ||
+                          !categoriesQuery.data?.success ||
+                          categoryAssignment.isPending
+                        }
+                        onChange={(event) => {
+                          const group = categoriesQuery.data?.data?.groups.find(
+                            (item) =>
+                              item.type === 'smart' &&
+                              item.name === row.savedName
+                          )
+                          if (!group) return
+                          categoryAssignment.mutate({
+                            groupId: group.id,
+                            categoryId: event.target.value
+                              ? Number(event.target.value)
+                              : null,
+                          })
+                        }}
+                      >
+                        <option value=''>{t('Uncategorized')}</option>
+                        {[...(categoriesQuery.data?.data?.categories ?? [])]
+                          .sort(
+                            (a, b) =>
+                              a.order - b.order || a.name.localeCompare(b.name)
+                          )
+                          .map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {category.name}
+                            </option>
+                          ))}
+                      </select>
+                      {!row.savedName && (
+                        <span className='text-muted-foreground text-xs'>
+                          {t(
+                            'Save the smart group before assigning a category.'
+                          )}
+                        </span>
+                      )}
+                      {categoriesQuery.isError && (
+                        <span className='text-destructive text-xs'>
+                          {t('Failed to load group categories')}
+                        </span>
+                      )}
                     </label>
                     {!row.tree && (
                       <label className='space-y-1 text-sm'>

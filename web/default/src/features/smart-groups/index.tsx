@@ -116,6 +116,7 @@ export function SmartGroupsPage() {
                 : current
           )
           void queryClient.invalidateQueries({ queryKey: ['user-groups'] })
+          void queryClient.invalidateQueries({ queryKey: ['group-categories'] })
           void queryClient.invalidateQueries({ queryKey: ['groups'] })
           void queryClient.invalidateQueries({ queryKey: ['system-options'] })
         }}

@@ -41,6 +41,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 import { safeJsonParse } from '../utils/json-parser'
+import { useGroupCategories } from './group-categories-api'
+import { GroupCategorySelect } from './group-category-select'
 
 type GroupRatioVisualEditorProps = {
   groupRatio: string
@@ -62,6 +64,8 @@ type SimpleGroup = {
 type GroupPricingRow = {
   _id: string
   name: string
+  originalName: string
+  groupId?: string
   ratio: number
   selectable: boolean
   authorizationRequired: boolean
@@ -125,6 +129,7 @@ function buildGroupPricingRows(
   return [...names].map((name) => ({
     _id: createGroupPricingId(),
     name,
+    originalName: name,
     ratio: normalizeRatio(ratioMap[name]),
     selectable: Object.hasOwn(usableMap, name),
     authorizationRequired: authorizationMap[name] === true,
@@ -822,6 +827,7 @@ function GroupPricingTable({
   onChange,
 }: GroupPricingTableProps) {
   const { t } = useTranslation()
+  const categoryQuery = useGroupCategories()
   const [rows, setRows] = useState<GroupPricingRow[]>(() =>
     buildGroupPricingRows(
       groupRatio,
@@ -831,6 +837,26 @@ function GroupPricingTable({
       seedanceFilterLowestResolutionGroups
     )
   )
+
+  useEffect(() => {
+    const availableGroups = categoryQuery.data?.data?.groups
+    if (!availableGroups) return
+    setRows((currentRows) => {
+      let changed = false
+      const nextRows = currentRows.map((row) => {
+        if (row.groupId) return row
+        const match = availableGroups.find(
+          (group) =>
+            group.type === 'pricing' &&
+            (group.name === row.name || group.name === row.originalName)
+        )
+        if (!match) return row
+        changed = true
+        return { ...row, groupId: match.id }
+      })
+      return changed ? nextRows : currentRows
+    })
+  }, [categoryQuery.data?.data?.groups])
 
   useEffect(() => {
     const incomingSignature = sourceGroupPricingSignature(
@@ -905,6 +931,7 @@ function GroupPricingTable({
       {
         _id: createGroupPricingId(),
         name,
+        originalName: name,
         ratio: 1,
         selectable: true,
         authorizationRequired: false,
@@ -971,6 +998,17 @@ function GroupPricingTable({
                       updateRow(row._id, 'name', event.target.value)
                     }
                     aria-invalid={duplicateNames.includes(row.name.trim())}
+                  />
+                ),
+              },
+              {
+                id: 'category',
+                header: t('Category'),
+                className: 'w-44',
+                cell: (row) => (
+                  <GroupCategorySelect
+                    groupId={row.groupId}
+                    groupName={row.name || row.originalName}
                   />
                 ),
               },
@@ -1174,7 +1212,7 @@ function SimpleGroupDialog({
             value={value}
             onChange={(e) => {
               const val = e.target.value
-              if (val === '' || !isNaN(Number.parseFloat(val))) {
+              if (val === '' || !Number.isNaN(Number.parseFloat(val))) {
                 setValue(val)
               }
             }}
@@ -1220,7 +1258,7 @@ function GroupOverrideDialog({
   const handleSave = () => {
     if (!targetGroup.trim() || !ratio.trim()) return
     const parsedRatio = Number.parseFloat(ratio)
-    if (isNaN(parsedRatio)) return
+    if (Number.isNaN(parsedRatio)) return
 
     onSave(targetGroup.trim(), parsedRatio, editData?.targetGroup)
     setTargetGroup('')
@@ -1274,7 +1312,7 @@ function GroupOverrideDialog({
             value={ratio}
             onChange={(e) => {
               const val = e.target.value
-              if (val === '' || !isNaN(Number.parseFloat(val))) {
+              if (val === '' || !Number.isNaN(Number.parseFloat(val))) {
                 setRatio(val)
               }
             }}

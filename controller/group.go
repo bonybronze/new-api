@@ -115,6 +115,11 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 	authorizationRequiredGroups := setting.GetAuthorizationRequiredGroupsCopy()
 	filterLowestByGroup := setting.GetSeedanceFilterLowestResolutionGroups()
 	pricingGroups := ratio_setting.GetGroupRatioCopy()
+	groupCategories, err := model.GetActiveGroupCategoryMap()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	keyCounts, err := model.CountUserTokensByGroup(userId)
 	if err != nil {
 		common.ApiError(c, err)
@@ -173,7 +178,7 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 			}
 			_, hasAuthorization := authorized[groupName]
 			models := collectModels([]string{groupName})
-			usableGroups[groupName] = map[string]interface{}{
+			groupInfo := map[string]interface{}{
 				"smart_group_assigned":   common.StringsContains(smartGroupPricingGroups, groupName),
 				"id":                     groupID,
 				"ratio":                  service.GetUserGroupRatio(userGroup, groupName),
@@ -184,6 +189,10 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 				"models":                 models,
 				"model_resolutions":      groupModelResolutions(models, pricingByModel, groupName, filterLowestByGroup[groupName]),
 			}
+			if category, ok := groupCategories[groupID]; ok {
+				groupInfo["category"] = category
+			}
+			usableGroups[groupName] = groupInfo
 		}
 	}
 	for groupName, group := range selectableSmartGroups {
@@ -221,6 +230,9 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 			"routing":           group.RoutingTree(),
 			"routing_targets":   targets,
 		}
+		if category, ok := groupCategories[groupID]; ok {
+			info["category"] = category
+		}
 		if group.Tree == nil {
 			info["parameter"] = group.Parameter
 			info["routes"] = group.Routes
@@ -238,7 +250,7 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 			return
 		}
 		models := collectModels(autoGroups)
-		usableGroups["auto"] = map[string]interface{}{
+		groupInfo := map[string]interface{}{
 			"id":                groupID,
 			"type":              "auto",
 			"ratio":             "自动",
@@ -247,6 +259,10 @@ func getUserGroups(c *gin.Context, includeSmart bool) {
 			"models":            models,
 			"model_resolutions": groupModelResolutions(models, pricingByModel, "", false),
 		}
+		if category, ok := groupCategories[groupID]; ok {
+			groupInfo["category"] = category
+		}
+		usableGroups["auto"] = groupInfo
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

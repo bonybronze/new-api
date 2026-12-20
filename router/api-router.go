@@ -573,6 +573,11 @@ func SetApiRouter(router *gin.Engine) {
 		groupRoute.Use(middleware.AdminAuth())
 		{
 			groupRoute.GET("/", controller.GetGroups)
+			groupRoute.GET("/categories", middleware.RequirePermission(authz.SmartGroupManage), controller.GetGroupCategories)
+			groupRoute.POST("/categories", middleware.RequirePermission(authz.SmartGroupManage), controller.CreateGroupCategory)
+			groupRoute.PUT("/categories/:id", middleware.RequirePermission(authz.SmartGroupManage), controller.UpdateGroupCategory)
+			groupRoute.DELETE("/categories/:id", middleware.RequirePermission(authz.SmartGroupManage), controller.DeleteGroupCategory)
+			groupRoute.PUT("/category-assignment", middleware.RequirePermission(authz.SmartGroupManage), controller.AssignGroupCategory)
 			groupRoute.GET("/smart/settings", middleware.RequirePermission(authz.SmartGroupManage), controller.GetSmartGroupSettings)
 			groupRoute.PUT("/smart/settings", middleware.RequirePermission(authz.SmartGroupManage), controller.UpdateSmartGroupSettings)
 			groupRoute.POST("/smart/preview", middleware.RequirePermission(authz.SmartGroupManage), controller.PreviewSmartGroup)

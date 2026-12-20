@@ -21,10 +21,11 @@ const (
 )
 
 type GroupIdentifier struct {
-	ID        string `json:"id" gorm:"primaryKey;type:char(4)"`
-	GroupType string `json:"type" gorm:"index;size:16"`
-	GroupName string `json:"name" gorm:"type:text"`
-	Active    bool   `json:"-" gorm:"index"`
+	ID         string `json:"id" gorm:"primaryKey;type:char(4)"`
+	GroupType  string `json:"type" gorm:"index;size:16"`
+	GroupName  string `json:"name" gorm:"type:text"`
+	Active     bool   `json:"-" gorm:"index"`
+	CategoryID *uint  `json:"category_id,omitempty" gorm:"index"`
 }
 
 func randomGroupIdentifier() (string, error) {

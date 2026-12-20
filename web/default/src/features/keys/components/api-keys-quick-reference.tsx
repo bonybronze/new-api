@@ -18,14 +18,27 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { KeyRound, Link2, Layers3, Plus, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import {
+  ChevronDown,
+  ChevronRight,
+  KeyRound,
+  Link2,
+  Layers3,
+  Plus,
+  X,
+} from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { SmartGroupAssignmentBadge } from '@/components/smart-group-assignment-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import {
   Dialog,
   DialogContent,
@@ -43,11 +56,141 @@ import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
 import type { ApiInfoItem } from '@/features/dashboard/types'
 import { getUserGroups, type UserGroupInfo } from '@/lib/api'
 import { getBgColorClass } from '@/lib/colors'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { useApiKeys } from './api-keys-provider'
 import { SmartGroupRoutingBadge } from './smart-group-routing-badge'
 
 const route = getRouteApi('/_authenticated/keys/')
+const GROUP_CATEGORY_COLLAPSE_KEY = 'keys.group-categories.collapsed.v1'
+
+type GroupCategory = {
+  id: number
+  name: string
+  order: number
+  description: string
+}
+
+type CategorizedGroupInfo = UserGroupInfo & {
+  category?: GroupCategory
+}
+
+type GroupSection = {
+  id: string
+  name: string
+  description: string
+  order: number
+  groups: [string, CategorizedGroupInfo][]
+}
+
+function getSavedCollapsedCategories(userId: number): Record<string, boolean> {
+  if (typeof window === 'undefined' || userId <= 0) return {}
+  try {
+    const saved = window.localStorage.getItem(
+      `${GROUP_CATEGORY_COLLAPSE_KEY}:${userId}`
+    )
+    if (!saved) return {}
+    const parsed: unknown = JSON.parse(saved)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {}
+    }
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, value]) => typeof value === 'boolean')
+    )
+  } catch {
+    return {}
+  }
+}
+
+function saveCollapsedCategories(
+  userId: number,
+  collapsed: Record<string, boolean>
+) {
+  if (typeof window === 'undefined' || userId <= 0) return
+  try {
+    window.localStorage.setItem(
+      `${GROUP_CATEGORY_COLLAPSE_KEY}:${userId}`,
+      JSON.stringify(collapsed)
+    )
+  } catch {
+    // Browser storage may be unavailable in private or restricted contexts.
+  }
+}
+
+function sortCategoryGroups(
+  groups: [string, CategorizedGroupInfo][]
+): [string, CategorizedGroupInfo][] {
+  const typeOrder: Record<string, number> = {
+    smart: 0,
+    pricing: 1,
+    auto: 2,
+  }
+  return [...groups].sort(([nameA, infoA], [nameB, infoB]) => {
+    const difference =
+      (typeOrder[infoA.type ?? 'pricing'] ?? 1) -
+      (typeOrder[infoB.type ?? 'pricing'] ?? 1)
+    return difference || nameA.localeCompare(nameB)
+  })
+}
+
+function buildGroupSections(
+  groups: Record<string, CategorizedGroupInfo>
+): GroupSection[] {
+  const eligible = Object.entries(groups).filter(
+    ([, info]) => (info.models?.length ?? 0) > 0
+  )
+  const categorized = new Map<number, GroupSection>()
+  const uncategorized: [string, CategorizedGroupInfo][] = []
+  const auto: [string, CategorizedGroupInfo][] = []
+
+  for (const entry of eligible) {
+    const [name, info] = entry
+    if (info.category) {
+      let section = categorized.get(info.category.id)
+      if (!section) {
+        section = {
+          id: String(info.category.id),
+          name: info.category.name,
+          description: info.category.description,
+          order: info.category.order,
+          groups: [],
+        }
+        categorized.set(info.category.id, section)
+      }
+      section.groups.push(entry)
+    } else if (info.type === 'auto' || name === 'auto') {
+      auto.push(entry)
+    } else {
+      uncategorized.push(entry)
+    }
+  }
+
+  const sections = [...categorized.values()]
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+    .map((section) => ({
+      ...section,
+      groups: sortCategoryGroups(section.groups),
+    }))
+  if (uncategorized.length > 0) {
+    sections.push({
+      id: 'uncategorized',
+      name: 'Uncategorized',
+      description: '',
+      order: Number.MAX_SAFE_INTEGER - 1,
+      groups: sortCategoryGroups(uncategorized),
+    })
+  }
+  if (auto.length > 0) {
+    sections.push({
+      id: 'auto',
+      name: 'Auto',
+      description: '',
+      order: Number.MAX_SAFE_INTEGER,
+      groups: sortCategoryGroups(auto),
+    })
+  }
+  return sections
+}
 
 function QuickReferenceSection({
   title,
@@ -109,6 +252,78 @@ function ApiAddressCard({ item }: { item: ApiInfoItem }) {
         aria-label={t('Copy URL')}
       />
     </article>
+  )
+}
+
+function GroupCategorySection(props: {
+  section: GroupSection
+  open: boolean
+  selectedGroup?: string
+  onOpenChange: (open: boolean) => void
+  onSelect: (name: string) => void
+  onCreate: (name: string) => void
+}) {
+  const { t } = useTranslation()
+  let title = props.section.name
+  if (props.section.id === 'uncategorized') {
+    title = t('Uncategorized')
+  } else if (props.section.id === 'auto') {
+    title = t('Auto')
+  }
+  const selected = props.selectedGroup !== undefined
+
+  return (
+    <Collapsible open={props.open} onOpenChange={props.onOpenChange}>
+      <section className='bg-background/50 min-w-0 rounded-md border p-1.5'>
+        <div className='flex min-h-7 items-center justify-between gap-2'>
+          <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
+            <h3 className='text-xs font-semibold'>{title}</h3>
+            <span className='text-muted-foreground text-[10px]'>
+              {t('{{count}} groups', { count: props.section.groups.length })}
+            </span>
+            {props.section.description && (
+              <p className='text-muted-foreground min-w-0 text-[10px]'>
+                {props.section.description}
+              </p>
+            )}
+          </div>
+          <CollapsibleTrigger
+            aria-label={
+              props.open
+                ? t('Collapse group category {{name}}', { name: title })
+                : t('Expand group category {{name}}', { name: title })
+            }
+            disabled={selected}
+            title={
+              selected
+                ? t('The selected group is shown in this category.')
+                : undefined
+            }
+            className='text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50'
+          >
+            {props.open ? (
+              <ChevronDown className='size-4' aria-hidden='true' />
+            ) : (
+              <ChevronRight className='size-4' aria-hidden='true' />
+            )}
+          </CollapsibleTrigger>
+        </div>
+        <CollapsibleContent>
+          <div className='mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-5'>
+            {props.section.groups.map(([name, info]) => (
+              <UserGroupCard
+                key={name}
+                name={name}
+                info={info}
+                selected={props.selectedGroup === name}
+                onSelect={() => props.onSelect(name)}
+                onCreate={() => props.onCreate(name)}
+              />
+            ))}
+          </div>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   )
 }
 
@@ -336,7 +551,11 @@ function UserGroupCard({
 
 export function ApiKeysQuickReference() {
   const { t } = useTranslation()
+  const userId = useAuthStore((state) => state.auth.user?.id ?? 0)
   const [apiKeyHelpOpen, setApiKeyHelpOpen] = useState(false)
+  const [collapsedCategories, setCollapsedCategories] = useState<
+    Record<string, boolean>
+  >(() => getSavedCollapsedCategories(userId))
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const { openCreateForGroup, refreshTrigger } = useApiKeys()
@@ -346,14 +565,29 @@ export function ApiKeysQuickReference() {
     queryFn: getUserGroups,
     staleTime: 5 * 60 * 1000,
   })
-  const groups = (groupsResponse?.data || {}) as Record<string, UserGroupInfo>
-  const groupEntries = Object.entries(groups)
-    .filter(([, info]) => (info.models?.length ?? 0) > 0)
-    .sort(([nameA, infoA], [nameB, infoB]) => {
-      if (infoA.type === 'smart' && infoB.type !== 'smart') return -1
-      if (infoA.type !== 'smart' && infoB.type === 'smart') return 1
-      return nameA.localeCompare(nameB)
+  const groups = (groupsResponse?.data || {}) as Record<
+    string,
+    CategorizedGroupInfo
+  >
+  const groupSections = buildGroupSections(groups)
+  const groupCount = groupSections.reduce(
+    (total, section) => total + section.groups.length,
+    0
+  )
+  const selectedSectionId = groupSections.find((section) =>
+    section.groups.some(([name]) => name === search.group)
+  )?.id
+  useEffect(() => {
+    setCollapsedCategories(getSavedCollapsedCategories(userId))
+  }, [userId])
+  useEffect(() => {
+    if (!selectedSectionId || !collapsedCategories[selectedSectionId]) return
+    setCollapsedCategories((current) => {
+      const next = { ...current, [selectedSectionId]: false }
+      saveCollapsedCategories(userId, next)
+      return next
     })
+  }, [collapsedCategories, selectedSectionId, userId])
   const createKeyExample = `curl -X POST 'https://your-domain/api/token/by-group-id' \\
   -H 'Authorization: Bearer <USER_ACCESS_TOKEN>' \\
   -H 'New-Api-User: <USER_ID>' \\
@@ -369,32 +603,47 @@ export function ApiKeysQuickReference() {
         ))}
       </div>
     )
-  } else if (groupEntries.length) {
+  } else if (groupCount > 0) {
     groupContent = (
-      <div className='grid grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-5'>
-        {groupEntries.map(([name, info]) => (
-          <UserGroupCard
-            key={name}
-            name={name}
-            info={info}
-            selected={search.group === name}
-            onSelect={() =>
-              navigate({
-                search: (prev) => ({
-                  ...prev,
-                  group: search.group === name ? undefined : name,
-                  page: undefined,
-                }),
-              })
-            }
-            onCreate={() => {
-              navigate({
-                search: (prev) => ({ ...prev, group: name, page: undefined }),
-              })
-              openCreateForGroup(name)
-            }}
-          />
-        ))}
+      <div className='space-y-1.5'>
+        {groupSections.map((section) => {
+          const selectedGroup = section.groups.find(
+            ([name]) => name === search.group
+          )?.[0]
+          return (
+            <GroupCategorySection
+              key={section.id}
+              section={section}
+              open={
+                !collapsedCategories[section.id] || selectedGroup !== undefined
+              }
+              selectedGroup={selectedGroup}
+              onOpenChange={(nextOpen) => {
+                const next = {
+                  ...collapsedCategories,
+                  [section.id]: !nextOpen,
+                }
+                setCollapsedCategories(next)
+                saveCollapsedCategories(userId, next)
+              }}
+              onSelect={(name) =>
+                navigate({
+                  search: (prev) => ({
+                    ...prev,
+                    group: search.group === name ? undefined : name,
+                    page: undefined,
+                  }),
+                })
+              }
+              onCreate={(name) => {
+                navigate({
+                  search: (prev) => ({ ...prev, group: name, page: undefined }),
+                })
+                openCreateForGroup(name)
+              }}
+            />
+          )
+        })}
       </div>
     )
   } else {
@@ -405,12 +654,7 @@ export function ApiKeysQuickReference() {
     )
   }
 
-  if (
-    !apiInfoLoading &&
-    !groupsLoading &&
-    !apiInfo.length &&
-    !groupEntries.length
-  ) {
+  if (!apiInfoLoading && !groupsLoading && !apiInfo.length && !groupCount) {
     return null
   }
 
@@ -430,7 +674,7 @@ export function ApiKeysQuickReference() {
       )}
 
       <QuickReferenceSection
-        title={`${t('Selectable groups')} (${groupEntries.length})`}
+        title={`${t('Selectable groups')} (${groupCount})`}
         icon={<Layers3 className='size-3.5' />}
         actions={
           <Button

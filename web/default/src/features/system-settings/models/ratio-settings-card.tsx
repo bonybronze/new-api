@@ -686,6 +686,7 @@ export function RatioSettingsCard({
         queryClient.invalidateQueries({ queryKey: ['user-groups'] }),
         queryClient.invalidateQueries({ queryKey: ['pricing'] }),
         queryClient.invalidateQueries({ queryKey: ['smart-group-settings'] }),
+        queryClient.invalidateQueries({ queryKey: ['group-categories'] }),
       ])
       toast.success(t('Group settings saved successfully'))
     },

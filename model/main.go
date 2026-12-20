@@ -276,6 +276,7 @@ func migrateDB() error {
 	migrateDropLeaseUniqueIndex()
 
 	err := DB.AutoMigrate(
+		&GroupCategory{},
 		&Channel{},
 		&Token{},
 		&GroupIdentifier{},
@@ -378,6 +379,7 @@ func migrateDBFast() error {
 	}{
 		{&Channel{}, "Channel"},
 		{&Token{}, "Token"},
+		{&GroupCategory{}, "GroupCategory"},
 		{&GroupIdentifier{}, "GroupIdentifier"},
 		{&User{}, "User"},
 		{&PasskeyCredential{}, "PasskeyCredential"},
