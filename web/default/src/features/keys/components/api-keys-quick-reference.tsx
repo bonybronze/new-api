@@ -274,52 +274,60 @@ function GroupCategorySection(props: {
 
   return (
     <Collapsible open={props.open} onOpenChange={props.onOpenChange}>
-      <section className='bg-background/50 min-w-0 rounded-md border p-1.5'>
-        <div className='flex min-h-7 items-center justify-between gap-2'>
-          <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
-            <h3 className='text-xs font-semibold'>{title}</h3>
-            <span className='text-muted-foreground text-[10px]'>
+      <section className='bg-muted/30 min-w-0 rounded-xl border border-border/60 p-1.5 shadow-sm'>
+        <CollapsibleTrigger
+          aria-label={
+            props.open
+              ? t('Collapse group category {{name}}', { name: title })
+              : t('Expand group category {{name}}', { name: title })
+          }
+          disabled={selected}
+          title={
+            selected
+              ? t('The selected group is shown in this category.')
+              : undefined
+          }
+          className='focus-visible:ring-ring hover:border-border/70 hover:bg-background focus-visible:ring-2 group/category flex min-h-9 w-full items-center justify-between gap-3 rounded-lg border border-transparent bg-background/75 px-2.5 py-1.5 text-left shadow-xs transition-[background-color,border-color,box-shadow] focus-visible:outline-none hover:shadow-sm disabled:cursor-default disabled:opacity-100 disabled:hover:border-transparent disabled:hover:bg-background/75 disabled:hover:shadow-xs'
+        >
+          <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
+            <span
+              role='heading'
+              aria-level={3}
+              className='text-foreground/85 text-xs font-semibold'
+            >
+              {title}
+            </span>
+            <span className='text-muted-foreground bg-muted/70 rounded-full px-1.5 py-0.5 text-[10px] leading-none'>
               {t('{{count}} groups', { count: props.section.groups.length })}
             </span>
             {props.section.description && (
-              <p className='text-muted-foreground min-w-0 text-[10px]'>
+              <span className='text-muted-foreground min-w-0 text-[10px] leading-4'>
                 {props.section.description}
-              </p>
+              </span>
             )}
-          </div>
-          <CollapsibleTrigger
-            aria-label={
-              props.open
-                ? t('Collapse group category {{name}}', { name: title })
-                : t('Expand group category {{name}}', { name: title })
-            }
-            disabled={selected}
-            title={
-              selected
-                ? t('The selected group is shown in this category.')
-                : undefined
-            }
-            className='text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50'
-          >
+          </span>
+          <span className='text-muted-foreground group-hover/category:text-foreground group-focus-visible/category:text-foreground inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-muted/60 transition-colors'>
             {props.open ? (
               <ChevronDown className='size-4' aria-hidden='true' />
             ) : (
               <ChevronRight className='size-4' aria-hidden='true' />
             )}
-          </CollapsibleTrigger>
-        </div>
+          </span>
+        </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className='mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-5'>
-            {props.section.groups.map(([name, info]) => (
-              <UserGroupCard
-                key={name}
-                name={name}
-                info={info}
-                selected={props.selectedGroup === name}
-                onSelect={() => props.onSelect(name)}
-                onCreate={() => props.onCreate(name)}
-              />
-            ))}
+          <div className='px-0.5 pt-2 pb-0.5'>
+            <div className='grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-5'>
+              {props.section.groups.map(([name, info]) => (
+                <UserGroupCard
+                  key={name}
+                  name={name}
+                  info={info}
+                  selected={props.selectedGroup === name}
+                  onSelect={() => props.onSelect(name)}
+                  onCreate={() => props.onCreate(name)}
+                />
+              ))}
+            </div>
           </div>
         </CollapsibleContent>
       </section>
@@ -371,7 +379,7 @@ function UserGroupCard({
   }
   return (
     <article
-      className={`group bg-background/70 hover:border-primary/50 relative min-w-0 cursor-pointer rounded-md border px-2 py-0.5 transition-colors ${selected ? 'border-primary ring-primary/20 ring-2' : ''}`}
+      className={`group bg-card hover:border-primary/35 hover:shadow-sm relative min-w-0 cursor-pointer rounded-lg border border-border/70 px-2.5 py-1.5 shadow-xs transition-[background-color,border-color,box-shadow] ${selected ? 'border-primary bg-primary/[0.04] ring-primary/20 ring-2 dark:bg-primary/10' : ''}`}
     >
       <button
         type='button'
@@ -384,7 +392,7 @@ function UserGroupCard({
       <div className='pointer-events-none relative z-[1]'>
         <div className='flex min-w-0 items-center justify-between gap-2'>
           <span
-            className='min-w-0 truncate text-[11px] leading-4 font-semibold'
+            className='text-muted-foreground min-w-0 truncate text-[11px] leading-4 font-semibold'
             title={name}
           >
             {name}
