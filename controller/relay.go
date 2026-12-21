@@ -386,6 +386,9 @@ func processChannelError(c *gin.Context, channelError types.ChannelError, err *t
 		other["channel_name"] = c.GetString("channel_name")
 		other["channel_type"] = c.GetInt("channel_type")
 		if imageResultID := service.GetImageGenerationResultID(c); imageResultID != 0 {
+			other["generation_result_id"] = imageResultID
+			other["generation_result_type"] = service.GetGenerationResultType(c)
+			other["generation_result_status"] = service.GetImageGenerationResultStatus(c)
 			other["image_generation_result_id"] = imageResultID
 			if imageResultStatus := service.GetImageGenerationResultStatus(c); imageResultStatus != "" {
 				other["image_generation_result_status"] = imageResultStatus

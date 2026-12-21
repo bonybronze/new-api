@@ -20,9 +20,9 @@ import {
   parseHappyWanPricing,
 } from './happywan-pricing-fields'
 import {
-  parseSeedAudioPricing,
   SeedAudioPricingFields,
 } from './seedaudio-pricing-fields'
+import { parseSeedAudioPricing } from './seedaudio-pricing-utils'
 import { usePricingSymbol } from './use-pricing-symbol'
 
 type Props = {

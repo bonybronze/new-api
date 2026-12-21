@@ -184,6 +184,9 @@ export interface LogOtherData {
   image_generation_call_price?: number
   image_generation_result_id?: number
   image_generation_result_status?: string
+  generation_result_id?: number
+  generation_result_type?: 'image' | 'audio' | string
+  generation_result_status?: string
   is_system_prompt_overwritten?: boolean
   po?: string[]
   billing_source?: string

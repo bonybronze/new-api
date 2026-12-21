@@ -3,43 +3,16 @@ import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
 
-export type SeedAudioPricing = {
-  audio_generation: number
-  audio_separation: number
-  video_reference: number
-  video_dubbing: number
-}
-
-export type SeedAudioPricingSettings = {
-  pre_consume_seconds: number
-  models: Record<string, SeedAudioPricing>
-}
+import type {
+  SeedAudioPricing,
+  SeedAudioPricingSettings,
+} from './seedaudio-pricing-utils'
 
 const emptyPrice: SeedAudioPricing = {
   audio_generation: 0,
   audio_separation: 0,
   video_reference: 0,
   video_dubbing: 0,
-}
-
-export function parseSeedAudioPricing(raw: string): SeedAudioPricingSettings {
-  const defaultModels = {
-    'doubao-seed-audio-1-5-261128': {
-      audio_generation: 1,
-      audio_separation: 0.35,
-      video_reference: 6,
-      video_dubbing: 4,
-    },
-  }
-  try {
-    const value = JSON.parse(raw || '{}') as Partial<SeedAudioPricingSettings>
-    return {
-      pre_consume_seconds: value.pre_consume_seconds || 60,
-      models: value.models ?? defaultModels,
-    }
-  } catch {
-    return { pre_consume_seconds: 60, models: defaultModels }
-  }
 }
 
 export function SeedAudioPricingFields(props: {
@@ -73,7 +46,7 @@ export function SeedAudioPricingFields(props: {
       {props.settings && props.onSettingsChange && (
         <label className='grid max-w-xs grid-cols-2 items-center gap-2 text-sm'>
           <span>{t('Pre-consume seconds')}</span>
-          <Input type='number' min='1' step='1' value={props.settings.pre_consume_seconds} onChange={(e) => props.onSettingsChange?.({ ...props.settings!, pre_consume_seconds: Number(e.target.value) || 1 })} />
+          <Input type='number' min='1' step='1' value={props.settings.pre_consume_seconds} onChange={(e) => { if (!props.settings) return; props.onSettingsChange?.({ ...props.settings, pre_consume_seconds: Number(e.target.value) || 1 }) }} />
         </label>
       )}
       <div className='grid gap-2 sm:grid-cols-2'>

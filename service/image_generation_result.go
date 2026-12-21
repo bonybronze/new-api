@@ -16,13 +16,15 @@ import (
 )
 
 const (
-	imageGenerationTrackingKey = "image_generation_tracking_enabled"
-	imageGenerationResultIDKey = "image_generation_result_id"
-	imageGenerationResultStatusKey = "image_generation_result_status"
-	maxImageResultTextBytes    = 256 * 1024
+	imageGenerationTrackingKey    = "image_generation_tracking_enabled"
+	generationResultIDKey         = "generation_result_id"
+	generationResultStatusKey     = "generation_result_status"
+	generationResultTypeKey       = "generation_result_type"
+	generationUpstreamBodyKey     = "generation_upstream_body"
+	maxImageResultTextBytes       = 256 * 1024
 )
 
-var imageDataURIRegexp = regexp.MustCompile(`(?is)data:image/[^;]+;base64,[a-z0-9+/=]+`)
+var mediaDataURIRegexp = regexp.MustCompile(`(?is)data:[^,\s]+;base64,[a-z0-9+/=]+`)
 
 // EnableImageGenerationResultTracking enables result recording only for the
 // synchronous /v1/images/generations and /v1/images/edits paths.
@@ -40,11 +42,33 @@ func EnableImageGenerationResultTracking(c *gin.Context, request *dto.ImageReque
 	// ImageHelper can be retried against another channel using the same Gin
 	// context. Each attempt needs its own result so the final usage log points
 	// to the response that actually reached the client.
-	c.Set(imageGenerationResultIDKey, 0)
-	c.Set(imageGenerationResultStatusKey, "")
-	c.Set("image_generation_upstream_body", nil)
+	resetGenerationResultContext(c)
 	c.Set(imageGenerationTrackingKey, true)
+	c.Set(generationResultTypeKey, "image")
 	return true
+}
+
+// EnableSeedAudioGenerationResultTracking enables tracking only for the
+// synchronous SeedAudio endpoint. The exact path check intentionally excludes
+// all /api/v3/contents/generations/tasks routes used by Seedance tasks.
+func EnableSeedAudioGenerationResultTracking(c *gin.Context) bool {
+	if c == nil || c.Request == nil || c.Request.URL == nil || c.Request.Method != "POST" {
+		return false
+	}
+	if c.Request.URL.Path != "/api/v3/contents/generations" {
+		return false
+	}
+	resetGenerationResultContext(c)
+	c.Set(imageGenerationTrackingKey, true)
+	c.Set(generationResultTypeKey, "audio")
+	return true
+}
+
+func resetGenerationResultContext(c *gin.Context) {
+	c.Set(generationResultIDKey, 0)
+	c.Set(generationResultStatusKey, "")
+	c.Set(generationResultTypeKey, "image")
+	c.Set(generationUpstreamBodyKey, nil)
 }
 
 func imageGenerationTrackingEnabled(c *gin.Context) bool {
@@ -55,28 +79,35 @@ func GetImageGenerationResultID(c *gin.Context) int {
 	if c == nil {
 		return 0
 	}
-	return c.GetInt(imageGenerationResultIDKey)
+	return c.GetInt(generationResultIDKey)
 }
 
 func GetImageGenerationResultStatus(c *gin.Context) string {
 	if c == nil {
 		return ""
 	}
-	return c.GetString(imageGenerationResultStatusKey)
+	return c.GetString(generationResultStatusKey)
+}
+
+func GetGenerationResultType(c *gin.Context) string {
+	if c == nil {
+		return ""
+	}
+	return c.GetString(generationResultTypeKey)
 }
 
 func SetImageGenerationUpstreamBody(c *gin.Context, body []byte) {
 	if c == nil || !imageGenerationTrackingEnabled(c) || len(body) == 0 {
 		return
 	}
-	c.Set("image_generation_upstream_body", append([]byte(nil), body...))
+	c.Set(generationUpstreamBodyKey, append([]byte(nil), body...))
 }
 
 func getImageGenerationUpstreamBody(c *gin.Context) []byte {
 	if c == nil {
 		return nil
 	}
-	body, _ := c.Get("image_generation_upstream_body")
+	body, _ := c.Get(generationUpstreamBodyKey)
 	result, _ := body.([]byte)
 	return result
 }
@@ -85,6 +116,16 @@ func getImageGenerationUpstreamBody(c *gin.Context) []byte {
 // synchronous image request. It intentionally ignores streaming and all other
 // relay paths. The client response is never modified by this function.
 func RecordImageGenerationResult(c *gin.Context, info *relaycommon.RelayInfo, status string, httpStatus int, responseBody []byte, upstreamBody []byte, err *types.NewAPIError) int {
+	return recordGenerationResult(c, info, "image", status, httpStatus, responseBody, upstreamBody, err)
+}
+
+// RecordSeedAudioGenerationResult stores a sanitized synchronous SeedAudio
+// response without changing the response sent to the client.
+func RecordSeedAudioGenerationResult(c *gin.Context, info *relaycommon.RelayInfo, status string, httpStatus int, responseBody []byte, upstreamBody []byte, err *types.NewAPIError) int {
+	return recordGenerationResult(c, info, "audio", status, httpStatus, responseBody, upstreamBody, err)
+}
+
+func recordGenerationResult(c *gin.Context, info *relaycommon.RelayInfo, resultType string, status string, httpStatus int, responseBody []byte, upstreamBody []byte, err *types.NewAPIError) int {
 	if !imageGenerationTrackingEnabled(c) || (info != nil && info.IsStream) || GetImageGenerationResultID(c) != 0 {
 		return GetImageGenerationResultID(c)
 	}
@@ -94,18 +135,19 @@ func RecordImageGenerationResult(c *gin.Context, info *relaycommon.RelayInfo, st
 	if len(upstreamBody) == 0 {
 		upstreamBody = getImageGenerationUpstreamBody(c)
 	}
-	responseSummary, responseFiltered, responseFields := sanitizeImageResponse(responseBody)
-	upstreamSummary, upstreamFiltered, upstreamFields := sanitizeImageResponse(upstreamBody)
+	responseSummary, responseFiltered, responseFields := sanitizeGenerationResponse(responseBody)
+	upstreamSummary, upstreamFiltered, upstreamFields := sanitizeGenerationResponse(upstreamBody)
 	filteredFields := append(responseFields, upstreamFields...)
 	result := &model.ImageGenerationResult{
 		RequestId:       c.GetString(common.RequestIdKey),
 		UserId:          c.GetInt("id"),
 		Endpoint:        c.Request.URL.Path,
+		ResultType:      resultType,
 		ModelName:       c.GetString("original_model"),
 		ChannelId:       c.GetInt("channel_id"),
 		Status:          status,
 		HttpStatus:      httpStatus,
-		ResultCount:     countImageResults(responseSummary),
+		ResultCount:     countGenerationResults(responseSummary),
 		ResponseSummary: responseSummary,
 		UpstreamResponse: upstreamSummary,
 		Base64Filtered:  responseFiltered || upstreamFiltered,
@@ -113,7 +155,7 @@ func RecordImageGenerationResult(c *gin.Context, info *relaycommon.RelayInfo, st
 	}
 	if err != nil {
 		result.ErrorCode = string(err.GetErrorCode())
-		result.ErrorMessage = sanitizeImageText(err.MaskSensitiveErrorWithStatusCode())
+		result.ErrorMessage = sanitizeGenerationText(err.MaskSensitiveErrorWithStatusCode())
 	}
 	if info != nil {
 		result.ModelName = info.OriginModelName
@@ -123,12 +165,13 @@ func RecordImageGenerationResult(c *gin.Context, info *relaycommon.RelayInfo, st
 		common.SysError("failed to record image generation result: " + createErr.Error())
 		return 0
 	}
-	c.Set(imageGenerationResultIDKey, result.Id)
-	c.Set(imageGenerationResultStatusKey, result.Status)
+	c.Set(generationResultIDKey, result.Id)
+	c.Set(generationResultStatusKey, result.Status)
+	c.Set(generationResultTypeKey, resultType)
 	return result.Id
 }
 
-func countImageResults(summary string) int {
+func countGenerationResults(summary string) int {
 	var payload struct {
 		Data []json.RawMessage `json:"data"`
 	}
@@ -162,24 +205,24 @@ func uniqueStrings(values []string) []string {
 	return result
 }
 
-func sanitizeImageResponse(body []byte) (string, bool, []string) {
+func sanitizeGenerationResponse(body []byte) (string, bool, []string) {
 	if len(body) == 0 {
 		return "", false, nil
 	}
 	var value any
 	if err := json.Unmarshal(body, &value); err == nil {
 		fields := make([]string, 0)
-		filtered := sanitizeImageValue(value, "$", &fields)
+		filtered := sanitizeGenerationValue(value, "$", &fields)
 		data, marshalErr := json.Marshal(filtered)
 		if marshalErr == nil {
 			return truncateImageResultText(string(data)), len(fields) > 0, fields
 		}
 	}
-	text := imageDataURIRegexp.ReplaceAllString(string(body), "[base64 filtered]")
+	text := mediaDataURIRegexp.ReplaceAllString(string(body), "[base64 filtered]")
 	return truncateImageResultText(text), strings.Contains(text, "[base64 filtered]"), nil
 }
 
-func sanitizeImageValue(value any, path string, fields *[]string) any {
+func sanitizeGenerationValue(value any, path string, fields *[]string) any {
 	switch current := value.(type) {
 	case map[string]any:
 		for key, child := range current {
@@ -190,14 +233,14 @@ func sanitizeImageValue(value any, path string, fields *[]string) any {
 				*fields = append(*fields, childPath)
 				continue
 			}
-			current[key] = sanitizeImageValue(child, childPath, fields)
+			current[key] = sanitizeGenerationValue(child, childPath, fields)
 		}
 	case []any:
 		for index, child := range current {
-			current[index] = sanitizeImageValue(child, fmt.Sprintf("%s[%d]", path, index), fields)
+			current[index] = sanitizeGenerationValue(child, fmt.Sprintf("%s[%d]", path, index), fields)
 		}
 	case string:
-		if imageDataURIRegexp.MatchString(current) {
+		if mediaDataURIRegexp.MatchString(current) {
 			*fields = append(*fields, path)
 			return "[base64 filtered]"
 		}
@@ -212,7 +255,7 @@ func truncateImageResultText(value string) string {
 	return value[:maxImageResultTextBytes] + "\n[response truncated]"
 }
 
-func sanitizeImageText(value string) string {
-	value = imageDataURIRegexp.ReplaceAllString(value, "[base64 filtered]")
+func sanitizeGenerationText(value string) string {
+	value = mediaDataURIRegexp.ReplaceAllString(value, "[base64 filtered]")
 	return truncateImageResultText(value)
 }

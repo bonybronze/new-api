@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Check, Copy, ExternalLink, Image as ImageIcon } from 'lucide-react'
+import { Check, Copy, ExternalLink, Image as ImageIcon, Music2 } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from '@/hooks/use-user-display-translation'
 
@@ -12,6 +12,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 
 type ImageGenerationResult = {
   id: number
+  result_type?: 'image' | 'audio' | string
   request_id?: string
   endpoint?: string
   model_name?: string
@@ -40,22 +41,34 @@ function parseJson(value: string | undefined): Record<string, unknown> | null {
   }
 }
 
-function getImageItems(value: string | undefined): Array<Record<string, unknown>> {
+function getMediaItems(value: string | undefined): Array<Record<string, unknown>> {
   const payload = parseJson(value)
-  return Array.isArray(payload?.data)
-    ? payload.data.filter(
+  if (Array.isArray(payload?.data)) {
+    return payload.data.filter(
         (item): item is Record<string, unknown> =>
           !!item && typeof item === 'object'
       )
-    : []
+  }
+  if (payload && (typeof payload.url === 'string' || typeof payload.audio_url === 'string')) {
+    return [payload]
+  }
+  return []
+}
+
+function getMediaURL(item: Record<string, unknown>): string {
+  if (typeof item.url === 'string') return item.url
+  if (typeof item.audio_url === 'string') return item.audio_url
+  return ''
 }
 
 export function ImageGenerationResultDialog({
   resultId,
+  resultType,
   open,
   onOpenChange,
 }: {
   resultId: number | undefined
+  resultType?: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -72,8 +85,9 @@ export function ImageGenerationResultDialog({
     },
   })
   const result = query.data
+  const isAudio = (result?.result_type ?? resultType) === 'audio'
   const items = useMemo(
-    () => getImageItems(result?.response_summary),
+    () => getMediaItems(result?.response_summary),
     [result?.response_summary]
   )
   const filteredFields = useMemo(() => {
@@ -92,8 +106,8 @@ export function ImageGenerationResultDialog({
       onOpenChange={onOpenChange}
       title={
         <span className='flex items-center gap-2'>
-          <ImageIcon className='size-4' />
-          {t('Image generation result')}
+          {isAudio ? <Music2 className='size-4' /> : <ImageIcon className='size-4' />}
+          {isAudio ? t('Audio generation result') : t('Image generation result')}
           {result && (
             <StatusBadge
               label={result.status === 'success' ? t('Success') : t('Failed')}
@@ -104,7 +118,7 @@ export function ImageGenerationResultDialog({
           )}
         </span>
       }
-      description={t('View the sanitized response for this synchronous image request')}
+      description={t(isAudio ? 'View the sanitized response for this synchronous audio request' : 'View the sanitized response for this synchronous image request')}
       contentClassName='sm:max-w-3xl'
     >
       {query.isLoading && <p className='text-muted-foreground p-4 text-sm'>{t('Loading...')}</p>}
@@ -130,16 +144,16 @@ export function ImageGenerationResultDialog({
 
           {items.length > 0 && (
             <section className='space-y-2'>
-              <h3 className='font-medium'>{t('Generated images')}</h3>
+              <h3 className='font-medium'>{t(isAudio ? 'Generated audio' : 'Generated images')}</h3>
               <div className='space-y-2'>
                 {items.map((item, index) => {
-                  const url = typeof item.url === 'string' ? item.url : ''
+                  const url = getMediaURL(item)
                   const revisedPrompt = typeof item.revised_prompt === 'string' ? item.revised_prompt : ''
                   return (
                     <div key={url || revisedPrompt || `image-${index}`} className='rounded-md border p-3 text-sm'>
                       <div className='flex items-center justify-between gap-2'>
-                        <span className='text-muted-foreground'>{t('Image')} #{index + 1}</span>
-                        {url && <Button variant='outline' size='sm' render={<a href={url} target='_blank' rel='noreferrer' />}><ExternalLink className='mr-1 size-3' />{t('Open image')}</Button>}
+                        <span className='text-muted-foreground'>{t(isAudio ? 'Audio' : 'Image')} #{index + 1}</span>
+                        {url && <Button variant='outline' size='sm' render={<a href={url} target='_blank' rel='noreferrer' />}><ExternalLink className='mr-1 size-3' />{t(isAudio ? 'Open audio' : 'Open image')}</Button>}
                       </div>
                       {url && <code className='mt-2 block break-all text-xs'>{url}</code>}
                       {revisedPrompt && <p className='text-muted-foreground mt-2 break-words text-xs'>{revisedPrompt}</p>}
@@ -152,7 +166,7 @@ export function ImageGenerationResultDialog({
 
           {result.base64_filtered && (
             <section className='rounded-md border border-amber-200 bg-amber-50/60 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/20'>
-              <p>{t('Base64 image data was filtered and was not saved to the database.')}</p>
+              <p>{t(isAudio ? 'Base64 media data was filtered and was not saved to the database.' : 'Base64 image data was filtered and was not saved to the database.')}</p>
               {filteredFields.length > 0 && <code className='mt-1 block break-all text-xs'>{filteredFields.join(', ')}</code>}
             </section>
           )}

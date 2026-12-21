@@ -884,14 +884,15 @@ export function useCommonLogsColumns(
 
   columns.push({
     id: 'image_generation_result',
-    header: t('Image result'),
+    header: t('Generation result'),
     cell: function ImageResultCell({ row }) {
       const [open, setOpen] = useState(false)
       const log = row.original
       const other = parseLogOther(log.other)
-      const resultId = other?.image_generation_result_id
+      const resultId = other?.generation_result_id ?? other?.image_generation_result_id
       if (!resultId) return <span className='text-muted-foreground/40'>-</span>
-      const success = other?.image_generation_result_status === 'success'
+      const success = (other?.generation_result_status ?? other?.image_generation_result_status) === 'success'
+      const resultType = other?.generation_result_type ?? 'image'
       return (
         <>
           <button
@@ -902,10 +903,11 @@ export function useCommonLogsColumns(
             )}
             onClick={() => setOpen(true)}
           >
-            {success ? t('Success') : t('Failed')} · {t('View result')}
+            {resultType === 'audio' ? t('Audio result') : t('Image result')} · {success ? t('Success') : t('Failed')} · {t('View result')}
           </button>
           <ImageGenerationResultDialog
             resultId={resultId}
+            resultType={resultType}
             open={open}
             onOpenChange={setOpen}
           />

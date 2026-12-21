@@ -2,15 +2,17 @@ package model
 
 import "gorm.io/gorm"
 
-// ImageGenerationResult stores the sanitized result of a synchronous image
-// generation or image edit request. Large binary fields are removed before the
-// row is written.
+// ImageGenerationResult stores the sanitized result of a synchronous media
+// generation request. Large binary fields are removed before the row is
+// written. ResultType keeps compatibility with the original image result
+// table while allowing synchronous audio results to use the same detail API.
 type ImageGenerationResult struct {
 	Id                    int    `json:"id"`
 	RequestId             string `json:"request_id" gorm:"index;size:64"`
 	UserId                int    `json:"user_id" gorm:"index;not null"`
 	LogId                 int    `json:"log_id,omitempty" gorm:"index"`
 	Endpoint              string `json:"endpoint" gorm:"size:64;index"`
+	ResultType            string `json:"result_type" gorm:"size:16;index;default:image"`
 	ModelName             string `json:"model_name" gorm:"size:128;index"`
 	ChannelId             int    `json:"channel_id" gorm:"index"`
 	Status                string `json:"status" gorm:"size:16;index"`
