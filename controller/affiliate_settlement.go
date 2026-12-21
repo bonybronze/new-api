@@ -128,21 +128,198 @@ type settlementItemRequest struct { GroupName string `json:"group_name"`; Quota 
 func PreviewAffiliateSettlement(c *gin.Context) {
 	target, ok := parseAffiliateTarget(c); if !ok { return }
 	end, _ := strconv.ParseInt(c.Query("end_at"), 10, 64)
-	if end == 0 { end = time.Now().AddDate(0, 0, -1).Truncate(24*time.Hour).Unix() + 24*60*60 }
+	if end == 0 { end = defaultAffiliateSettlementEnd() }
 	start, _ := strconv.ParseInt(c.Query("start_at"), 10, 64)
-	rules, err := model.GetAffiliateCommissionRules(model.DB, c.GetInt("id")); if err != nil { common.ApiError(c, err); return }
-	allowed := map[string]model.AffiliateCommissionRule{}
-	for _, rule := range rules { allowed[rule.GroupName] = rule }
-	rows, err := model.GetAvailableAffiliateSettlementQuota(model.DB, c.GetInt("id"), target, start, end); if err != nil { common.ApiError(c, err); return }
-	items := []settlementItemRequest{}
-	var total, commission int64
-	for _, row := range rows {
-		rule, ok := allowed[row.GroupName]; if !ok || row.Quota <= 0 { continue }
-		amount := row.Quota * int64(rule.RateBps) / 10000
-		items = append(items, settlementItemRequest{GroupName: row.GroupName, Quota: row.Quota, RateBps: rule.RateBps, Commission: amount})
-		total += row.Quota; commission += amount
+	preview, err := model.PreviewAffiliateSettlement(model.DB, c.GetInt("id"), target, start, end); if err != nil { common.ApiError(c, err); return }
+	today, err := model.AffiliateSettlementRequestedToday(model.DB, target, time.Now()); if err != nil { common.ApiError(c, err); return }
+	todayStart, todayEnd := model.AffiliateSettlementDayBounds(time.Now())
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
+		"start_at": preview.StartAt, "end_at": preview.EndAt, "total_quota": preview.TotalQuota,
+		"total_commission": preview.TotalCommission, "currency": operation_setting.GetQuotaDisplayType(),
+		"items": preview.Items, "applied_today": today, "next_available_at": todayEnd,
+		"today_started_at": todayStart,
+	}})
+}
+
+func defaultAffiliateSettlementEnd() int64 {
+	dayStart, _ := model.AffiliateSettlementDayBounds(time.Now())
+	return dayStart
+}
+
+func affiliateSettlementEndIsBeforeToday(end int64) bool {
+	todayStart, _ := model.AffiliateSettlementDayBounds(time.Now())
+	return end <= todayStart
+}
+
+func affiliateSettlementTargets(salesID int) ([]struct {
+	Id int `json:"id"`
+	Username string `json:"username"`
+	DisplayName string `json:"display_name"`
+}, error) {
+	var targets []struct {
+		Id int `json:"id"`
+		Username string `json:"username"`
+		DisplayName string `json:"display_name"`
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"start_at": start, "end_at": end, "total_quota": total, "total_commission": commission, "currency": operation_setting.GetQuotaDisplayType(), "items": items}})
+	linkedUsers := model.DB.Table("affiliate_sales_links").Select("user_id").Where("sales_id = ?", salesID)
+	err := model.DB.Model(&model.User{}).Select("id, username, display_name").
+		Where("deleted_at IS NULL").Where("(inviter_id = ? OR id IN (?))", salesID, linkedUsers).
+		Order("id DESC").Find(&targets).Error
+	return targets, err
+}
+
+func GetAffiliateSettlementBatchStatus(c *gin.Context) {
+	salesID := c.GetInt("id")
+	now := time.Now()
+	weekStart, weekEnd := model.AffiliateSettlementWeekBounds(now)
+	used, remaining, err := model.GetAffiliateSettlementBatchUsage(model.DB, salesID, now)
+	if err != nil { common.ApiError(c, err); return }
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
+		"week_starts_at": weekStart, "week_ends_at": weekEnd, "weekly_limit": 2,
+		"weekly_used": used, "weekly_remaining": remaining,
+	}})
+}
+
+type affiliateSettlementBatchTargetPreview struct {
+	UserID int `json:"user_id"`
+	ApplicationID int `json:"application_id,omitempty"`
+	Username string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Status string `json:"status"`
+	Reason string `json:"reason,omitempty"`
+	TotalQuota int64 `json:"total_quota"`
+	TotalCommission int64 `json:"total_commission"`
+}
+
+func PreviewAffiliateSettlementBatch(c *gin.Context) {
+	salesID := c.GetInt("id")
+	end, _ := strconv.ParseInt(c.Query("end_at"), 10, 64)
+	if end == 0 { end = defaultAffiliateSettlementEnd() }
+	if !affiliateSettlementEndIsBeforeToday(end) { common.ApiErrorMsg(c, "settlement end date must be before today"); return }
+	targets, err := affiliateSettlementTargets(salesID)
+	if err != nil { common.ApiError(c, err); return }
+	result := make([]affiliateSettlementBatchTargetPreview, 0, len(targets))
+	var eligibleCount int
+	var totalQuota, totalCommission int64
+	var skippedDaily, skippedEmpty int
+	for _, target := range targets {
+		entry := affiliateSettlementBatchTargetPreview{UserID: target.Id, Username: target.Username, DisplayName: target.DisplayName}
+		applied, checkErr := model.AffiliateSettlementRequestedToday(model.DB, target.Id, time.Now())
+		if checkErr != nil { common.ApiError(c, checkErr); return }
+		if applied {
+			entry.Status = "skipped_today"
+			skippedDaily++
+			result = append(result, entry)
+			continue
+		}
+		preview, previewErr := model.PreviewAffiliateSettlement(model.DB, salesID, target.Id, 0, end)
+		if previewErr != nil { common.ApiError(c, previewErr); return }
+		if len(preview.Items) == 0 {
+			entry.Status = "no_eligible"
+			skippedEmpty++
+		} else {
+			entry.Status = "eligible"
+			entry.TotalQuota, entry.TotalCommission = preview.TotalQuota, preview.TotalCommission
+			eligibleCount++
+			totalQuota += preview.TotalQuota
+			totalCommission += preview.TotalCommission
+		}
+		result = append(result, entry)
+	}
+	used, remaining, err := model.GetAffiliateSettlementBatchUsage(model.DB, salesID, time.Now())
+	if err != nil { common.ApiError(c, err); return }
+	weekStart, weekEnd := model.AffiliateSettlementWeekBounds(time.Now())
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
+		"week_starts_at": weekStart, "week_ends_at": weekEnd, "weekly_used": used,
+		"weekly_remaining": remaining, "end_at": end, "eligible_count": eligibleCount,
+		"skipped_today_count": skippedDaily, "no_eligible_count": skippedEmpty,
+		"total_quota": totalQuota, "total_commission": totalCommission,
+		"currency": operation_setting.GetQuotaDisplayType(), "users": result,
+	}})
+}
+
+func CreateAffiliateSettlementBatch(c *gin.Context) {
+	var req struct {
+		EndAt int64 `json:"end_at"`
+		Remark string `json:"remark"`
+		AttachmentKeys []string `json:"attachment_keys"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil { common.ApiError(c, err); return }
+	if req.EndAt == 0 { req.EndAt = defaultAffiliateSettlementEnd() }
+	if !affiliateSettlementEndIsBeforeToday(req.EndAt) { common.ApiErrorMsg(c, "settlement end date must be before today"); return }
+	salesID := c.GetInt("id")
+	targets, err := affiliateSettlementTargets(salesID)
+	if err != nil { common.ApiError(c, err); return }
+	run, err := model.ReserveAffiliateSettlementBatch(model.DB, salesID, time.Now())
+	if err != nil { common.ApiError(c, err); return }
+	keys, _ := json.Marshal(req.AttachmentKeys)
+	results := make([]affiliateSettlementBatchTargetPreview, 0, len(targets))
+	created, skippedDaily, skippedEmpty, failed := 0, 0, 0, 0
+	for _, target := range targets {
+		entry := affiliateSettlementBatchTargetPreview{UserID: target.Id, Username: target.Username, DisplayName: target.DisplayName}
+		applied, checkErr := model.AffiliateSettlementRequestedToday(model.DB, target.Id, time.Now())
+		if checkErr != nil {
+			entry.Status, entry.Reason = "failed", "failed_to_check_daily_limit"
+			failed++
+			results = append(results, entry)
+			continue
+		}
+		if applied {
+			entry.Status = "skipped_daily"
+			skippedDaily++
+			results = append(results, entry)
+			continue
+		}
+		preview, previewErr := model.PreviewAffiliateSettlement(model.DB, salesID, target.Id, 0, req.EndAt)
+		if previewErr != nil {
+			entry.Status, entry.Reason = "failed", "failed_to_calculate_settlement"
+			failed++
+			results = append(results, entry)
+			continue
+		}
+		if len(preview.Items) == 0 {
+			entry.Status = "no_eligible"
+			skippedEmpty++
+			results = append(results, entry)
+			continue
+		}
+		app := &model.AffiliateSettlementApplication{
+			SalesId: salesID, TargetUserId: target.Id, BatchId: run.Id,
+			StartAt: preview.StartAt, EndAt: preview.EndAt, TotalQuota: preview.TotalQuota,
+			TotalCommission: preview.TotalCommission, Currency: operation_setting.GetQuotaDisplayType(),
+			Remark: req.Remark, AttachmentKeys: string(keys),
+		}
+		for _, item := range preview.Items {
+			app.Items = append(app.Items, model.AffiliateSettlementItem{GroupName: item.GroupName, Quota: item.Quota, RateBps: item.RateBps, Commission: item.Commission})
+		}
+		if createErr := model.CreateAffiliateSettlement(app); createErr != nil {
+			if strings.Contains(createErr.Error(), "settlement already requested for this subordinate today") {
+				entry.Status = "skipped_daily"
+				skippedDaily++
+			} else {
+				entry.Status, entry.Reason = "failed", "settlement_creation_failed"
+				failed++
+			}
+			results = append(results, entry)
+			continue
+		}
+		entry.Status, entry.TotalQuota, entry.TotalCommission = "created", app.TotalQuota, app.TotalCommission
+		entry.ApplicationID = app.Id
+		created++
+		results = append(results, entry)
+	}
+	if err := model.CompleteAffiliateSettlementBatch(model.DB, run.Id, len(targets), created, skippedDaily, skippedEmpty, failed, time.Now()); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	used, remaining, err := model.GetAffiliateSettlementBatchUsage(model.DB, salesID, time.Now())
+	if err != nil { common.ApiError(c, err); return }
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
+		"batch_id": run.Id, "weekly_used": used, "weekly_remaining": remaining,
+		"requested": len(targets), "created_count": created,
+		"skipped_today_count": skippedDaily, "no_eligible_count": skippedEmpty,
+		"skipped_count": skippedDaily + skippedEmpty, "failed_count": failed, "results": results,
+	}})
 }
 
 func CreateAffiliateSettlement(c *gin.Context) {
@@ -153,7 +330,7 @@ func CreateAffiliateSettlement(c *gin.Context) {
 	}
 	if err := common.DecodeJson(c.Request.Body, &req); err != nil { common.ApiError(c, err); return }
 	if len(req.Items) == 0 || req.EndAt <= req.StartAt { common.ApiErrorMsg(c, "no eligible consumption"); return }
-	if req.EndAt > time.Now().Truncate(24*time.Hour).Unix() { common.ApiErrorMsg(c, "settlement end date must be before today"); return }
+	if !affiliateSettlementEndIsBeforeToday(req.EndAt) { common.ApiErrorMsg(c, "settlement end date must be before today"); return }
 	if _, ok := parseAffiliateTargetByID(c, req.TargetUserID); !ok { return }
 	rules, err := model.GetAffiliateCommissionRules(model.DB, c.GetInt("id")); if err != nil { common.ApiError(c, err); return }
 	ruleMap := map[string]model.AffiliateCommissionRule{}

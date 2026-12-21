@@ -62,6 +62,51 @@ type AffiliateUser = {
   created_at: number
   last_login_at: number
   sales_remark: string
+  settlement_applied_today?: boolean
+  settlement_next_available_at?: number
+}
+
+type AffiliateSettlementBatchStatus = {
+  weekly_limit: number
+  weekly_used: number
+  weekly_remaining: number
+  week_starts_at?: number
+  week_ends_at?: number
+}
+
+type AffiliateSettlementBatchPreviewUser = {
+  user_id: number
+  username: string
+  display_name?: string
+  status?: string
+  reason?: string
+  total_quota?: number
+  total_commission?: number
+}
+
+type AffiliateSettlementBatchPreview = {
+  eligible_count: number
+  skipped_today_count: number
+  no_eligible_count: number
+  total_commission: number
+  users: AffiliateSettlementBatchPreviewUser[]
+}
+
+type AffiliateSettlementBatchResult = {
+  user_id: number
+  username: string
+  display_name?: string
+  status: string
+  reason?: string
+  application_id?: number
+}
+
+type AffiliateSettlementBatchResponse = {
+  created_count: number
+  skipped_count: number
+  failed_count: number
+  weekly_remaining: number
+  results: AffiliateSettlementBatchResult[]
 }
 
 type AffiliateDialog =
@@ -73,6 +118,84 @@ type AffiliateDialog =
 
 const AFFILIATE_USER_PAGE_SIZE = 50
 const AFFILIATE_SETTLEMENT_PAGE_SIZE = 10
+
+function getShanghaiDateString(date: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date)
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+  return `${values.year}-${values.month}-${values.day}`
+}
+
+function getYesterdayShanghaiDate(): string {
+  const today = getShanghaiDateString(new Date())
+  const [year, month, day] = today.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day - 1))
+    .toISOString()
+    .slice(0, 10)
+}
+
+function getShanghaiExclusiveEnd(date: string): number {
+  const [year, month, day] = date.split('-').map(Number)
+  if (!year || !month || !day) return 0
+  return Date.UTC(year, month - 1, day, 16, 0, 0) / 1000
+}
+
+function getBatchResultClassName(status: string): string {
+  if (status === 'created') return 'text-emerald-600 dark:text-emerald-400'
+  if (status === 'failed') return 'text-destructive'
+  return 'text-muted-foreground'
+}
+
+function getBatchResultLabel(
+  result: AffiliateSettlementBatchResult,
+  translate: (key: string) => string
+): string {
+  switch (result.status) {
+    case 'created':
+      return translate('Application created')
+    case 'failed':
+      return getAffiliateSettlementReason(result.reason, translate)
+    case 'skipped_daily':
+      return translate('Already applied today')
+    default:
+      return translate('No eligible consumption')
+  }
+}
+
+function getBatchPreviewStatusLabel(
+  status: string | undefined,
+  reason: string | undefined,
+  translate: (key: string) => string
+): string {
+  if (status === 'skipped_today') return translate('Already applied today')
+  if (status === 'no_eligible') return translate('No eligible consumption')
+  return getAffiliateSettlementReason(reason, translate)
+}
+
+function getAffiliateSettlementReason(
+  reason: string | undefined,
+  translate: (key: string) => string
+): string {
+  switch (reason) {
+    case 'settlement already requested for this subordinate today':
+    case 'already_requested_today':
+      return translate('Already applied today')
+    case 'failed_to_check_daily_limit':
+      return translate('Could not verify the daily settlement limit')
+    case 'failed_to_calculate_settlement':
+      return translate('Could not calculate settlement')
+    case 'settlement_creation_failed':
+      return translate('Failed to create settlement application')
+    case 'no_eligible_consumption':
+      return translate('No eligible consumption')
+    default:
+      return reason || translate('Failed')
+  }
+}
 
 async function getAffiliateUsers(keyword: string, page: number) {
   const res = await api.get('/api/user/affiliate/users', {
@@ -115,9 +238,17 @@ export function Affiliate() {
   const [availableGroups, setAvailableGroups] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [settlementEnd, setSettlementEnd] = useState(() =>
-    new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+    getYesterdayShanghaiDate()
   )
   const [settlementPreview, setSettlementPreview] = useState<any>(null)
+  const [batchSettlementOpen, setBatchSettlementOpen] = useState(false)
+  const [batchSettlementPreview, setBatchSettlementPreview] =
+    useState<AffiliateSettlementBatchPreview | null>(null)
+  const [batchSettlementResult, setBatchSettlementResult] =
+    useState<AffiliateSettlementBatchResponse | null>(null)
+  const [batchSettlementLoading, setBatchSettlementLoading] = useState(false)
+  const [batchSettlementSubmitting, setBatchSettlementSubmitting] =
+    useState(false)
   const [settlementRemark, setSettlementRemark] = useState(
     () => localStorage.getItem('affiliate.settlement.remark') || ''
   )
@@ -196,6 +327,22 @@ export function Affiliate() {
         })
       ).data,
   })
+  const {
+    data: settlementBatchStatusResponse,
+    refetch: refetchSettlementBatchStatus,
+  } = useQuery({
+    queryKey: ['affiliate-settlement-batch-status', authUser?.id],
+    queryFn: async () =>
+      (
+        await api.get<{
+          success: boolean
+          data?: AffiliateSettlementBatchStatus
+          message?: string
+        }>('/api/user/affiliate/settlement-batch-status')
+      ).data,
+    enabled: Boolean(authUser?.id) && !isRoot,
+    staleTime: 30_000,
+  })
   const { data: statsResponse, refetch: refetchAffiliateStats } = useQuery({
     queryKey: ['affiliate-stats', authUser?.id, statsSalesID],
     queryFn: async () =>
@@ -215,12 +362,87 @@ export function Affiliate() {
     user: AffiliateUser,
     endDate: string
   ) => {
-    const end = Math.floor(new Date(`${endDate}T23:59:59`).getTime() / 1000) + 1
+    const end = getShanghaiExclusiveEnd(endDate)
+    if (!end) {
+      setSettlementPreview(null)
+      return
+    }
     const res = await api.get(
       `/api/user/affiliate/users/${user.id}/settlement-preview`,
       { params: { end_at: end } }
     )
     if (res.data.success) setSettlementPreview(res.data.data)
+  }
+  const loadBatchSettlementPreview = async (endDate: string) => {
+    setBatchSettlementLoading(true)
+    setBatchSettlementPreview(null)
+    setBatchSettlementResult(null)
+    const end = getShanghaiExclusiveEnd(endDate)
+    if (!end) {
+      setBatchSettlementLoading(false)
+      return
+    }
+    try {
+      const res = await api.get<{
+        success: boolean
+        data?: AffiliateSettlementBatchPreview
+        message?: string
+      }>('/api/user/affiliate/settlement-batch-preview', {
+        params: { end_at: end },
+      })
+      if (!res.data.success || !res.data.data) {
+        toast.error(res.data.message || t('Failed to preview batch settlement'))
+        return
+      }
+      setBatchSettlementPreview(res.data.data)
+    } catch {
+      toast.error(t('Failed to preview batch settlement'))
+    } finally {
+      setBatchSettlementLoading(false)
+    }
+  }
+  const submitBatchSettlement = async () => {
+    if (
+      !batchSettlementPreview ||
+      batchSettlementPreview.eligible_count <= 0 ||
+      (settlementBatchStatusResponse?.data?.weekly_remaining ?? 0) <= 0
+    ) {
+      return
+    }
+    setBatchSettlementSubmitting(true)
+    try {
+      const end = getShanghaiExclusiveEnd(settlementEnd)
+      if (!end) return
+      const res = await api.post<{
+        success: boolean
+        data?: AffiliateSettlementBatchResponse
+        message?: string
+      }>('/api/user/affiliate/settlements/batch', {
+        end_at: end,
+        remark: settlementRemark,
+        attachment_keys: settlementAttachments,
+      })
+      if (!res.data.success || !res.data.data) {
+        toast.error(res.data.message || t('Batch settlement failed'))
+        await refetchSettlementBatchStatus()
+        return
+      }
+      localStorage.setItem('affiliate.settlement.remark', settlementRemark)
+      setBatchSettlementResult(res.data.data)
+      setBatchSettlementPreview(null)
+      setSettlementsPage(1)
+      await Promise.all([
+        refetchSettlements(),
+        refetchAffiliateStats(),
+        refetchSettlementBatchStatus(),
+        refetch(),
+      ])
+    } catch {
+      toast.error(t('Batch settlement failed'))
+      await refetchSettlementBatchStatus()
+    } finally {
+      setBatchSettlementSubmitting(false)
+    }
   }
   const saveRule = async () => {
     const isEditing = editingRuleId !== null
@@ -267,7 +489,11 @@ export function Affiliate() {
         attachment_keys: settlementAttachments,
       })
       if (!res.data.success) {
-        toast.error(res.data.message || t('Submission failed'))
+        toast.error(
+          res.data.message
+            ? getAffiliateSettlementReason(res.data.message, t)
+            : t('Submission failed')
+        )
         return
       }
       localStorage.setItem('affiliate.settlement.remark', settlementRemark)
@@ -276,7 +502,12 @@ export function Affiliate() {
       setSettlementPreview(null)
       setSettlementAttachments([])
       setSettlementsPage(1)
-      await Promise.all([refetchSettlements(), refetchAffiliateStats()])
+      await Promise.all([
+        refetchSettlements(),
+        refetchAffiliateStats(),
+        refetchSettlementBatchStatus(),
+        refetch(),
+      ])
     } finally {
       setSubmitting(false)
     }
@@ -651,6 +882,12 @@ export function Affiliate() {
         size='sm'
         variant='outline'
         className={compact ? 'col-span-2 w-full' : undefined}
+        disabled={user.settlement_applied_today === true}
+        title={
+          user.settlement_applied_today
+            ? t('Settlement application already submitted today')
+            : undefined
+        }
         onClick={() => {
           setSettlementPreview(null)
           setSettlementAttachments([])
@@ -658,7 +895,9 @@ export function Affiliate() {
           loadSettlementPreview(user, settlementEnd)
         }}
       >
-        {t('Apply settlement')}
+        {user.settlement_applied_today
+          ? t('Applied today')
+          : t('Apply settlement')}
       </Button>
     </div>
   )
@@ -1346,28 +1585,64 @@ export function Affiliate() {
                   </div>
                 ))}
               </section>
-              <div className='mb-4 flex gap-2'>
-                <Input
-                  value={keyword}
-                  onChange={(event) => setKeyword(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
+              <div className='mb-4 flex flex-wrap items-center gap-2'>
+                <div className='flex min-w-56 flex-1 gap-2'>
+                  <Input
+                    value={keyword}
+                    onChange={(event) => setKeyword(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        setFilter(keyword.trim())
+                        setUsersPage(1)
+                      }
+                    }}
+                    placeholder={t(
+                      'Search username, user ID, or subordinate remark'
+                    )}
+                  />
+                  <Button
+                    onClick={() => {
                       setFilter(keyword.trim())
                       setUsersPage(1)
-                    }
-                  }}
-                  placeholder={t(
-                    'Search username, user ID, or subordinate remark'
-                  )}
-                />
-                <Button
-                  onClick={() => {
-                    setFilter(keyword.trim())
-                    setUsersPage(1)
-                  }}
-                >
-                  {t('Search')}
-                </Button>
+                    }}
+                  >
+                    {t('Search')}
+                  </Button>
+                </div>
+                {!isRoot && (
+                  <div className='flex flex-wrap items-center gap-2 sm:ml-auto'>
+                    <span className='text-muted-foreground text-xs'>
+                      {settlementBatchStatusResponse?.data
+                        ? t('Batch settlement remaining this week: {{remaining}} / {{limit}}', {
+                            remaining:
+                              settlementBatchStatusResponse.data.weekly_remaining,
+                            limit:
+                              settlementBatchStatusResponse.data.weekly_limit,
+                          })
+                        : t('Loading batch settlement limit...')}
+                    </span>
+                    <Button
+                      size='sm'
+                      disabled={
+                        !settlementBatchStatusResponse?.success ||
+                        (settlementBatchStatusResponse.data?.weekly_remaining ??
+                          0) <= 0 ||
+                        batchSettlementLoading ||
+                        batchSettlementSubmitting
+                      }
+                      onClick={() => {
+                        setSettlementAttachments([])
+                        setBatchSettlementPreview(null)
+                        setBatchSettlementResult(null)
+                        setBatchSettlementOpen(true)
+                        void loadBatchSettlementPreview(settlementEnd)
+                        void refetchSettlementBatchStatus()
+                      }}
+                    >
+                      {t('Batch apply settlement')}
+                    </Button>
+                  </div>
+                )}
               </div>
               <div className='hidden overflow-auto rounded-md border lg:block'>
                 <table className='w-full min-w-[1320px] text-sm'>
@@ -2007,6 +2282,257 @@ export function Affiliate() {
       )}
 
       <Dialog
+        open={batchSettlementOpen}
+        onOpenChange={(open) => {
+          if (batchSettlementSubmitting) return
+          setBatchSettlementOpen(open)
+          if (!open) {
+            setBatchSettlementPreview(null)
+            setBatchSettlementResult(null)
+          }
+        }}
+        title={t('Batch apply settlement')}
+        description={t(
+          'Creates a separate settlement application for every eligible subordinate across all pages.'
+        )}
+        contentClassName='sm:max-w-3xl'
+        footer={
+          batchSettlementResult ? (
+            <Button onClick={() => setBatchSettlementOpen(false)}>
+              {t('Close')}
+            </Button>
+          ) : (
+            <Button
+              onClick={submitBatchSettlement}
+              disabled={
+                batchSettlementLoading ||
+                batchSettlementSubmitting ||
+                !batchSettlementPreview ||
+                batchSettlementPreview.eligible_count <= 0 ||
+                (settlementBatchStatusResponse?.data?.weekly_remaining ?? 0) <=
+                  0
+              }
+            >
+              {batchSettlementSubmitting
+                ? t('Submitting...')
+                : t('Submit batch settlement')}
+            </Button>
+          )
+        }
+      >
+        <div className='space-y-4'>
+          {!batchSettlementResult && (
+            <>
+              <div className='grid gap-3 sm:grid-cols-[minmax(180px,1fr)_auto] sm:items-end'>
+                <label className='space-y-1'>
+                  <span className='text-sm font-medium'>
+                    {t('Settlement end date')}
+                  </span>
+                  <Input
+                    type='date'
+                    max={getYesterdayShanghaiDate()}
+                    value={settlementEnd}
+                    disabled={batchSettlementSubmitting}
+                    onChange={(event) => {
+                      setSettlementEnd(event.target.value)
+                      void loadBatchSettlementPreview(event.target.value)
+                    }}
+                  />
+                </label>
+                <p className='text-muted-foreground text-xs'>
+                  {t('Batch settlement remaining this week: {{remaining}} / {{limit}}', {
+                    remaining:
+                      settlementBatchStatusResponse?.data?.weekly_remaining ??
+                      0,
+                    limit:
+                      settlementBatchStatusResponse?.data?.weekly_limit ?? 2,
+                  })}
+                </p>
+              </div>
+              <div className='bg-muted/30 text-muted-foreground rounded-md border p-3 text-xs'>
+                {t(
+                  'The calculation remark and uploaded images below will be copied to every application created in this batch.'
+                )}
+                <p className='mt-1'>
+                  {t(
+                    "Submitting a batch uses one of this week's two batch runs."
+                  )}
+                </p>
+              </div>
+              {batchSettlementLoading && (
+                <div className='text-muted-foreground rounded-md border p-6 text-center text-sm'>
+                  {t('Loading batch settlement preview...')}
+                </div>
+              )}
+              {!batchSettlementLoading && batchSettlementPreview && (
+                <>
+                  <div className='grid grid-cols-2 gap-2 sm:grid-cols-4'>
+                    {[
+                      [
+                        t('Eligible subordinates'),
+                        batchSettlementPreview.eligible_count,
+                      ],
+                      [
+                        t('Already applied today'),
+                        batchSettlementPreview.skipped_today_count,
+                      ],
+                      [
+                        t('No eligible consumption'),
+                        batchSettlementPreview.no_eligible_count,
+                      ],
+                      [
+                        t('Estimated total commission'),
+                        formatQuota(batchSettlementPreview.total_commission),
+                      ],
+                    ].map(([label, value]) => (
+                      <div key={String(label)} className='bg-muted/30 rounded-md border p-2.5'>
+                        <div className='text-muted-foreground text-xs'>
+                          {label}
+                        </div>
+                        <div className='mt-1 font-semibold tabular-nums'>
+                          {value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className='max-h-52 overflow-auto rounded-md border'>
+                    {batchSettlementPreview.users.length > 0 ? (
+                      batchSettlementPreview.users.map((user) => (
+                        <div
+                          key={user.user_id}
+                          className='flex items-center justify-between gap-3 border-b px-3 py-2 text-sm last:border-b-0'
+                        >
+                          <span className='min-w-0 truncate'>
+                            {user.display_name || user.username}{' '}
+                            <span className='text-muted-foreground text-xs'>
+                              #{user.user_id}
+                            </span>
+                          </span>
+                          {user.status === 'eligible' ? (
+                            <span className='shrink-0 font-medium tabular-nums'>
+                              {formatQuota(user.total_commission ?? 0)}
+                            </span>
+                          ) : (
+                            <span className='text-muted-foreground shrink-0 text-xs'>
+                              {getBatchPreviewStatusLabel(
+                                user.status,
+                                user.reason,
+                                t
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      ))
+                    ) : (
+                      <p className='text-muted-foreground p-4 text-center text-sm'>
+                        {t('No eligible subordinates for batch settlement')}
+                      </p>
+                    )}
+                  </div>
+                  <label className='block space-y-1'>
+                    <span className='text-sm font-medium'>
+                      {t('Calculation remark')}
+                    </span>
+                    <Textarea
+                      value={settlementRemark}
+                      maxLength={2000}
+                      rows={3}
+                      onChange={(event) => setSettlementRemark(event.target.value)}
+                      placeholder={t('Enter calculation remark')}
+                    />
+                  </label>
+                  <div className='space-y-1'>
+                    <label className='text-sm font-medium'>
+                      {t('Payment method image')}
+                    </label>
+                    <Input
+                      type='file'
+                      accept='image/*'
+                      multiple
+                      disabled={batchSettlementSubmitting}
+                      onChange={async (event) => {
+                        const files = [...(event.target.files || [])].slice(0, 3)
+                        const keys: string[] = []
+                        for (const file of files) {
+                          if (file.size > 10 * 1024 * 1024) {
+                            toast.error(t('Attachment exceeds 10 MB'))
+                            continue
+                          }
+                          const body = new FormData()
+                          body.append('file', file)
+                          const response = await api.post(
+                            '/api/user/affiliate/settlement-attachments/upload',
+                            body,
+                            {
+                              headers: {
+                                'Content-Type': 'multipart/form-data',
+                              },
+                            }
+                          )
+                          if (response.data.success) {
+                            keys.push(response.data.data.object_key)
+                          }
+                        }
+                        setSettlementAttachments(keys)
+                      }}
+                    />
+                    <p className='text-muted-foreground text-xs'>
+                      {t('Optional, up to 3 images, 10 MB each')}
+                    </p>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+          {batchSettlementResult && (
+            <div className='space-y-3'>
+              <div className='grid grid-cols-3 gap-2'>
+                {[
+                  [t('Created applications'), batchSettlementResult.created_count],
+                  [t('Skipped'), batchSettlementResult.skipped_count],
+                  [t('Failed'), batchSettlementResult.failed_count],
+                ].map(([label, value]) => (
+                  <div key={String(label)} className='bg-muted/30 rounded-md border p-3 text-center'>
+                    <div className='text-muted-foreground text-xs'>{label}</div>
+                    <div className='mt-1 text-lg font-semibold tabular-nums'>
+                      {value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className='max-h-72 overflow-auto rounded-md border'>
+                {batchSettlementResult.results.map((result) => (
+                  <div
+                    key={result.user_id}
+                    className='flex items-start justify-between gap-3 border-b px-3 py-2 text-sm last:border-b-0'
+                  >
+                    <span className='min-w-0 break-all'>
+                      {result.display_name || result.username}{' '}
+                      <span className='text-muted-foreground text-xs'>
+                        #{result.user_id}
+                      </span>
+                    </span>
+                    <span
+                      className={`shrink-0 text-xs ${getBatchResultClassName(result.status)}`}
+                    >
+                      {getBatchResultLabel(result, t)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className='text-muted-foreground text-xs'>
+                {t('Batch settlement remaining this week: {{remaining}} / {{limit}}', {
+                  remaining: batchSettlementResult.weekly_remaining,
+                  limit:
+                    settlementBatchStatusResponse?.data?.weekly_limit ?? 2,
+                })}
+              </p>
+            </div>
+          )}
+        </div>
+      </Dialog>
+
+      <Dialog
         open={dialog?.type === 'transfer'}
         onOpenChange={(open) => !open && setDialog(null)}
         title={t('Transfer quota')}
@@ -2057,7 +2583,7 @@ export function Affiliate() {
             </label>
             <Input
               type='date'
-              max={new Date(Date.now() - 86400000).toISOString().slice(0, 10)}
+              max={getYesterdayShanghaiDate()}
               value={settlementEnd}
               onChange={(e) => {
                 setSettlementEnd(e.target.value)

@@ -3,6 +3,8 @@ package model
 import (
 	"errors"
 	"fmt"
+	"time"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -54,6 +56,7 @@ type AffiliateSettlementApplication struct {
 	Id int `json:"id"`
 	SalesId int `json:"sales_id" gorm:"index;not null"`
 	TargetUserId int `json:"target_user_id" gorm:"index;not null"`
+	BatchId int `json:"batch_id,omitempty" gorm:"index"`
 	StartAt int64 `json:"start_at"`
 	EndAt int64 `json:"end_at"`
 	TotalQuota int64 `json:"total_quota"`
@@ -74,6 +77,20 @@ type AffiliateSettlementApplication struct {
 	Items []AffiliateSettlementItem `json:"items" gorm:"foreignKey:ApplicationId"`
 }
 
+type AffiliateSettlementBatchRun struct {
+	Id int `json:"id"`
+	SalesId int `json:"sales_id" gorm:"uniqueIndex:ux_affiliate_settlement_batch_week_slot;not null"`
+	WeekStart int64 `json:"week_start" gorm:"uniqueIndex:ux_affiliate_settlement_batch_week_slot;not null"`
+	Slot int `json:"slot" gorm:"uniqueIndex:ux_affiliate_settlement_batch_week_slot;not null"`
+	Requested int `json:"requested"`
+	Created int `json:"created"`
+	SkippedDaily int `json:"skipped_daily"`
+	SkippedEmpty int `json:"skipped_empty"`
+	Failed int `json:"failed"`
+	CreatedAt int64 `json:"created_at" gorm:"autoCreateTime;index"`
+	FinishedAt int64 `json:"finished_at"`
+}
+
 type AffiliateSettlementItem struct {
 	Id int `json:"id"`
 	ApplicationId int `json:"application_id" gorm:"index;not null"`
@@ -85,6 +102,128 @@ type AffiliateSettlementItem struct {
 
 func (AffiliateSettlementApplication) TableName() string { return "affiliate_settlement_applications" }
 func (AffiliateSettlementItem) TableName() string { return "affiliate_settlement_items" }
+func (AffiliateSettlementBatchRun) TableName() string { return "affiliate_settlement_batch_runs" }
+
+type AffiliateSettlementPreviewItem struct {
+	GroupName string `json:"group_name"`
+	Quota int64 `json:"quota"`
+	RateBps int `json:"rate_bps"`
+	Commission int64 `json:"commission"`
+}
+
+type AffiliateSettlementPreview struct {
+	StartAt int64 `json:"start_at"`
+	EndAt int64 `json:"end_at"`
+	TotalQuota int64 `json:"total_quota"`
+	TotalCommission int64 `json:"total_commission"`
+	Items []AffiliateSettlementPreviewItem `json:"items"`
+}
+
+func AffiliateSettlementDayBounds(at time.Time) (int64, int64) {
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		loc = time.FixedZone("CST", 8*60*60)
+	}
+	local := at.In(loc)
+	start := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+	return start.Unix(), start.AddDate(0, 0, 1).Unix()
+}
+
+func AffiliateSettlementWeekBounds(at time.Time) (int64, int64) {
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		loc = time.FixedZone("CST", 8*60*60)
+	}
+	local := at.In(loc)
+	daysSinceMonday := (int(local.Weekday()) + 6) % 7
+	start := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, -daysSinceMonday)
+	return start.Unix(), start.AddDate(0, 0, 7).Unix()
+}
+
+func GetAffiliateSettlementBatchUsage(db *gorm.DB, salesID int, at time.Time) (int, int, error) {
+	weekStart, _ := AffiliateSettlementWeekBounds(at)
+	var count int64
+	if err := db.Model(&AffiliateSettlementBatchRun{}).Where("sales_id = ? AND week_start = ?", salesID, weekStart).Count(&count).Error; err != nil {
+		return 0, 0, err
+	}
+	used := int(count)
+	remaining := 2 - used
+	if remaining < 0 {
+		remaining = 0
+	}
+	return used, remaining, nil
+}
+
+func ReserveAffiliateSettlementBatch(db *gorm.DB, salesID int, at time.Time) (*AffiliateSettlementBatchRun, error) {
+	weekStart, _ := AffiliateSettlementWeekBounds(at)
+	var run AffiliateSettlementBatchRun
+	err := db.Transaction(func(tx *gorm.DB) error {
+		// Serialize slot allocation for a sales user. The unique index is the
+		// final guard for databases where row-level locking is unavailable.
+		var sales User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&sales, "id = ? AND deleted_at IS NULL", salesID).Error; err != nil {
+			return err
+		}
+		var used int64
+		if err := tx.Model(&AffiliateSettlementBatchRun{}).Where("sales_id = ? AND week_start = ?", salesID, weekStart).Count(&used).Error; err != nil {
+			return err
+		}
+		if used >= 2 {
+			return errors.New("weekly affiliate settlement batch limit reached")
+		}
+		run = AffiliateSettlementBatchRun{SalesId: salesID, WeekStart: weekStart, Slot: int(used) + 1}
+		return tx.Create(&run).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &run, nil
+}
+
+func CompleteAffiliateSettlementBatch(db *gorm.DB, id int, requested, created, skippedDaily, skippedEmpty, failed int, at time.Time) error {
+	return db.Model(&AffiliateSettlementBatchRun{}).Where("id = ?", id).Updates(map[string]interface{}{
+		"requested": requested, "created": created, "skipped_daily": skippedDaily,
+		"skipped_empty": skippedEmpty, "failed": failed, "finished_at": at.Unix(),
+	}).Error
+}
+
+func AffiliateSettlementRequestedToday(db *gorm.DB, targetUserID int, at time.Time) (bool, error) {
+	start, end := AffiliateSettlementDayBounds(at)
+	var count int64
+	err := db.Model(&AffiliateSettlementApplication{}).
+		Where("target_user_id = ? AND created_at >= ? AND created_at < ?", targetUserID, start, end).
+		Count(&count).Error
+	return count > 0, err
+}
+
+func PreviewAffiliateSettlement(db *gorm.DB, salesID, targetUserID int, startAt, endAt int64) (*AffiliateSettlementPreview, error) {
+	rules, err := GetAffiliateCommissionRules(db, salesID)
+	if err != nil {
+		return nil, err
+	}
+	allowed := make(map[string]AffiliateCommissionRule, len(rules))
+	for _, rule := range rules {
+		allowed[rule.GroupName] = rule
+	}
+	rows, err := GetAvailableAffiliateSettlementQuota(db, salesID, targetUserID, startAt, endAt)
+	if err != nil {
+		return nil, err
+	}
+	preview := &AffiliateSettlementPreview{StartAt: startAt, EndAt: endAt, Items: []AffiliateSettlementPreviewItem{}}
+	for _, row := range rows {
+		rule, ok := allowed[row.GroupName]
+		if !ok || row.Quota <= 0 {
+			continue
+		}
+		commission := row.Quota * int64(rule.RateBps) / 10000
+		preview.Items = append(preview.Items, AffiliateSettlementPreviewItem{
+			GroupName: row.GroupName, Quota: row.Quota, RateBps: rule.RateBps, Commission: commission,
+		})
+		preview.TotalQuota += row.Quota
+		preview.TotalCommission += commission
+	}
+	return preview, nil
+}
 
 func GetAffiliateCommissionRules(db *gorm.DB, salesID int) ([]AffiliateCommissionRule, error) {
 	var assignment AffiliateSalesPlanAssignment
@@ -146,6 +285,12 @@ func CreateAffiliateSettlement(app *AffiliateSettlementApplication) error {
 		isSales, err := IsAffiliateSalesForUser(tx, app.TargetUserId, app.SalesId)
 		if err != nil { return err }
 		if !isSales { return errors.New("target is not assigned to this sales user") }
+		todayStart, todayEnd := AffiliateSettlementDayBounds(time.Now())
+		var todayCount int64
+		if err := tx.Model(&AffiliateSettlementApplication{}).
+			Where("target_user_id = ? AND created_at >= ? AND created_at < ?", app.TargetUserId, todayStart, todayEnd).
+			Count(&todayCount).Error; err != nil { return err }
+		if todayCount > 0 { return errors.New("settlement already requested for this subordinate today") }
 		rows, err := GetAvailableAffiliateSettlementQuota(tx, app.SalesId, app.TargetUserId, app.StartAt, app.EndAt)
 		if err != nil { return err }
 		rules, err := GetAffiliateCommissionRules(tx, app.SalesId)

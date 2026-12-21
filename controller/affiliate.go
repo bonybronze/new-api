@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -34,6 +35,8 @@ type AffiliateUser struct {
 	CreatedAt   int64  `json:"created_at"`
 	LastLoginAt int64  `json:"last_login_at"`
 	SalesRemark string `json:"sales_remark"`
+	SettlementAppliedToday bool `json:"settlement_applied_today"`
+	SettlementNextAvailableAt int64 `json:"settlement_next_available_at"`
 }
 
 func affiliateDTO(u *model.User) AffiliateUser {
@@ -92,8 +95,23 @@ func GetAffiliateUsers(c *gin.Context) {
 	}
 	noteByUser := make(map[int]string, len(notes))
 	for _, note := range notes { noteByUser[note.TargetUserId] = note.Remark }
+	todayStart, todayEnd := model.AffiliateSettlementDayBounds(time.Now())
+	settlementTargetIDs := make(map[int]bool, len(userIDs))
+	if len(userIDs) > 0 {
+		var appliedRows []struct { TargetUserId int `gorm:"column:target_user_id"` }
+		if err := model.DB.Model(&model.AffiliateSettlementApplication{}).
+			Select("DISTINCT target_user_id").Where("target_user_id IN ? AND created_at >= ? AND created_at < ?", userIDs, todayStart, todayEnd).
+			Scan(&appliedRows).Error; err != nil { common.ApiError(c, err); return }
+		for _, row := range appliedRows { settlementTargetIDs[row.TargetUserId] = true }
+	}
 	items := make([]AffiliateUser, 0, len(users))
-	for _, u := range users { item := affiliateDTO(u); item.SalesRemark = noteByUser[u.Id]; items = append(items, item) }
+	for _, u := range users {
+		item := affiliateDTO(u)
+		item.SalesRemark = noteByUser[u.Id]
+		item.SettlementAppliedToday = settlementTargetIDs[u.Id]
+		item.SettlementNextAvailableAt = todayEnd
+		items = append(items, item)
+	}
 	page.SetTotal(int(total)); page.SetItems(items)
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"items": items, "total": total, "page": page.Page, "page_size": page.PageSize}})
 }
