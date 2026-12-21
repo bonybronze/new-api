@@ -19,6 +19,20 @@ For commercial licensing, please contact support@quantumnous.com
 // Static translation keys that don't get picked up by the t('...') regex.
 // These cover dynamic labels (e.g. constants, configs) that are passed into t at runtime.
 export const STATIC_I18N_KEYS = [
+  'Image result',
+  'View result',
+  'Image generation result',
+  'View the sanitized response for this synchronous image request',
+  'Failed to load image generation result',
+  'Endpoint',
+  'HTTP Status',
+  'Result count',
+  'Error details',
+  'Generated images',
+  'Open image',
+  'Base64 image data was filtered and was not saved to the database.',
+  'Sanitized response',
+  'Sanitized upstream response',
   'Smart groups route requests to pricing groups based on request parameters. Billing uses the multiplier of the final pricing group.',
   'This is the billing multiplier for this pricing group.',
   'Use this group ID as group_id in the API to create an API key for this group.',

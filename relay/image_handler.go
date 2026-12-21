@@ -28,6 +28,7 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 	if !ok {
 		return types.NewErrorWithStatusCode(fmt.Errorf("invalid request type, expected dto.ImageRequest, got %T", info.Request), types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
+	trackingImageResult := service.EnableImageGenerationResultTracking(c, imageReq)
 
 	request, err := common.DeepCopy(imageReq)
 	if err != nil {
@@ -96,7 +97,11 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 
 	resp, err := adaptor.DoRequest(c, info, requestBody)
 	if err != nil {
-		return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
+		newErr := types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
+		if trackingImageResult {
+			service.RecordImageGenerationResult(c, info, "failed", newErr.StatusCode, nil, nil, newErr)
+		}
+		return newErr
 	}
 	var httpResp *http.Response
 	if resp != nil {
@@ -107,9 +112,17 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 				// replicate channel returns 201 Created when using Prefer: wait, treat it as success.
 				httpResp.StatusCode = http.StatusOK
 			} else {
+				if trackingImageResult && httpResp.Body != nil {
+					body, readErr := io.ReadAll(httpResp.Body)
+					if readErr == nil {
+						httpResp.Body = io.NopCloser(bytes.NewReader(body))
+						service.SetImageGenerationUpstreamBody(c, body)
+					}
+				}
 				newAPIError = service.RelayErrorHandler(c.Request.Context(), httpResp, false)
 				// reset status code 重置状态码
 				service.ResetStatusCode(newAPIError, statusCodeMappingStr)
+				service.RecordImageGenerationResult(c, info, "failed", newAPIError.StatusCode, nil, nil, newAPIError)
 				return newAPIError
 			}
 		}
@@ -119,6 +132,9 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 	if newAPIError != nil {
 		// reset status code 重置状态码
 		service.ResetStatusCode(newAPIError, statusCodeMappingStr)
+		if trackingImageResult && service.GetImageGenerationResultID(c) == 0 {
+			service.RecordImageGenerationResult(c, info, "failed", newAPIError.StatusCode, nil, nil, newAPIError)
+		}
 		return newAPIError
 	}
 

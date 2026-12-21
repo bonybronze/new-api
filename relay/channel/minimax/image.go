@@ -178,36 +178,49 @@ func responseMiniMax2OpenAIImage(response *MiniMaxImageResponse, info *relaycomm
 func miniMaxImageHandler(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo) (*dto.Usage, *types.NewAPIError) {
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
+		newErr := types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
+		service.RecordImageGenerationResult(c, info, "failed", newErr.StatusCode, nil, nil, newErr)
+		return nil, newErr
 	}
 	service.CloseResponseBodyGracefully(resp)
 
 	var minimaxResponse MiniMaxImageResponse
 	if err := common.Unmarshal(responseBody, &minimaxResponse); err != nil {
-		return nil, types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+		newErr := types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+		service.RecordImageGenerationResult(c, info, "failed", newErr.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
 	if minimaxResponse.BaseResp.StatusCode != 0 {
-		return nil, types.WithOpenAIError(types.OpenAIError{
+		newErr := types.WithOpenAIError(types.OpenAIError{
 			Message: minimaxResponse.BaseResp.StatusMsg,
 			Type:    "minimax_image_error",
 			Code:    fmt.Sprintf("%d", minimaxResponse.BaseResp.StatusCode),
 		}, resp.StatusCode)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
 
 	openAIResponse, err := responseMiniMax2OpenAIImage(&minimaxResponse, info)
 	if err != nil {
-		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
+		newErr := types.NewError(err, types.ErrorCodeBadResponseBody)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
 	jsonResponse, err := common.Marshal(openAIResponse)
 	if err != nil {
-		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
+		newErr := types.NewError(err, types.ErrorCodeBadResponseBody)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
 
 	c.Writer.Header().Set("Content-Type", "application/json")
 	c.Writer.WriteHeader(resp.StatusCode)
 	if _, err := c.Writer.Write(jsonResponse); err != nil {
-		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
+		newErr := types.NewError(err, types.ErrorCodeBadResponseBody)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
+	service.RecordImageGenerationResult(c, info, "success", resp.StatusCode, jsonResponse, responseBody, nil)
 
 	return &dto.Usage{}, nil
 }

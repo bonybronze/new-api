@@ -309,14 +309,15 @@ function ResolutionPricingEditor(props: { value: string; video: boolean }) {
                 </span>
                 <Input
                   inputMode='decimal'
+                  step='0.001'
                   value={price}
-                  placeholder='0.00'
+                  placeholder='0.000'
                   onChange={(e) => {
                     const value = e.target.value
                     if (
                       value !== '' &&
                       !(
-                        props.video ? /^\d*(\.\d{0,6})?$/ : /^\d*(\.\d{0,2})?$/
+                        /^\d*(\.\d{0,3})?$/
                       ).test(value)
                     ) {
                       return

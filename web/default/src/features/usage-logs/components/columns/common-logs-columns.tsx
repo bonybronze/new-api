@@ -16,9 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type ColumnDef } from '@tanstack/react-table'
+import type { ColumnDef } from '@tanstack/react-table'
 import { CircleAlert, GitBranch, Sparkles, KeyRound } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from '@/hooks/use-user-display-translation'
 
 import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
@@ -63,6 +63,7 @@ import {
 } from '../../lib/utils'
 import type { LogOtherData } from '../../types'
 import { DetailsDialog } from '../dialogs/details-dialog'
+import { ImageGenerationResultDialog } from '../dialogs/image-generation-result-dialog'
 import { ModelBadge } from '../model-badge'
 import { useUsageLogsContext } from '../usage-logs-provider'
 
@@ -101,6 +102,12 @@ function splitQuotaDisplay(value: string): { prefix: string; amount: string } {
   const match = value.match(/^([^0-9+\-.,\s]+)(.+)$/)
   if (!match) return { prefix: '', amount: value }
   return { prefix: match[1], amount: match[2] }
+}
+
+function getDetailSegmentClassName(segment: DetailSegment): string {
+  if (segment.muted) return 'text-muted-foreground/60'
+  if (segment.danger) return 'text-red-600 dark:text-red-400'
+  return 'text-foreground'
 }
 
 function buildDetailSegments(
@@ -209,7 +216,7 @@ function buildDetailSegments(
     const isPerCall = isPerCallBilling(other.model_price)
     if (isPerCall) {
       segments.push({
-        text: `${t('Per-call')} · ${formatBillingCurrencyFromUSD(other.model_price!, priceOpts)}`,
+        text: `${t('Per-call')} · ${formatBillingCurrencyFromUSD(other.model_price ?? 0, priceOpts)}`,
       })
     } else if (other.model_ratio != null) {
       const inputPriceUSD = other.model_ratio * 2.0
@@ -688,7 +695,7 @@ export function useCommonLogsColumns(
                     <Tooltip>
                       <TooltipTrigger
                         render={<CircleAlert className='size-3 text-red-500' />}
-                      ></TooltipTrigger>
+                      />
                       <TooltipContent>
                         <div className='space-y-0.5 text-xs'>
                           <p>
@@ -823,6 +830,33 @@ export function useCommonLogsColumns(
         const segments = buildDetailSegments(log, other, t)
         const primary = segments[0]
         const hasMore = segments.length > 1
+        let detailContent: ReactNode
+
+        if (primary) {
+          detailContent = (
+            <span
+              className={cn(
+                'truncate leading-snug group-hover:underline',
+                getDetailSegmentClassName(primary)
+              )}
+            >
+              {primary.text}
+              {hasMore && (
+                <span className='text-muted-foreground/40 ml-0.5'>
+                  +{segments.length - 1}
+                </span>
+              )}
+            </span>
+          )
+        } else if (log.content) {
+          detailContent = (
+            <span className='text-muted-foreground truncate group-hover:underline'>
+              {log.content}
+            </span>
+          )
+        } else {
+          detailContent = <span className='text-muted-foreground/40'>-</span>
+        }
 
         return (
           <>
@@ -832,31 +866,7 @@ export function useCommonLogsColumns(
               onClick={() => setDialogOpen(true)}
               title={t('Click to view full details')}
             >
-              {primary ? (
-                <span
-                  className={cn(
-                    'truncate leading-snug group-hover:underline',
-                    primary.muted
-                      ? 'text-muted-foreground/60'
-                      : primary.danger
-                        ? 'text-red-600 dark:text-red-400'
-                        : 'text-foreground'
-                  )}
-                >
-                  {primary.text}
-                  {hasMore && (
-                    <span className='text-muted-foreground/40 ml-0.5'>
-                      +{segments.length - 1}
-                    </span>
-                  )}
-                </span>
-              ) : log.content ? (
-                <span className='text-muted-foreground truncate group-hover:underline'>
-                  {log.content}
-                </span>
-              ) : (
-                <span className='text-muted-foreground/40'>—</span>
-              )}
+              {detailContent}
             </button>
             <DetailsDialog
               log={log}
@@ -871,6 +881,39 @@ export function useCommonLogsColumns(
       maxSize: 200,
     }
   )
+
+  columns.push({
+    id: 'image_generation_result',
+    header: t('Image result'),
+    cell: function ImageResultCell({ row }) {
+      const [open, setOpen] = useState(false)
+      const log = row.original
+      const other = parseLogOther(log.other)
+      const resultId = other?.image_generation_result_id
+      if (!resultId) return <span className='text-muted-foreground/40'>-</span>
+      const success = other?.image_generation_result_status === 'success'
+      return (
+        <>
+          <button
+            type='button'
+            className={cn(
+              'text-xs font-medium hover:underline',
+              success ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+            )}
+            onClick={() => setOpen(true)}
+          >
+            {success ? t('Success') : t('Failed')} · {t('View result')}
+          </button>
+          <ImageGenerationResultDialog
+            resultId={resultId}
+            open={open}
+            onOpenChange={setOpen}
+          />
+        </>
+      )
+    },
+    size: 150,
+  })
 
   return columns
 }

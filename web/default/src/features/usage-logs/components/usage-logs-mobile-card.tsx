@@ -234,6 +234,13 @@ function CommonLogsCard<TData>({
           cell={cells.get('content')}
           className='col-span-2 bg-transparent px-0 py-0'
         />
+        {cells.get('image_generation_result') && (
+          <SummaryField
+            label={t('Image result')}
+            cell={cells.get('image_generation_result')}
+            className='col-span-2 bg-transparent px-0 py-0'
+          />
+        )}
       </div>
     </div>
   )

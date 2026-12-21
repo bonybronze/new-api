@@ -53,38 +53,49 @@ func jimengImageHandler(c *gin.Context, resp *http.Response, info *relaycommon.R
 	var jimengResponse ImageResponse
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
+		newErr := types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
+		service.RecordImageGenerationResult(c, info, "failed", newErr.StatusCode, nil, nil, newErr)
+		return nil, newErr
 	}
 	service.CloseResponseBodyGracefully(resp)
 
 	err = json.Unmarshal(responseBody, &jimengResponse)
 	if err != nil {
-		return nil, types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+		newErr := types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+		service.RecordImageGenerationResult(c, info, "failed", newErr.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
 
 	// Check if the response indicates an error
 	if jimengResponse.Code != 10000 {
-		return nil, types.WithOpenAIError(types.OpenAIError{
+		newErr := types.WithOpenAIError(types.OpenAIError{
 			Message: jimengResponse.Message,
 			Type:    "jimeng_error",
 			Param:   "",
 			Code:    fmt.Sprintf("%d", jimengResponse.Code),
 		}, resp.StatusCode)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
 
 	// Convert Jimeng response to OpenAI format
 	fullTextResponse := responseJimeng2OpenAIImage(c, &jimengResponse, info)
 	jsonResponse, err := json.Marshal(fullTextResponse)
 	if err != nil {
-		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
+		newErr := types.NewError(err, types.ErrorCodeBadResponseBody)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
 
 	c.Writer.Header().Set("Content-Type", "application/json")
 	c.Writer.WriteHeader(resp.StatusCode)
 	_, err = c.Writer.Write(jsonResponse)
 	if err != nil {
-		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
+		newErr := types.NewError(err, types.ErrorCodeBadResponseBody)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
+	service.RecordImageGenerationResult(c, info, "success", resp.StatusCode, jsonResponse, responseBody, nil)
 
 	return &dto.Usage{}, nil
 }

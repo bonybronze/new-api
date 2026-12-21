@@ -6050,6 +6050,19 @@
     "Creates a separate settlement application for every eligible subordinate across all pages.": "将为所有符合条件的下级分别创建结算申请，不受当前列表分页影响。",
     "Submitting a batch uses one of this week's two batch runs.": "每次提交批量申请都会占用本周两次机会中的一次。",
     "The calculation remark and uploaded images below will be copied to every application created in this batch.": "下方填写的结算说明和上传图片会复制到本批次创建的每一份申请中。",
-    "Select groups": "选择分组"
+    "Select groups": "选择分组",
+    "Image result": "图片结果",
+    "View result": "查看结果",
+    "Image generation result": "图片生成结果",
+    "View the sanitized response for this synchronous image request": "查看清洗后响应",
+    "Failed to load image generation result": "加载图片生成结果失败",
+    "HTTP Status": "HTTP 状态码",
+    "Result count": "结果数量",
+    "Error details": "错误详情",
+    "Generated images": "生成的图片",
+    "Open image": "打开图片",
+    "Base64 image data was filtered and was not saved to the database.": "Base64 图片数据已过滤，不会保存到数据库。",
+    "Sanitized response": "清洗后的响应",
+    "Sanitized upstream response": "清洗后的上游响应"
   }
 }

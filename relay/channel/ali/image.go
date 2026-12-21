@@ -290,17 +290,23 @@ func aliImageHandler(a *Adaptor, c *gin.Context, resp *http.Response, info *rela
 	var aliTaskResponse AliResponse
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError), nil
+		newErr := types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
+		service.RecordImageGenerationResult(c, info, "failed", newErr.StatusCode, nil, nil, newErr)
+		return newErr, nil
 	}
 	service.CloseResponseBodyGracefully(resp)
 	err = common.Unmarshal(responseBody, &aliTaskResponse)
 	if err != nil {
-		return types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError), nil
+		newErr := types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+		service.RecordImageGenerationResult(c, info, "failed", newErr.StatusCode, nil, responseBody, newErr)
+		return newErr, nil
 	}
 
 	if aliTaskResponse.Message != "" {
 		logger.LogError(c, "ali_async_task_failed: "+aliTaskResponse.Message)
-		return types.NewError(errors.New(aliTaskResponse.Message), types.ErrorCodeBadResponse), nil
+		newErr := types.NewError(errors.New(aliTaskResponse.Message), types.ErrorCodeBadResponse)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, responseBody, newErr)
+		return newErr, nil
 	}
 
 	var (
@@ -315,15 +321,19 @@ func aliImageHandler(a *Adaptor, c *gin.Context, resp *http.Response, info *rela
 		// 异步图片模型需要轮询任务结果
 		aliResponse, originRespBody, err = asyncTaskWait(c, info, aliTaskResponse.Output.TaskId)
 		if err != nil {
-			return types.NewError(err, types.ErrorCodeBadResponse), nil
+			newErr := types.NewError(err, types.ErrorCodeBadResponse)
+			service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, originRespBody, newErr)
+			return newErr, nil
 		}
 		if aliResponse.Output.TaskStatus != "SUCCEEDED" {
-			return types.WithOpenAIError(types.OpenAIError{
+			newErr := types.WithOpenAIError(types.OpenAIError{
 				Message: aliResponse.Output.Message,
 				Type:    "ali_error",
 				Param:   "",
 				Code:    aliResponse.Output.Code,
-			}, resp.StatusCode), nil
+			}, resp.StatusCode)
+			service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, originRespBody, newErr)
+			return newErr, nil
 		}
 	}
 
@@ -341,9 +351,12 @@ func aliImageHandler(a *Adaptor, c *gin.Context, resp *http.Response, info *rela
 	}
 	jsonResponse, err := common.Marshal(imageResponses)
 	if err != nil {
-		return types.NewError(err, types.ErrorCodeBadResponseBody), nil
+		newErr := types.NewError(err, types.ErrorCodeBadResponseBody)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, originRespBody, newErr)
+		return newErr, nil
 	}
 	service.IOCopyBytesGracefully(c, resp, jsonResponse)
+	service.RecordImageGenerationResult(c, info, "success", resp.StatusCode, jsonResponse, originRespBody, nil)
 
 	return nil, &dto.Usage{}
 }

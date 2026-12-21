@@ -81,9 +81,9 @@ export function SeedAudioPricingFields(props: {
           const id = `${props.modelName || 'global'}:${key}`
           return <label key={key} className='space-y-1 text-sm'>
             <span>{t(label)}</span>
-            <Input inputMode='decimal' value={draft[id] ?? (value[key] || '')} placeholder='0.00' onChange={(e) => {
+            <Input inputMode='decimal' step='0.001' value={draft[id] ?? (value[key] || '')} placeholder='0.000' onChange={(e) => {
               const raw = e.target.value
-              if (raw !== '' && !/^\d+(\.\d*)?$|^\.\d+$/.test(raw)) return
+              if (raw !== '' && !/^\d*(\.\d{0,3})?$/.test(raw)) return
               setDraft((current) => ({ ...current, [id]: raw }))
               props.onChange({ ...value, [key]: Number(raw) || 0 })
             }} onBlur={() => setDraft((current) => { const next = { ...current }; delete next[id]; return next })} />

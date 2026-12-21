@@ -6050,6 +6050,19 @@
     "Creates a separate settlement application for every eligible subordinate across all pages.": "Creates a separate settlement application for every eligible subordinate across all pages.",
     "Submitting a batch uses one of this week's two batch runs.": "Submitting a batch uses one of this week's two batch runs.",
     "The calculation remark and uploaded images below will be copied to every application created in this batch.": "The calculation remark and uploaded images below will be copied to every application created in this batch.",
-    "Select groups": "Select groups"
+    "Select groups": "Select groups",
+    "Image result": "Image result",
+    "View result": "View result",
+    "Image generation result": "Image generation result",
+    "View the sanitized response for this synchronous image request": "View the sanitized response for this synchronous image request",
+    "Failed to load image generation result": "Failed to load image generation result",
+    "HTTP Status": "HTTP Status",
+    "Result count": "Result count",
+    "Error details": "Error details",
+    "Generated images": "Generated images",
+    "Open image": "Open image",
+    "Base64 image data was filtered and was not saved to the database.": "Base64 image data was filtered and was not saved to the database.",
+    "Sanitized response": "Sanitized response",
+    "Sanitized upstream response": "Sanitized upstream response"
   }
 }

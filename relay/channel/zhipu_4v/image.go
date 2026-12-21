@@ -57,21 +57,27 @@ type openAIImageData struct {
 func zhipu4vImageHandler(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo) (*dto.Usage, *types.NewAPIError) {
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
+		newErr := types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
+		service.RecordImageGenerationResult(c, info, "failed", newErr.StatusCode, nil, nil, newErr)
+		return nil, newErr
 	}
 	service.CloseResponseBodyGracefully(resp)
 
 	var zhipuResp zhipuImageResponse
 	if err := common.Unmarshal(responseBody, &zhipuResp); err != nil {
-		return nil, types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+		newErr := types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+		service.RecordImageGenerationResult(c, info, "failed", newErr.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
 
 	if zhipuResp.Error != nil && zhipuResp.Error.Message != "" {
-		return nil, types.WithOpenAIError(types.OpenAIError{
+		newErr := types.WithOpenAIError(types.OpenAIError{
 			Message: zhipuResp.Error.Message,
 			Type:    "zhipu_image_error",
 			Code:    zhipuResp.Error.Code,
 		}, resp.StatusCode)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
 
 	payload := openAIImagePayload{}
@@ -118,10 +124,13 @@ func zhipu4vImageHandler(c *gin.Context, resp *http.Response, info *relaycommon.
 
 	jsonResp, err := common.Marshal(payload)
 	if err != nil {
-		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
+		newErr := types.NewError(err, types.ErrorCodeBadResponseBody)
+		service.RecordImageGenerationResult(c, info, "failed", resp.StatusCode, nil, responseBody, newErr)
+		return nil, newErr
 	}
 
 	service.IOCopyBytesGracefully(c, resp, jsonResp)
+	service.RecordImageGenerationResult(c, info, "success", resp.StatusCode, jsonResp, responseBody, nil)
 
 	return &dto.Usage{}, nil
 }

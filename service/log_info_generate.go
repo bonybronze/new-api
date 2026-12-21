@@ -79,6 +79,12 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	appendBillingInfo(relayInfo, other)
 	appendParamOverrideInfo(relayInfo, other)
 	appendStreamStatus(relayInfo, other)
+	if resultID := GetImageGenerationResultID(ctx); resultID != 0 {
+		other["image_generation_result_id"] = resultID
+		if status := GetImageGenerationResultStatus(ctx); status != "" {
+			other["image_generation_result_status"] = status
+		}
+	}
 	return other
 }
 
