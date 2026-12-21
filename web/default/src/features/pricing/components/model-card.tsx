@@ -20,6 +20,11 @@ import { ChevronRight, Copy, Crown, Lock } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "@/hooks/use-user-display-translation";
 
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { StatusBadge } from "@/components/status-badge";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { getLobeIcon } from "@/lib/lobe-icon";
@@ -80,8 +85,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     const ratio = props.model.group_ratio?.[group];
     return types.includes(61) && ratio !== undefined ? Math.min(minRatio, ratio) : minRatio;
   }, Number.POSITIVE_INFINITY);
-  const lockedGroups = groups.filter(
-    (group) => props.usableGroup?.[group]?.authorized === false,
+  const lockedGroups = new Set(
+    groups.filter((group) => props.usableGroup?.[group]?.authorized === false),
   );
   const visibleGroups = groups.length > 3 ? groups.slice(0, 2) : groups;
   const hiddenGroups = groups.slice(visibleGroups.length);
@@ -108,11 +113,149 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       }, Number.POSITIVE_INFINITY)
     : 1;
 
+  let priceDetails: React.ReactNode;
+  if (dynamicSummary) {
+    if (dynamicSummary.isSpecialExpression) {
+      priceDetails = (
+        <span className="min-w-0">
+          <span className="text-amber-700 dark:text-amber-300">
+            {t("Special billing expression")}
+          </span>
+          <code className="text-muted-foreground/70 mt-0.5 line-clamp-1 block font-mono text-[11px] break-all">
+            {dynamicSummary.rawExpression}
+          </code>
+        </span>
+      );
+    } else if (dynamicSummary.primaryEntries.length > 0) {
+      priceDetails = (
+        <>
+          {dynamicSummary.primaryEntries.map((entry) => (
+            <span
+              key={entry.key}
+              className="text-muted-foreground whitespace-nowrap"
+            >
+              {t(entry.shortLabel)}{" "}
+              <span className="text-foreground font-mono font-semibold">
+                {entry.formatted}
+              </span>
+              /{tokenUnitLabel}
+            </span>
+          ))}
+        </>
+      );
+    } else {
+      priceDetails = (
+        <span className="text-muted-foreground text-xs">
+          {t("Dynamic Pricing")}
+        </span>
+      );
+    }
+  } else if (hasSeedAudioPricing) {
+    priceDetails = (
+      <span className="text-muted-foreground whitespace-nowrap">
+        {t("Audio generation")}{" "}
+        <span className="text-foreground font-mono font-semibold">
+          {formatCurrencyFromUSD(
+            ((props.model.seedaudio_pricing?.audio_generation ?? 0) *
+              (Number.isFinite(seedAudioGroupRatio) ? seedAudioGroupRatio : 1) *
+              (showRechargePrice ? priceRate : 1)) /
+              Math.max(usdExchangeRate, 0.000001),
+            { digitsLarge: 4, digitsSmall: 6, abbreviate: false },
+          )}
+        </span>
+        /{t("minute")}
+      </span>
+    );
+  } else if (hasDoubaoVideoPricing) {
+    priceDetails = (
+      <span className="text-muted-foreground whitespace-nowrap">
+        {t("Output price")}{" "}
+        <span className="text-foreground font-mono font-semibold">
+          {formatDoubaoOutputPrice(
+            props.model,
+            tokenUnit,
+            Number.isFinite(doubaoBaseGroupRatio) ? doubaoBaseGroupRatio : 1,
+            1,
+            showRechargePrice,
+            priceRate,
+            usdExchangeRate,
+          )}
+        </span>
+        /{tokenUnitLabel}
+      </span>
+    );
+  } else if (isTokenBased) {
+    priceDetails = (
+      <>
+        <span className="text-muted-foreground whitespace-nowrap">
+          {t("Input")}{" "}
+          <span className="text-foreground font-mono font-semibold">
+            {formatPrice(
+              props.model,
+              "input",
+              tokenUnit,
+              showRechargePrice,
+              priceRate,
+              usdExchangeRate,
+            )}
+          </span>
+          /{tokenUnitLabel}
+        </span>
+        <span className="text-muted-foreground whitespace-nowrap">
+          {t("Output")}{" "}
+          <span className="text-foreground font-mono font-semibold">
+            {formatPrice(
+              props.model,
+              "output",
+              tokenUnit,
+              showRechargePrice,
+              priceRate,
+              usdExchangeRate,
+            )}
+          </span>
+          /{tokenUnitLabel}
+        </span>
+        {hasCachedPrice && (
+          <span className="text-muted-foreground/60 whitespace-nowrap">
+            {t("Cached")}{" "}
+            <span className="font-mono">
+              {formatPrice(
+                props.model,
+                "cache",
+                tokenUnit,
+                showRechargePrice,
+                priceRate,
+                usdExchangeRate,
+              )}
+            </span>
+          </span>
+        )}
+      </>
+    );
+  } else {
+    priceDetails = (
+      <span className="text-muted-foreground whitespace-nowrap">
+        <span className="text-foreground font-mono font-semibold">
+          {formatRequestPrice(
+            props.model,
+            showRechargePrice,
+            priceRate,
+            usdExchangeRate,
+            true,
+          )}
+        </span>{" "}
+        / {requestPriceUnitLabel}
+      </span>
+    );
+  }
+
   const bottomTags = tags.slice(0, 2);
   const hiddenCount = Math.max(tags.length - 2, 0);
   const description = i18n.resolvedLanguage?.toLowerCase().startsWith("zh")
     ? props.model.description
     : props.model.description_en || props.model.description;
+  const modelName = props.model.model_name || "";
+  const descriptionText = description || t("No description available.");
 
   const handleCopy = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -155,132 +298,23 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             )}
           </div>
           <div className="min-w-0">
-            <h3 className="text-foreground truncate font-mono text-[14px] leading-tight font-bold sm:text-[15px]">
-              {props.model.model_name}
-            </h3>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <h3
+                    tabIndex={0}
+                    className="text-foreground truncate font-mono text-[14px] leading-tight font-bold sm:text-[15px]"
+                  />
+                }
+              >
+                {modelName}
+              </TooltipTrigger>
+              <TooltipContent className="max-w-sm font-mono text-left text-[11px] break-all">
+                {modelName}
+              </TooltipContent>
+            </Tooltip>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs sm:gap-x-2.5">
-              {dynamicSummary ? (
-                dynamicSummary.isSpecialExpression ? (
-                  <span className="min-w-0">
-                    <span className="text-amber-700 dark:text-amber-300">
-                      {t("Special billing expression")}
-                    </span>
-                    <code className="text-muted-foreground/70 mt-0.5 line-clamp-1 block font-mono text-[11px] break-all">
-                      {dynamicSummary.rawExpression}
-                    </code>
-                  </span>
-                ) : dynamicSummary.primaryEntries.length > 0 ? (
-                  <>
-                    {dynamicSummary.primaryEntries.map((entry) => (
-                      <span
-                        key={entry.key}
-                        className="text-muted-foreground whitespace-nowrap"
-                      >
-                        {t(entry.shortLabel)}{" "}
-                        <span className="text-foreground font-mono font-semibold">
-                          {entry.formatted}
-                        </span>
-                        /{tokenUnitLabel}
-                      </span>
-                    ))}
-                  </>
-                ) : (
-                  <span className="text-muted-foreground text-xs">
-                    {t("Dynamic Pricing")}
-                  </span>
-                )
-              ) : hasSeedAudioPricing ? (
-                <span className="text-muted-foreground whitespace-nowrap">
-                  {t("Audio generation")} {" "}
-                  <span className="text-foreground font-mono font-semibold">
-                    {formatCurrencyFromUSD(
-                      (props.model.seedaudio_pricing?.audio_generation ?? 0) *
-                        (Number.isFinite(seedAudioGroupRatio) ? seedAudioGroupRatio : 1) *
-                        (showRechargePrice ? priceRate : 1) /
-                        Math.max(usdExchangeRate, 0.000001),
-                      { digitsLarge: 4, digitsSmall: 6, abbreviate: false },
-                    )}
-                  </span>
-                  /{t("minute")}
-                </span>
-              ) : hasDoubaoVideoPricing ? (
-                <span className="text-muted-foreground whitespace-nowrap">
-                  {t("Output price")}{" "}
-                  <span className="text-foreground font-mono font-semibold">
-                    {formatDoubaoOutputPrice(
-                      props.model,
-                      tokenUnit,
-                      Number.isFinite(doubaoBaseGroupRatio)
-                        ? doubaoBaseGroupRatio
-                        : 1,
-                      1,
-                      showRechargePrice,
-                      priceRate,
-                      usdExchangeRate,
-                    )}
-                  </span>
-                  /{tokenUnitLabel}
-                </span>
-              ) : isTokenBased ? (
-                <>
-                  <span className="text-muted-foreground whitespace-nowrap">
-                    {t("Input")}{" "}
-                    <span className="text-foreground font-mono font-semibold">
-                      {formatPrice(
-                        props.model,
-                        "input",
-                        tokenUnit,
-                        showRechargePrice,
-                        priceRate,
-                        usdExchangeRate,
-                      )}
-                    </span>
-                    /{tokenUnitLabel}
-                  </span>
-                  <span className="text-muted-foreground whitespace-nowrap">
-                    {t("Output")}{" "}
-                    <span className="text-foreground font-mono font-semibold">
-                      {formatPrice(
-                        props.model,
-                        "output",
-                        tokenUnit,
-                        showRechargePrice,
-                        priceRate,
-                        usdExchangeRate,
-                      )}
-                    </span>
-                    /{tokenUnitLabel}
-                  </span>
-                  {hasCachedPrice && (
-                    <span className="text-muted-foreground/60 whitespace-nowrap">
-                      {t("Cached")}{" "}
-                      <span className="font-mono">
-                        {formatPrice(
-                          props.model,
-                          "cache",
-                          tokenUnit,
-                          showRechargePrice,
-                          priceRate,
-                          usdExchangeRate,
-                        )}
-                      </span>
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span className="text-muted-foreground whitespace-nowrap">
-                  <span className="text-foreground font-mono font-semibold">
-                    {formatRequestPrice(
-                      props.model,
-                      showRechargePrice,
-                      priceRate,
-                      usdExchangeRate,
-                      true,
-                    )}
-                  </span>{" "}
-                  / {requestPriceUnitLabel}
-                </span>
-              )}
+              {priceDetails}
             </div>
           </div>
         </div>
@@ -306,13 +340,23 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       </div>
 
       {/* Description */}
-      <p className="text-muted-foreground mt-3 line-clamp-2 flex-1 whitespace-pre-line text-[13px] leading-relaxed sm:min-h-[2.45rem]">
-        {description ? (
-          <ModelDescription text={description} />
-        ) : (
-          t("No description available.")
-        )}
-      </p>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <p
+              tabIndex={0}
+              className="text-muted-foreground mt-3 line-clamp-2 flex-1 whitespace-pre-line text-[13px] leading-relaxed sm:min-h-[2.45rem]"
+            />
+          }
+        >
+          <ModelDescription text={descriptionText} />
+        </TooltipTrigger>
+        <TooltipContent className="max-w-sm text-left">
+          <p className="max-h-60 overflow-y-auto whitespace-pre-line break-words leading-relaxed">
+            <ModelDescription text={descriptionText} />
+          </p>
+        </TooltipContent>
+      </Tooltip>
 
       {/* Footer: left metadata and right performance summary share row alignment */}
       <div className="border-border/60 mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-t pt-3">
@@ -323,7 +367,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               title={group}
               className="border-border/70 bg-muted/45 text-muted-foreground inline-flex max-w-full items-center rounded-md border px-1.5 py-0.5 text-[11px] leading-4 font-medium whitespace-normal break-words"
             >
-              {lockedGroups.includes(group) && (
+              {lockedGroups.has(group) && (
                 <Lock className="mr-1 inline size-3" aria-hidden="true" />
               )}
               {group}
