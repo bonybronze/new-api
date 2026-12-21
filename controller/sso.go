@@ -52,13 +52,13 @@ func ssoFrontendPath(envKey, classicPath, defaultPath string) string {
 func ssoLoginPath() string   { return ssoFrontendPath("SSO_LOGIN_PATH", "/login", "/sign-in") }
 func ssoConsolePath() string { return ssoFrontendPath("SSO_CONSOLE_PATH", "/console", "/dashboard") }
 
-// ssoRedirectPath 只接受固定白名单内的站内路径与 /usage-logs/ 前缀；任何
-// 外部地址、未知路径或带路径穿越的地址都回落到配置的控制台路径，避免票据
-// 入口变成开放重定向。
+// ssoRedirectPath 只接受固定白名单内的站内路径（含 API 密钥页）与 /usage-logs/
+// 前缀；任何外部地址、未知路径或带路径穿越的地址都回落到配置的控制台路径，避免
+// 票据入口变成开放重定向。
 func ssoRedirectPath(requested string) string {
 	path := strings.TrimSpace(requested)
 	switch path {
-	case "/wallet", "/dashboard", "/console":
+	case "/wallet", "/dashboard", "/console", "/keys", "/console/token":
 		return path
 	}
 	if ssoUsageLogsPathAllowed(path) {
