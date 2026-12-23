@@ -135,6 +135,7 @@ func TestSeedance26FlashVideoPricing(t *testing.T) {
 		without    float64
 		with       float64
 	}{
+		{resolution: "480p", without: 31, with: 19},
 		{resolution: "720p", without: 28, with: 17},
 		{resolution: "1080p", without: 25, with: 15},
 	} {
@@ -144,7 +145,7 @@ func TestSeedance26FlashVideoPricing(t *testing.T) {
 				if hasVideo {
 					price = test.with
 				}
-				want := price / 28
+				want := price / 31
 				got, ok := GetVideoInputRatio(model, test.resolution, hasVideo)
 				if !ok {
 					t.Fatal("expected Seedance 2.6 Flash pricing configuration")
@@ -158,11 +159,11 @@ func TestSeedance26FlashVideoPricing(t *testing.T) {
 				if tier.Resolution != test.resolution {
 					continue
 				}
-				if math.Abs(tier.WithoutVideoRatio-test.without/28) > 1e-9 {
-					t.Fatalf("without-video output ratio = %v, want %v", tier.WithoutVideoRatio, test.without/28)
+				if math.Abs(tier.WithoutVideoRatio-test.without/31) > 1e-9 {
+					t.Fatalf("without-video output ratio = %v, want %v", tier.WithoutVideoRatio, test.without/31)
 				}
-				if math.Abs(tier.WithVideoRatio-test.with/28) > 1e-9 {
-					t.Fatalf("with-video output ratio = %v, want %v", tier.WithVideoRatio, test.with/28)
+				if math.Abs(tier.WithVideoRatio-test.with/31) > 1e-9 {
+					t.Fatalf("with-video output ratio = %v, want %v", tier.WithVideoRatio, test.with/31)
 				}
 				return
 			}

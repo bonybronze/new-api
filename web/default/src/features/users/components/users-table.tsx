@@ -29,6 +29,8 @@ import {
   DataTablePage,
   useDataTable,
 } from '@/components/data-table'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { formatQuota } from '@/lib/format'
@@ -57,26 +59,52 @@ export function UsersTable() {
   const { refreshTrigger } = useUsers()
   const isMobile = useMediaQuery('(max-width: 640px)')
   const [sorting, setSorting] = useState<SortingState>([])
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+  const globalFilter = search.filter ?? ''
+  const [draft, setDraft] = useState({
+    applied: globalFilter,
+    value: globalFilter,
+  })
+  const searchPlaceholder = t('Filter by username, name or email...')
+
+  // Synchronize the draft when navigating to another committed keyword.
+  if (draft.applied !== globalFilter) {
+    setDraft({ applied: globalFilter, value: globalFilter })
+  }
 
   const {
-    globalFilter,
-    onGlobalFilterChange,
     columnFilters,
     onColumnFiltersChange,
     pagination,
     onPaginationChange,
     ensurePageInRange,
   } = useTableUrlState({
-    search: route.useSearch(),
-    navigate: route.useNavigate(),
+    search,
+    navigate,
     pagination: { defaultPage: 1, defaultPageSize: isMobile ? 10 : 20 },
-    globalFilter: { enabled: true, key: 'filter' },
+    globalFilter: { enabled: false },
     columnFilters: [
       { columnId: 'status', searchKey: 'status', type: 'array' },
       { columnId: 'role', searchKey: 'role', type: 'array' },
       { columnId: 'group', searchKey: 'group', type: 'string' },
     ],
   })
+  const onGlobalFilterChange: OnChangeFn<string> = (updater) => {
+    const value = (
+      typeof updater === 'function' ? updater(globalFilter) : updater
+    ).trim()
+    setDraft({ applied: globalFilter, value })
+    void navigate({
+      search: (prev) => ({
+        ...prev,
+        filter: value || undefined,
+        page: undefined,
+      }),
+    })
+  }
+  const handleSearch = () => onGlobalFilterChange(draft.value)
+
   const statusFilter =
     (columnFilters.find((filter) => filter.id === 'status')?.value as
       | string[]
@@ -223,7 +251,36 @@ export function UsersTable() {
           skeletonKeyPrefix='users-skeleton'
           applyHeaderSize
           toolbarProps={{
-            searchPlaceholder: t('Filter by username, name or email...'),
+            customSearch: (
+              <div className='flex w-full min-w-0 items-center gap-2 sm:w-auto'>
+                <Input
+                  aria-label={searchPlaceholder}
+                  placeholder={searchPlaceholder}
+                  value={draft.value}
+                  onChange={(event) =>
+                    setDraft({
+                      applied: globalFilter,
+                      value: event.target.value,
+                    })
+                  }
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      !event.nativeEvent.isComposing &&
+                      event.keyCode !== 229
+                    ) {
+                      event.preventDefault()
+                      handleSearch()
+                    }
+                  }}
+                  className='min-w-0 sm:w-[200px] lg:w-[240px]'
+                />
+                <Button type='button' onClick={handleSearch}>
+                  {t('Search')}
+                </Button>
+              </div>
+            ),
+            hasAdditionalFilters: draft.value !== globalFilter,
             filters: [
               {
                 columnId: 'status',
@@ -239,13 +296,10 @@ export function UsersTable() {
               },
             ],
           }}
-          getRowClassName={(row, { isMobile }) =>
-            isDisabledUserRow(row.original)
-              ? isMobile
-                ? DISABLED_ROW_MOBILE
-                : DISABLED_ROW_DESKTOP
-              : undefined
-          }
+          getRowClassName={(row, { isMobile }) => {
+            if (!isDisabledUserRow(row.original)) return undefined
+            return isMobile ? DISABLED_ROW_MOBILE : DISABLED_ROW_DESKTOP
+          }}
           bulkActions={<DataTableBulkActions table={table} />}
         />
       </div>
