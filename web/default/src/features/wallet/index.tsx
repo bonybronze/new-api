@@ -1,3 +1,4 @@
+import { QRCodeSVG } from 'qrcode.react'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -17,16 +18,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { SectionPageLayout } from '@/components/layout'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { InvoicePanel } from '@/features/invoices/invoice-panel'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { getSelf } from '@/lib/api'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
+import { queryAntomOrder, queryWechatNativeOrders } from './api'
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
 import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
@@ -45,7 +52,6 @@ import {
   useWaffoPayment,
   useWaffoPancakePayment,
 } from './hooks'
-import { queryWechatNativeOrders } from './api'
 import {
   getDefaultPaymentType,
   getMinTopupAmount,
@@ -79,6 +85,9 @@ export function Wallet(props: WalletProps) {
   const [selectedCreemProduct, setSelectedCreemProduct] =
     useState<CreemProduct | null>(null)
   const [showSubscriptionPanel, setShowSubscriptionPanel] = useState(true)
+  const [antomReturnTradeNo, setAntomReturnTradeNo] = useState<string | null>(
+    null
+  )
 
   const { status } = useStatus()
   const { currency } = useSystemConfig()
@@ -132,17 +141,67 @@ export function Wallet(props: WalletProps) {
   }, [fetchUser])
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const tradeNo = params.get('antom_trade_no')
+    if (!tradeNo) return
+    setAntomReturnTradeNo(tradeNo)
+    params.delete('antom_trade_no')
+    const nextQuery = params.toString()
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`
+    )
+  }, [])
+
+  useEffect(() => {
+    if (!antomReturnTradeNo) return
+    let stopped = false
+    const check = async () => {
+      try {
+        const order = await queryAntomOrder(antomReturnTradeNo)
+        if (stopped) return
+        if (order.paid || order.status === 'success') {
+          setAntomReturnTradeNo(null)
+          toast.success(
+            t('Antom payment confirmed. Your balance has been updated.')
+          )
+          await fetchUser()
+        } else if (order.status === 'failed' || order.status === 'expired') {
+          setAntomReturnTradeNo(null)
+          toast.error(t('Antom payment was not completed.'))
+        }
+      } catch {
+        /* callback/query can be delayed; keep checking */
+      }
+    }
+    void check()
+    const timer = window.setInterval(() => void check(), 3000)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+    }
+  }, [antomReturnTradeNo, fetchUser, t])
+
+  useEffect(() => {
     if (!wechatNativeOrder) return
     const timer = window.setInterval(async () => {
       try {
         const result = await queryWechatNativeOrders()
         // Keep the dialog open for malformed or transient responses. An empty
         // valid order list means the backend has confirmed the order.
-        if (Array.isArray(result.orders) && !result.orders.some((order) => order.trade_no === wechatNativeOrder.trade_no)) {
+        if (
+          Array.isArray(result.orders) &&
+          !result.orders.some(
+            (order) => order.trade_no === wechatNativeOrder.trade_no
+          )
+        ) {
           clearWechatNativeOrder()
           await fetchUser()
         }
-      } catch { /* callback/query may be temporarily unavailable */ }
+      } catch {
+        /* callback/query may be temporarily unavailable */
+      }
     }, 3000)
     return () => window.clearInterval(timer)
   }, [wechatNativeOrder, clearWechatNativeOrder, fetchUser])
@@ -363,12 +422,31 @@ export function Wallet(props: WalletProps) {
         processing={processing || pancakeProcessing}
         discountRate={getDiscountRate()}
         usdExchangeRate={effectiveUsdExchangeRate}
+        antomUsdToCny={topupInfo?.antom_usd_to_cny ?? 6.7}
       />
 
-      <Dialog open={!!wechatNativeOrder} onOpenChange={(open) => !open && clearWechatNativeOrder()}>
+      <Dialog
+        open={!!wechatNativeOrder}
+        onOpenChange={(open) => !open && clearWechatNativeOrder()}
+      >
         <DialogContent className='sm:max-w-sm'>
-          <DialogHeader><DialogTitle>{t('Scan with WeChat to pay')}</DialogTitle></DialogHeader>
-          {wechatNativeOrder && <div className='flex flex-col items-center gap-3 py-3'><QRCodeSVG value={wechatNativeOrder.code_url} size={240} includeMargin /><p className='text-muted-foreground text-center text-sm'>{t('Keep this window open. Balance will refresh after payment confirmation.')}</p></div>}
+          <DialogHeader>
+            <DialogTitle>{t('Scan with WeChat to pay')}</DialogTitle>
+          </DialogHeader>
+          {wechatNativeOrder && (
+            <div className='flex flex-col items-center gap-3 py-3'>
+              <QRCodeSVG
+                value={wechatNativeOrder.code_url}
+                size={240}
+                includeMargin
+              />
+              <p className='text-muted-foreground text-center text-sm'>
+                {t(
+                  'Keep this window open. Balance will refresh after payment confirmation.'
+                )}
+              </p>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

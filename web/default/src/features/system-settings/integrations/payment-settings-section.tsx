@@ -163,6 +163,24 @@ const paymentSchema = z.object({
   WechatNativeNodeURL: z.string(),
   WechatNativeNodeToken: z.string(),
   WechatNativeNotifyURL: z.string(),
+  AntomEnabled: z.boolean(),
+  AntomNodeURL: z
+    .string()
+    .refine(isHttpOriginUrl, 'Enter an HTTPS/HTTP base URL without a path'),
+  AntomNodeToken: z.string(),
+  AntomNotifyURL: z.string().refine((value) => {
+    if (!value.trim()) return true
+    try {
+      const url = new URL(value.trim())
+      return (
+        (url.protocol === 'https:' || url.protocol === 'http:') &&
+        Boolean(url.hostname)
+      )
+    } catch {
+      return false
+    }
+  }, 'Enter a valid callback URL'),
+  AntomUSDToCNY: z.coerce.number().finite().positive(),
   WaffoEnabled: z.boolean(),
   WaffoApiKey: z.string(),
   WaffoPrivateKey: z.string(),
@@ -445,6 +463,11 @@ export function PaymentSettingsSection({
       WechatNativeNodeURL: values.WechatNativeNodeURL.trim(),
       WechatNativeNodeToken: values.WechatNativeNodeToken.trim(),
       WechatNativeNotifyURL: values.WechatNativeNotifyURL.trim(),
+      AntomEnabled: values.AntomEnabled,
+      AntomNodeURL: removeTrailingSlash(values.AntomNodeURL.trim()),
+      AntomNodeToken: values.AntomNodeToken.trim(),
+      AntomNotifyURL: values.AntomNotifyURL.trim(),
+      AntomUSDToCNY: values.AntomUSDToCNY,
       WaffoEnabled: values.WaffoEnabled,
       WaffoSandbox: values.WaffoSandbox,
       WaffoMerchantId: values.WaffoMerchantId.trim(),
@@ -494,6 +517,11 @@ export function PaymentSettingsSection({
       WechatNativeNodeURL: initialRef.current.WechatNativeNodeURL.trim(),
       WechatNativeNodeToken: initialRef.current.WechatNativeNodeToken.trim(),
       WechatNativeNotifyURL: initialRef.current.WechatNativeNotifyURL.trim(),
+      AntomEnabled: initialRef.current.AntomEnabled,
+      AntomNodeURL: removeTrailingSlash(initialRef.current.AntomNodeURL.trim()),
+      AntomNodeToken: initialRef.current.AntomNodeToken.trim(),
+      AntomNotifyURL: initialRef.current.AntomNotifyURL.trim(),
+      AntomUSDToCNY: initialRef.current.AntomUSDToCNY,
       WaffoEnabled: initialRef.current.WaffoEnabled,
       WaffoSandbox: initialRef.current.WaffoSandbox,
       WaffoMerchantId: initialRef.current.WaffoMerchantId.trim(),
@@ -641,10 +669,51 @@ export function PaymentSettingsSection({
       updates.push({ key: 'CreemProducts', value: sanitized.CreemProducts })
     }
 
-    if (sanitized.WechatNativeEnabled !== initial.WechatNativeEnabled) updates.push({ key: 'payment_setting.wechat_native_enabled', value: sanitized.WechatNativeEnabled })
-    if (sanitized.WechatNativeNodeURL !== initial.WechatNativeNodeURL) updates.push({ key: 'payment_setting.wechat_native_node_url', value: sanitized.WechatNativeNodeURL })
-    if (sanitized.WechatNativeNotifyURL !== initial.WechatNativeNotifyURL) updates.push({ key: 'payment_setting.wechat_native_notify_url', value: sanitized.WechatNativeNotifyURL })
-    if (sanitized.WechatNativeNodeToken) updates.push({ key: 'payment_setting.wechat_native_node_token', value: sanitized.WechatNativeNodeToken })
+    if (sanitized.WechatNativeEnabled !== initial.WechatNativeEnabled)
+      updates.push({
+        key: 'payment_setting.wechat_native_enabled',
+        value: sanitized.WechatNativeEnabled,
+      })
+    if (sanitized.WechatNativeNodeURL !== initial.WechatNativeNodeURL)
+      updates.push({
+        key: 'payment_setting.wechat_native_node_url',
+        value: sanitized.WechatNativeNodeURL,
+      })
+    if (sanitized.WechatNativeNotifyURL !== initial.WechatNativeNotifyURL)
+      updates.push({
+        key: 'payment_setting.wechat_native_notify_url',
+        value: sanitized.WechatNativeNotifyURL,
+      })
+    if (sanitized.WechatNativeNodeToken)
+      updates.push({
+        key: 'payment_setting.wechat_native_node_token',
+        value: sanitized.WechatNativeNodeToken,
+      })
+    if (sanitized.AntomEnabled !== initial.AntomEnabled)
+      updates.push({
+        key: 'payment_setting.antom_enabled',
+        value: sanitized.AntomEnabled,
+      })
+    if (sanitized.AntomNodeURL !== initial.AntomNodeURL)
+      updates.push({
+        key: 'payment_setting.antom_node_url',
+        value: sanitized.AntomNodeURL,
+      })
+    if (sanitized.AntomNotifyURL !== initial.AntomNotifyURL)
+      updates.push({
+        key: 'payment_setting.antom_notify_url',
+        value: sanitized.AntomNotifyURL,
+      })
+    if (sanitized.AntomUSDToCNY !== initial.AntomUSDToCNY)
+      updates.push({
+        key: 'payment_setting.antom_usd_to_cny',
+        value: sanitized.AntomUSDToCNY,
+      })
+    if (sanitized.AntomNodeToken)
+      updates.push({
+        key: 'payment_setting.antom_node_token',
+        value: sanitized.AntomNodeToken,
+      })
 
     if (sanitized.WaffoEnabled !== initial.WaffoEnabled) {
       updates.push({ key: 'WaffoEnabled', value: sanitized.WaffoEnabled })
@@ -894,10 +963,13 @@ export function PaymentSettingsSection({
           />
           <Tabs defaultValue='general' className='min-w-0'>
             <div className='overflow-x-auto pb-1'>
-              <TabsList className='grid min-w-[52rem] grid-cols-7'>
+              <TabsList className='grid min-w-[60rem] grid-cols-8'>
                 <TabsTrigger value='general'>{t('General')}</TabsTrigger>
                 <TabsTrigger value='epay'>Epay</TabsTrigger>
-                <TabsTrigger value='wechat-native'>{t('WeChat Native')}</TabsTrigger>
+                <TabsTrigger value='wechat-native'>
+                  {t('WeChat Native')}
+                </TabsTrigger>
+                <TabsTrigger value='antom'>{t('Antom')}</TabsTrigger>
                 <TabsTrigger value='stripe'>{t('Stripe')}</TabsTrigger>
                 <TabsTrigger value='creem'>Creem</TabsTrigger>
                 <TabsTrigger value='waffo-pancake'>Waffo Pancake</TabsTrigger>
@@ -1259,24 +1331,224 @@ export function PaymentSettingsSection({
               </div>
             </TabsContent>
 
-            <TabsContent value='wechat-native' className={paymentTabContentClassName}>
+            <TabsContent
+              value='wechat-native'
+              className={paymentTabContentClassName}
+            >
               <div className='space-y-4'>
-                <h3 className='text-lg font-medium'>{t('WeChat Native Gateway')}</h3>
-                <FormField control={form.control} name='WechatNativeEnabled' render={({ field }) => (
-                  <FormItem className='flex items-center justify-between rounded-md border p-4'>
-                    <div><FormLabel>{t('Enable WeChat Native payment')}</FormLabel><FormDescription>{t('PC QR-code payment handled by the configured payment node')}</FormDescription></div>
-                    <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name='WechatNativeNodeURL' render={({ field }) => (
-                  <FormItem><FormLabel>{t('Payment node URL')}</FormLabel><FormControl><Input placeholder='https://www.aimh8.com' {...field} /></FormControl><FormDescription>{t('The nodeserve base URL, without a path')}</FormDescription><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name='WechatNativeNotifyURL' render={({ field }) => (
-                  <FormItem><FormLabel>{t('New-api payment callback URL')}</FormLabel><FormControl><Input placeholder='https://your-new-api-host/api/wechat-native/notify' {...field} /></FormControl><FormDescription>{t('Must be reachable by the payment node')}</FormDescription><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name='WechatNativeNodeToken' render={({ field }) => (
-                  <FormItem><FormLabel>{t('Payment node shared token')}</FormLabel><FormControl><Input type='password' autoComplete='new-password' placeholder={t('Enter new token to update')} {...field} /></FormControl><FormDescription>{t('Must match the internal token configured on the payment node')}</FormDescription><FormMessage /></FormItem>
-                )} />
+                <h3 className='text-lg font-medium'>
+                  {t('WeChat Native Gateway')}
+                </h3>
+                <FormField
+                  control={form.control}
+                  name='WechatNativeEnabled'
+                  render={({ field }) => (
+                    <FormItem className='flex items-center justify-between rounded-md border p-4'>
+                      <div>
+                        <FormLabel>
+                          {t('Enable WeChat Native payment')}
+                        </FormLabel>
+                        <FormDescription>
+                          {t(
+                            'PC QR-code payment handled by the configured payment node'
+                          )}
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='WechatNativeNodeURL'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Payment node URL')}</FormLabel>
+                      <FormControl>
+                        <Input placeholder='https://www.aimh8.com' {...field} />
+                      </FormControl>
+                      <FormDescription>
+                        {t('The nodeserve base URL, without a path')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='WechatNativeNotifyURL'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('New-api payment callback URL')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='https://your-new-api-host/api/wechat-native/notify'
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t('Must be reachable by the payment node')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='WechatNativeNodeToken'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Payment node shared token')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type='password'
+                          autoComplete='new-password'
+                          placeholder={t('Enter new token to update')}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Must match the internal token configured on the payment node'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </TabsContent>
+
+            <TabsContent value='antom' className={paymentTabContentClassName}>
+              <div className='space-y-4'>
+                <div>
+                  <h3 className='text-lg font-medium'>
+                    {t('Antom Hosted Checkout')}
+                  </h3>
+                  <p className='text-muted-foreground text-sm'>
+                    {t(
+                      'USD checkout for international wallet top-ups. Antom credentials are configured on the payment node.'
+                    )}
+                  </p>
+                </div>
+                <FormField
+                  control={form.control}
+                  name='AntomEnabled'
+                  render={({ field }) => (
+                    <FormItem className='flex items-center justify-between rounded-md border p-4'>
+                      <div>
+                        <FormLabel>{t('Enable Antom top-up')}</FormLabel>
+                        <FormDescription>
+                          {t('Users are redirected to Antom hosted checkout')}
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='AntomNodeURL'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Payment node URL')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='https://www.example.com'
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t('The nodeserve base URL, without a path')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='AntomNotifyURL'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('New-api payment callback URL')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='https://api.example.com/api/antom/notify'
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Payment node posts verified Antom status to this address'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='AntomNodeToken'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Payment node shared token')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type='password'
+                          autoComplete='new-password'
+                          placeholder={t('Enter new token to update')}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Must match the independent Antom internal token configured on the payment node'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='AntomUSDToCNY'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t('Antom USD to CNY payment rate')}
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          type='number'
+                          min='0.01'
+                          step='0.01'
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'CNY per USD used for actual Antom charges. This is separate from the frontend display-only exchange rate.'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className='bg-muted/40 rounded-md border p-3 text-sm'>
+                  {t(
+                    'Example: a CNY 100 payable amount is charged at approximately USD 14.93 when this rate is 6.7. The order keeps its rate snapshot.'
+                  )}
+                </div>
               </div>
             </TabsContent>
 

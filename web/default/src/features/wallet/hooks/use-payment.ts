@@ -27,6 +27,7 @@ import {
   requestPayment,
   requestWechatNativePayment,
   requestStripePayment,
+  requestAntomPayment,
   isApiSuccess,
 } from '../api'
 import {
@@ -43,7 +44,10 @@ export function usePayment() {
   const [amount, setAmount] = useState<number>(0)
   const [calculating, setCalculating] = useState(false)
   const [processing, setProcessing] = useState(false)
-  const [wechatNativeOrder, setWechatNativeOrder] = useState<{ trade_no: string; code_url: string } | null>(null)
+  const [wechatNativeOrder, setWechatNativeOrder] = useState<{
+    trade_no: string
+    code_url: string
+  } | null>(null)
 
   // Calculate payment amount
   const calculatePaymentAmount = useCallback(
@@ -92,12 +96,14 @@ export function usePayment() {
               amount,
               payment_method: 'stripe',
             })
-          : paymentType === 'wechat_native'
-            ? await requestWechatNativePayment({ amount })
-            : await requestPayment({
-              amount,
-              payment_method: paymentType,
-            })
+          : paymentType === 'antom'
+            ? await requestAntomPayment({ amount })
+            : paymentType === 'wechat_native'
+              ? await requestWechatNativePayment({ amount })
+              : await requestPayment({
+                  amount,
+                  payment_method: paymentType,
+                })
 
         if (!isApiSuccess(response)) {
           toast.error(response.message || i18next.t('Payment request failed'))
@@ -105,8 +111,26 @@ export function usePayment() {
         }
 
         // Handle Stripe payment
-        if (isStripe && response.data?.pay_link) {
-          window.open(response.data.pay_link as string, '_blank')
+        if (paymentType === 'antom') {
+          const antomData = response.data as Record<string, unknown> | undefined
+          const checkoutURL =
+            typeof antomData?.checkout_url === 'string'
+              ? antomData.checkout_url
+              : ''
+          if (checkoutURL) {
+            window.location.assign(checkoutURL)
+            return true
+          }
+          toast.error(
+            response.message ||
+              i18next.t('Unable to create Antom checkout session')
+          )
+          return false
+        }
+
+        const stripeData = response.data as { pay_link?: string } | undefined
+        if (isStripe && stripeData?.pay_link) {
+          window.open(stripeData.pay_link, '_blank')
           toast.success(i18next.t('Redirecting to payment page...'))
           return true
         }
@@ -114,8 +138,15 @@ export function usePayment() {
         // Handle non-Stripe payment
         if (!isStripe && response.data) {
           const nativeData = response.data as Record<string, unknown>
-          if (paymentType === 'wechat_native' && nativeData.code_url && nativeData.trade_no) {
-            setWechatNativeOrder({ trade_no: String(nativeData.trade_no), code_url: String(nativeData.code_url) })
+          if (
+            paymentType === 'wechat_native' &&
+            nativeData.code_url &&
+            nativeData.trade_no
+          ) {
+            setWechatNativeOrder({
+              trade_no: String(nativeData.trade_no),
+              code_url: String(nativeData.code_url),
+            })
             toast.success(i18next.t('Scan the QR code to pay'))
             return true
           }

@@ -16,6 +16,11 @@ type TopUp struct {
 	UserId          int     `json:"user_id" gorm:"index"`
 	Amount          int64   `json:"amount"`
 	Money           float64 `json:"money"`
+	// PaymentAmountMinor and PaymentCurrency retain the actual gateway charge
+	// separately from Money, which remains the site's local-currency payable.
+	PaymentAmountMinor int64   `json:"payment_amount_minor" gorm:"default:0"`
+	PaymentCurrency    string  `json:"payment_currency" gorm:"type:varchar(10);default:''"`
+	PaymentExchangeRate float64 `json:"payment_exchange_rate" gorm:"default:0"`
 	TradeNo         string  `json:"trade_no" gorm:"unique;type:varchar(255);index"`
 	PaymentMethod   string  `json:"payment_method" gorm:"type:varchar(50)"`
 	PaymentProvider string  `json:"payment_provider" gorm:"type:varchar(50);default:''"`
@@ -31,6 +36,7 @@ const (
 	PaymentMethodWaffoPancake = "waffo_pancake"
 	PaymentMethodBalance      = "balance"
 	PaymentMethodWechatNative = "wechat_native"
+	PaymentMethodAntom        = "antom"
 )
 
 const (
@@ -41,6 +47,7 @@ const (
 	PaymentProviderWaffoPancake = "waffo_pancake"
 	PaymentProviderBalance      = "balance"
 	PaymentProviderWechatNative = "wechat_native"
+	PaymentProviderAntom        = "antom"
 )
 
 var (
@@ -427,6 +434,66 @@ func CompleteWechatNativeTopUp(tradeNo string, callerIp string) error {
 	if err == nil { RecordTopupLog(userId, fmt.Sprintf("微信Native充值成功，充值额度：%s，支付金额：%f", logger.FormatQuota(quotaToAdd), payMoney), callerIp, paymentMethod, PaymentProviderWechatNative) }
 	return err
 }
+
+// CompleteAntomTopUp finalizes a verified Antom USD payment exactly once.
+// The user's credit is derived from the locally stored TopUp.Amount; the USD
+// payment notification is only used to verify the already-created order.
+func CompleteAntomTopUp(tradeNo string, callerIp string) error {
+	if tradeNo == "" {
+		return ErrTopUpNotFound
+	}
+	var userID int
+	var quotaToAdd int
+	var paymentAmountMinor int64
+	var paymentMethod string
+	alreadyCompleted := false
+	refCol := "`trade_no`"
+	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		refCol = `"trade_no"`
+	}
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var topUp TopUp
+		if err := tx.Set("gorm:query_option", "FOR UPDATE").Where(refCol+" = ?", tradeNo).First(&topUp).Error; err != nil {
+			return ErrTopUpNotFound
+		}
+		if topUp.PaymentProvider != PaymentProviderAntom {
+			return ErrPaymentMethodMismatch
+		}
+		if topUp.Status == common.TopUpStatusSuccess {
+			alreadyCompleted = true
+			return nil
+		}
+		if topUp.Status != common.TopUpStatusPending {
+			return ErrTopUpStatusInvalid
+		}
+		if topUp.PaymentCurrency != "USD" || topUp.PaymentAmountMinor <= 0 {
+			return errors.New("invalid Antom payment snapshot")
+		}
+		quotaToAdd = int(decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)).IntPart())
+		if quotaToAdd <= 0 {
+			return errors.New("invalid topup amount")
+		}
+		topUp.Status = common.TopUpStatusSuccess
+		topUp.CompleteTime = common.GetTimestamp()
+		if err := tx.Save(&topUp).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&User{}).Where("id = ?", topUp.UserId).Update("quota", gorm.Expr("quota + ?", quotaToAdd)).Error; err != nil {
+			return err
+		}
+		userID = topUp.UserId
+		paymentAmountMinor = topUp.PaymentAmountMinor
+		paymentMethod = topUp.PaymentMethod
+		return nil
+	})
+	if err != nil || alreadyCompleted {
+		return err
+	}
+	paidUSD := decimal.NewFromInt(paymentAmountMinor).Div(decimal.NewFromInt(100)).StringFixed(2)
+	RecordTopupLog(userID, fmt.Sprintf("Antom top-up completed, credited quota: %s, paid: $%s", logger.FormatQuota(quotaToAdd), paidUSD), callerIp, paymentMethod, PaymentProviderAntom)
+	return nil
+}
+
 func RechargeCreem(referenceId string, customerEmail string, customerName string, callerIp string) (err error) {
 	if referenceId == "" {
 		return errors.New("未提供支付单号")

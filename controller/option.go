@@ -84,6 +84,7 @@ func GetOptions(c *gin.Context) {
 	for k, v := range common.OptionMap {
 		value := common.Interface2String(v)
 		isSensitiveKey := strings.HasSuffix(k, "Token") ||
+			strings.HasSuffix(k, "_token") ||
 			strings.HasSuffix(k, "Secret") ||
 			strings.HasSuffix(k, "Key") ||
 			strings.HasSuffix(k, "secret") ||
@@ -145,6 +146,12 @@ func UpdateOption(c *gin.Context) {
 		rate, err := strconv.ParseFloat(option.Value.(string), 64)
 		if err != nil || rate <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
 			common.ApiErrorMsg(c, "Exchange rate must be a finite number greater than 0")
+			return
+		}
+	case "payment_setting.antom_usd_to_cny":
+		rate, err := strconv.ParseFloat(option.Value.(string), 64)
+		if err != nil || rate <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
+			common.ApiErrorMsg(c, "Antom USD/CNY payment rate must be a finite number greater than 0")
 			return
 		}
 	case model.SmartGroupsOption:

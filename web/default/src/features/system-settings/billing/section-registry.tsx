@@ -184,6 +184,11 @@ const BILLING_SECTIONS = [
           WechatNativeNodeToken: '',
           WechatNativeNotifyURL:
             settings['payment_setting.wechat_native_notify_url'] ?? '',
+          AntomEnabled: settings['payment_setting.antom_enabled'] ?? false,
+          AntomNodeURL: settings['payment_setting.antom_node_url'] ?? '',
+          AntomNodeToken: '',
+          AntomNotifyURL: settings['payment_setting.antom_notify_url'] ?? '',
+          AntomUSDToCNY: settings['payment_setting.antom_usd_to_cny'] ?? 6.7,
         }}
         waffoDefaultValues={{
           WaffoEnabled: settings.WaffoEnabled ?? false,

@@ -39,6 +39,12 @@ export type PaymentResponse = ApiResponse<Record<string, unknown>> & {
   url?: string
 }
 export type StripePaymentResponse = ApiResponse<{ pay_link: string }>
+export type AntomPaymentResponse = ApiResponse<{
+  trade_no: string
+  checkout_url: string
+  amount_minor: number
+  currency: string
+}>
 export type AffiliateCodeResponse = ApiResponse<string>
 export type AffiliateTransferResponse = ApiResponse
 export type CreemPaymentResponse = ApiResponse<{ checkout_url: string }>
@@ -125,6 +131,8 @@ export interface TopupInfo {
   /** Whether Stripe topup is enabled */
   enable_stripe_topup: boolean
   enable_wechat_native_topup?: boolean
+  enable_antom_topup?: boolean
+  antom_usd_to_cny?: number
   /** Available payment methods */
   pay_methods: PaymentMethod[]
   /** Minimum topup amount for online topup */

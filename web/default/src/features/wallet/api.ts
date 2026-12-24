@@ -29,6 +29,7 @@ import type {
   AmountResponse,
   PaymentResponse,
   StripePaymentResponse,
+  AntomPaymentResponse,
   AffiliateCodeResponse,
   AffiliateTransferResponse,
   BillingHistoryResponse,
@@ -109,12 +110,18 @@ export async function requestPayment(
   }
 }
 
-export async function requestWechatNativePayment(request: AmountRequest): Promise<PaymentResponse> {
-  const res = await api.post('/api/user/wechat-native/pay', request, { skipBusinessError: true } as Record<string, unknown>)
+export async function requestWechatNativePayment(
+  request: AmountRequest
+): Promise<PaymentResponse> {
+  const res = await api.post('/api/user/wechat-native/pay', request, {
+    skipBusinessError: true,
+  } as Record<string, unknown>)
   return res.data
 }
 
-export async function queryWechatNativeOrders(): Promise<{ orders: Array<{ trade_no: string; status: string }> }> {
+export async function queryWechatNativeOrders(): Promise<{
+  orders: Array<{ trade_no: string; status: string }>
+}> {
   const res = await api.get('/api/user/wechat-native/orders')
   // The API uses the standard { success, data } envelope. Normalize it here
   // so callers do not accidentally treat the missing top-level `orders` as a
@@ -125,6 +132,31 @@ export async function queryWechatNativeOrders(): Promise<{ orders: Array<{ trade
   }
   const normalized = payload?.data ?? payload
   return { orders: Array.isArray(normalized?.orders) ? normalized.orders : [] }
+}
+
+export async function requestAntomPayment(
+  request: AmountRequest
+): Promise<AntomPaymentResponse> {
+  const res = await api.post('/api/user/antom/pay', request, {
+    skipBusinessError: true,
+  } as Record<string, unknown>)
+  return res.data
+}
+
+export async function queryAntomOrder(
+  tradeNo: string
+): Promise<{ trade_no: string; status: string; paid: boolean }> {
+  const res = await api.get('/api/user/antom/orders', {
+    params: { trade_no: tradeNo },
+  })
+  const payload = res.data as {
+    data?: { trade_no?: string; status?: string; paid?: boolean }
+  }
+  return {
+    trade_no: String(payload?.data?.trade_no || ''),
+    status: String(payload?.data?.status || 'pending'),
+    paid: payload?.data?.paid === true,
+  }
 }
 
 /**

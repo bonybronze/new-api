@@ -15,6 +15,11 @@ type PaymentSetting struct {
 	WechatNativeNodeURL   string `json:"wechat_native_node_url"`
 	WechatNativeNodeToken string `json:"wechat_native_node_token"`
 	WechatNativeNotifyURL  string `json:"wechat_native_notify_url"`
+	AntomEnabled          bool    `json:"antom_enabled"`
+	AntomNodeURL          string  `json:"antom_node_url"`
+	AntomNodeToken        string  `json:"antom_node_token"`
+	AntomNotifyURL        string  `json:"antom_notify_url"`
+	AntomUSDToCNY         float64 `json:"antom_usd_to_cny"`
 }
 
 const CurrentComplianceTermsVersion = "v1"
@@ -23,6 +28,7 @@ const CurrentComplianceTermsVersion = "v1"
 var paymentSetting = PaymentSetting{
 	AmountOptions:  []int{10, 20, 50, 100, 200, 500},
 	AmountDiscount: map[int]float64{},
+	AntomUSDToCNY:  6.7,
 }
 
 func init() {

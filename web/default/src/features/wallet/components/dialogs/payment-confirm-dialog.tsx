@@ -47,6 +47,7 @@ interface PaymentConfirmDialogProps {
   processing: boolean
   discountRate?: number
   usdExchangeRate?: number
+  antomUsdToCny?: number
 }
 
 export function PaymentConfirmDialog({
@@ -60,11 +61,22 @@ export function PaymentConfirmDialog({
   processing,
   discountRate = DEFAULT_DISCOUNT_RATE,
   usdExchangeRate = 1,
+  antomUsdToCny = 6.7,
 }: PaymentConfirmDialogProps) {
   const { t } = useTranslation()
   const hasDiscount = discountRate > 0 && discountRate < 1 && paymentAmount > 0
   const originalAmount = hasDiscount ? paymentAmount / discountRate : 0
   const discountAmount = hasDiscount ? originalAmount - paymentAmount : 0
+  const isAntom = paymentMethod?.type === 'antom'
+  const shownPaymentAmount = isAntom
+    ? paymentAmount / antomUsdToCny
+    : paymentAmount
+  const shownOriginalAmount = isAntom
+    ? originalAmount / antomUsdToCny
+    : originalAmount
+  const shownDiscountAmount = isAntom
+    ? discountAmount / antomUsdToCny
+    : discountAmount
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -94,18 +106,22 @@ export function PaymentConfirmDialog({
 
           <div className='flex items-center justify-between'>
             <span className='text-muted-foreground text-sm'>
-              {t('You Pay')}
+              {isAntom ? t('You Pay (USD)') : t('You Pay')}
             </span>
             {calculating ? (
               <Skeleton className='h-6 w-24' />
             ) : (
               <div className='flex items-baseline gap-2'>
                 <span className='text-2xl font-semibold'>
-                  {formatCurrency(paymentAmount)}
+                  {isAntom
+                    ? `$${formatCurrency(shownPaymentAmount)} USD`
+                    : formatCurrency(paymentAmount)}
                 </span>
                 {hasDiscount && (
                   <span className='text-muted-foreground text-sm line-through'>
-                    {formatCurrency(originalAmount)}
+                    {isAntom
+                      ? `$${formatCurrency(shownOriginalAmount)} USD`
+                      : formatCurrency(originalAmount)}
                   </span>
                 )}
               </div>
@@ -117,7 +133,9 @@ export function PaymentConfirmDialog({
               <div className='flex items-center justify-between text-sm'>
                 <span className='text-muted-foreground'>{t('You save')}</span>
                 <span className='font-semibold text-green-600'>
-                  {formatCurrency(discountAmount)}
+                  {isAntom
+                    ? `$${formatCurrency(shownDiscountAmount)} USD`
+                    : formatCurrency(discountAmount)}
                 </span>
               </div>
             </div>

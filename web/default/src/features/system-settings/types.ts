@@ -312,6 +312,11 @@ export type BillingSettings = {
   'payment_setting.wechat_native_node_url': string
   'payment_setting.wechat_native_node_token': string
   'payment_setting.wechat_native_notify_url': string
+  'payment_setting.antom_enabled': boolean
+  'payment_setting.antom_node_url': string
+  'payment_setting.antom_node_token': string
+  'payment_setting.antom_notify_url': string
+  'payment_setting.antom_usd_to_cny': number
   StripeApiSecret: string
   StripeWebhookSecret: string
   StripePriceId: string
