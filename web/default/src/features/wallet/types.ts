@@ -98,6 +98,14 @@ export interface CreemPaymentRequest {
 export interface PaymentMethod {
   /** Display name of payment method */
   name: string
+  /** Chinese display name configured by the administrator */
+  name_zh?: string
+  /** English display name configured by the administrator */
+  name_en?: string
+  /** Chinese description configured by the administrator */
+  description_zh?: string
+  /** English description configured by the administrator */
+  description_en?: string
   /** Payment method type identifier */
   type: string
   /** Legacy optional color for UI display */
@@ -256,7 +264,7 @@ export interface UserWalletData {
 /**
  * Topup record status
  */
-export type TopupStatus = 'success' | 'pending' | 'expired'
+export type TopupStatus = 'success' | 'pending' | 'expired' | 'failed'
 
 /**
  * Topup billing record
@@ -280,6 +288,11 @@ export interface TopupRecord {
   complete_time?: number
   /** Payment status */
   status: TopupStatus
+  /** Soft-delete timestamp (root-only records) */
+  deleted_at?: string | null
+  /** Root administrator who hid the order */
+  deleted_by?: number
+  is_deleted?: boolean
   type?: 'topup'
 }
 
@@ -302,6 +315,34 @@ export type BillingHistoryRecord = TopupRecord | AdminQuotaAdjustmentRecord
 export interface BillingHistoryResponse {
   items: BillingHistoryRecord[]
   total: number
+}
+
+export type BillingHistoryStatusFilter =
+  | ''
+  | 'all'
+  | 'pending'
+  | 'success'
+  | 'expired'
+  | 'failed'
+  | 'deleted'
+
+export interface TopUpDailyMethodStat {
+  order_count: number
+  credited_amount: number
+  paid_amount: number
+}
+
+export interface TopUpDailyStat {
+  date: string
+  order_count: number
+  credited_amount: number
+  paid_amount: number
+  payment_methods: Record<string, TopUpDailyMethodStat>
+}
+
+export interface TopUpDailyStatsResponse {
+  days: number
+  items: TopUpDailyStat[]
 }
 
 /**

@@ -184,11 +184,33 @@ const BILLING_SECTIONS = [
           WechatNativeNodeToken: '',
           WechatNativeNotifyURL:
             settings['payment_setting.wechat_native_notify_url'] ?? '',
+          WechatNativeNameZh:
+            settings['payment_setting.wechat_native_name_zh'] ?? '微信扫码支付',
+          WechatNativeNameEn:
+            settings['payment_setting.wechat_native_name_en'] ??
+            'WeChat QR Payment',
+          WechatNativeDescriptionZh:
+            settings['payment_setting.wechat_native_description_zh'] ??
+            '使用微信扫描二维码完成充值',
+          WechatNativeDescriptionEn:
+            settings['payment_setting.wechat_native_description_en'] ??
+            'Scan the QR code with WeChat to top up',
           AntomEnabled: settings['payment_setting.antom_enabled'] ?? false,
           AntomNodeURL: settings['payment_setting.antom_node_url'] ?? '',
           AntomNodeToken: '',
           AntomNotifyURL: settings['payment_setting.antom_notify_url'] ?? '',
           AntomUSDToCNY: settings['payment_setting.antom_usd_to_cny'] ?? 6.7,
+          AntomNameZh:
+            settings['payment_setting.antom_name_zh'] ?? 'Antom 国际支付',
+          AntomNameEn:
+            settings['payment_setting.antom_name_en'] ??
+            'Antom International Payment',
+          AntomDescriptionZh:
+            settings['payment_setting.antom_description_zh'] ??
+            '使用 Antom 国际支付完成充值',
+          AntomDescriptionEn:
+            settings['payment_setting.antom_description_en'] ??
+            'Top up securely with Antom international payment',
         }}
         waffoDefaultValues={{
           WaffoEnabled: settings.WaffoEnabled ?? false,

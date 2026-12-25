@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
@@ -12,21 +13,24 @@ import (
 )
 
 type TopUp struct {
-	Id              int     `json:"id"`
-	UserId          int     `json:"user_id" gorm:"index"`
-	Amount          int64   `json:"amount"`
-	Money           float64 `json:"money"`
+	Id     int     `json:"id"`
+	UserId int     `json:"user_id" gorm:"index"`
+	Amount int64   `json:"amount"`
+	Money  float64 `json:"money"`
 	// PaymentAmountMinor and PaymentCurrency retain the actual gateway charge
 	// separately from Money, which remains the site's local-currency payable.
-	PaymentAmountMinor int64   `json:"payment_amount_minor" gorm:"default:0"`
-	PaymentCurrency    string  `json:"payment_currency" gorm:"type:varchar(10);default:''"`
-	PaymentExchangeRate float64 `json:"payment_exchange_rate" gorm:"default:0"`
-	TradeNo         string  `json:"trade_no" gorm:"unique;type:varchar(255);index"`
-	PaymentMethod   string  `json:"payment_method" gorm:"type:varchar(50)"`
-	PaymentProvider string  `json:"payment_provider" gorm:"type:varchar(50);default:''"`
-	CreateTime      int64   `json:"create_time"`
-	CompleteTime    int64   `json:"complete_time"`
-	Status          string  `json:"status"`
+	PaymentAmountMinor  int64          `json:"payment_amount_minor" gorm:"default:0"`
+	PaymentCurrency     string         `json:"payment_currency" gorm:"type:varchar(10);default:''"`
+	PaymentExchangeRate float64        `json:"payment_exchange_rate" gorm:"default:0"`
+	TradeNo             string         `json:"trade_no" gorm:"unique;type:varchar(255);index"`
+	PaymentMethod       string         `json:"payment_method" gorm:"type:varchar(50)"`
+	PaymentProvider     string         `json:"payment_provider" gorm:"type:varchar(50);default:''"`
+	CreateTime          int64          `json:"create_time"`
+	CompleteTime        int64          `json:"complete_time"`
+	Status              string         `json:"status"`
+	DeletedBy           int            `json:"deleted_by" gorm:"default:0"`
+	DeletedAt           gorm.DeletedAt `json:"deleted_at" gorm:"index"`
+	IsDeleted           bool           `json:"is_deleted" gorm:"-"`
 }
 
 const (
@@ -205,6 +209,10 @@ func GetUserTopUps(userId int, pageInfo *common.PageInfo) (topups []*TopUp, tota
 	}
 
 	// Commit transaction
+	for _, topUp := range topups {
+		topUp.IsDeleted = topUp.DeletedAt.Valid
+	}
+
 	if err = tx.Commit().Error; err != nil {
 		return nil, 0, err
 	}
@@ -220,6 +228,13 @@ func GetAllUserTopUps(userId int) ([]*TopUp, error) {
 
 // GetAllTopUps 获取全平台的充值记录（管理员使用，不限制时间窗口）
 func GetAllTopUps(pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
+	return GetFilteredTopUps(pageInfo, "", "")
+}
+
+// GetFilteredTopUps returns active root-visible top-ups, optionally filtered by
+// status and payment method. A status of "deleted" returns soft-deleted rows;
+// "all" includes both active and deleted rows.
+func GetFilteredTopUps(pageInfo *common.PageInfo, status string, paymentMethod string) (topups []*TopUp, total int64, err error) {
 	tx := DB.Begin()
 	if tx.Error != nil {
 		return nil, 0, tx.Error
@@ -230,14 +245,32 @@ func GetAllTopUps(pageInfo *common.PageInfo) (topups []*TopUp, total int64, err 
 		}
 	}()
 
-	if err = tx.Model(&TopUp{}).Count(&total).Error; err != nil {
+	if status == "deleted" || status == "all" {
+		tx = tx.Unscoped()
+	}
+	query := tx.Model(&TopUp{})
+	if status == "deleted" {
+		query = query.Where("deleted_at IS NOT NULL")
+	} else if status != "" && status != "all" {
+		query = query.Where("status = ?", status)
+	}
+	if paymentMethod != "" {
+		query = query.Where("payment_method = ?", paymentMethod)
+	}
+	if status != "deleted" && status != "all" {
+		query = query.Where("deleted_at IS NULL")
+	}
+	if err = query.Count(&total).Error; err != nil {
 		tx.Rollback()
 		return nil, 0, err
 	}
 
-	if err = tx.Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error; err != nil {
+	if err = query.Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error; err != nil {
 		tx.Rollback()
 		return nil, 0, err
+	}
+	for _, topUp := range topups {
+		topUp.IsDeleted = topUp.DeletedAt.Valid
 	}
 
 	if err = tx.Commit().Error; err != nil {
@@ -284,6 +317,9 @@ func SearchUserTopUps(userId int, keyword string, pageInfo *common.PageInfo) (to
 		common.SysError("failed to search topups: " + err.Error())
 		return nil, 0, errors.New("搜索充值记录失败")
 	}
+	for _, topUp := range topups {
+		topUp.IsDeleted = topUp.DeletedAt.Valid
+	}
 
 	if err = tx.Commit().Error; err != nil {
 		return nil, 0, err
@@ -293,6 +329,12 @@ func SearchUserTopUps(userId int, keyword string, pageInfo *common.PageInfo) (to
 
 // SearchAllTopUps 按订单号搜索全平台充值记录（管理员使用，不限制时间窗口）
 func SearchAllTopUps(keyword string, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
+	return SearchFilteredTopUps(keyword, pageInfo, "", "")
+}
+
+// SearchFilteredTopUps is the root-only search variant with status and payment
+// method filters.
+func SearchFilteredTopUps(keyword string, pageInfo *common.PageInfo, status string, paymentMethod string) (topups []*TopUp, total int64, err error) {
 	tx := DB.Begin()
 	if tx.Error != nil {
 		return nil, 0, tx.Error
@@ -303,7 +345,21 @@ func SearchAllTopUps(keyword string, pageInfo *common.PageInfo) (topups []*TopUp
 		}
 	}()
 
+	if status == "deleted" || status == "all" {
+		tx = tx.Unscoped()
+	}
 	query := tx.Model(&TopUp{})
+	if status == "deleted" {
+		query = query.Where("deleted_at IS NOT NULL")
+	} else if status != "" && status != "all" {
+		query = query.Where("status = ?", status)
+	}
+	if paymentMethod != "" {
+		query = query.Where("payment_method = ?", paymentMethod)
+	}
+	if status != "deleted" && status != "all" {
+		query = query.Where("deleted_at IS NULL")
+	}
 	if keyword != "" {
 		pattern, perr := sanitizeLikePattern(keyword)
 		if perr != nil {
@@ -324,11 +380,98 @@ func SearchAllTopUps(keyword string, pageInfo *common.PageInfo) (topups []*TopUp
 		common.SysError("failed to search topups: " + err.Error())
 		return nil, 0, errors.New("搜索充值记录失败")
 	}
+	for _, topUp := range topups {
+		topUp.IsDeleted = topUp.DeletedAt.Valid
+	}
 
 	if err = tx.Commit().Error; err != nil {
 		return nil, 0, err
 	}
 	return topups, total, nil
+}
+
+type TopUpDailyStat struct {
+	Date           string                     `json:"date"`
+	OrderCount     int64                      `json:"order_count"`
+	CreditedAmount int64                      `json:"credited_amount"`
+	PaidAmount     float64                    `json:"paid_amount"`
+	PaymentMethods map[string]TopUpMethodStat `json:"payment_methods"`
+}
+
+type TopUpMethodStat struct {
+	OrderCount     int64   `json:"order_count"`
+	CreditedAmount int64   `json:"credited_amount"`
+	PaidAmount     float64 `json:"paid_amount"`
+}
+
+// GetTopUpDailyStats aggregates successful, non-deleted orders in the local
+// server timezone. Keeping aggregation in Go avoids database-specific date
+// functions and works consistently on SQLite, MySQL and PostgreSQL.
+func GetTopUpDailyStats(days int) ([]TopUpDailyStat, error) {
+	if days < 1 {
+		days = 1
+	}
+	if days > 365 {
+		days = 365
+	}
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	from := today.AddDate(0, 0, -(days - 1))
+	var topups []*TopUp
+	if err := DB.Where("status = ? AND create_time >= ? AND create_time < ?", common.TopUpStatusSuccess, from.Unix(), today.AddDate(0, 0, 1).Unix()).Find(&topups).Error; err != nil {
+		return nil, err
+	}
+	stats := make([]TopUpDailyStat, days)
+	for i := range stats {
+		stats[i] = TopUpDailyStat{
+			Date:           from.AddDate(0, 0, i).Format("2006-01-02"),
+			PaymentMethods: make(map[string]TopUpMethodStat),
+		}
+	}
+	indexByDate := make(map[string]int, days)
+	for i := range stats {
+		indexByDate[stats[i].Date] = i
+	}
+	for _, topUp := range topups {
+		index, ok := indexByDate[time.Unix(topUp.CreateTime, 0).In(now.Location()).Format("2006-01-02")]
+		if !ok {
+			continue
+		}
+		stats[index].OrderCount++
+		stats[index].CreditedAmount += topUp.Amount
+		stats[index].PaidAmount += topUp.Money
+		method := stats[index].PaymentMethods[topUp.PaymentMethod]
+		method.OrderCount++
+		method.CreditedAmount += topUp.Amount
+		method.PaidAmount += topUp.Money
+		stats[index].PaymentMethods[topUp.PaymentMethod] = method
+	}
+	return stats, nil
+}
+
+// DeleteTopUp soft-deletes an order without changing the user's balance or
+// any billing logs. GORM's default scope then prevents late callbacks from
+// finding and crediting the deleted order.
+func DeleteTopUp(tradeNo string, deletedBy int) error {
+	if tradeNo == "" {
+		return ErrTopUpNotFound
+	}
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var topUp TopUp
+		if err := tx.Unscoped().Where("trade_no = ?", tradeNo).First(&topUp).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrTopUpNotFound
+			}
+			return err
+		}
+		if topUp.DeletedAt.Valid {
+			return nil
+		}
+		if err := tx.Model(&topUp).Update("deleted_by", deletedBy).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&topUp).Error
+	})
 }
 
 // ManualCompleteTopUp 管理员手动完成订单并给用户充值
@@ -415,23 +558,41 @@ func CompleteWechatNativeTopUp(tradeNo string, callerIp string) error {
 	var payMoney float64
 	var paymentMethod string
 	refCol := "`trade_no`"
-	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) { refCol = `"trade_no"` }
+	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		refCol = `"trade_no"`
+	}
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var topUp TopUp
-		if err := tx.Set("gorm:query_option", "FOR UPDATE").Where(refCol+" = ?", tradeNo).First(&topUp).Error; err != nil { return ErrTopUpNotFound }
-		if topUp.PaymentProvider != PaymentProviderWechatNative { return ErrPaymentMethodMismatch }
-		if topUp.Status == common.TopUpStatusSuccess { return nil }
-		if topUp.Status != common.TopUpStatusPending { return ErrTopUpStatusInvalid }
+		if err := tx.Set("gorm:query_option", "FOR UPDATE").Where(refCol+" = ?", tradeNo).First(&topUp).Error; err != nil {
+			return ErrTopUpNotFound
+		}
+		if topUp.PaymentProvider != PaymentProviderWechatNative {
+			return ErrPaymentMethodMismatch
+		}
+		if topUp.Status == common.TopUpStatusSuccess {
+			return nil
+		}
+		if topUp.Status != common.TopUpStatusPending {
+			return ErrTopUpStatusInvalid
+		}
 		quotaToAdd = int(decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)).IntPart())
-		if quotaToAdd <= 0 { return errors.New("invalid topup amount") }
+		if quotaToAdd <= 0 {
+			return errors.New("invalid topup amount")
+		}
 		topUp.Status = common.TopUpStatusSuccess
 		topUp.CompleteTime = common.GetTimestamp()
-		if err := tx.Save(&topUp).Error; err != nil { return err }
-		if err := tx.Model(&User{}).Where("id = ?", topUp.UserId).Update("quota", gorm.Expr("quota + ?", quotaToAdd)).Error; err != nil { return err }
+		if err := tx.Save(&topUp).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&User{}).Where("id = ?", topUp.UserId).Update("quota", gorm.Expr("quota + ?", quotaToAdd)).Error; err != nil {
+			return err
+		}
 		userId, payMoney, paymentMethod = topUp.UserId, topUp.Money, topUp.PaymentMethod
 		return nil
 	})
-	if err == nil { RecordTopupLog(userId, fmt.Sprintf("微信Native充值成功，充值额度：%s，支付金额：%f", logger.FormatQuota(quotaToAdd), payMoney), callerIp, paymentMethod, PaymentProviderWechatNative) }
+	if err == nil {
+		RecordTopupLog(userId, fmt.Sprintf("微信Native充值成功，充值额度：%s，支付金额：%f", logger.FormatQuota(quotaToAdd), payMoney), callerIp, paymentMethod, PaymentProviderWechatNative)
+	}
 	return err
 }
 

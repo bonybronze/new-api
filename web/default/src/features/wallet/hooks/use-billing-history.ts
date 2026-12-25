@@ -26,9 +26,15 @@ import {
   getUserBillingHistory,
   getAllBillingHistory,
   completeOrder,
+  deleteTopUpOrder,
+  getTopUpDailyStats,
   isApiSuccess,
 } from '../api'
-import type { BillingHistoryRecord } from '../types'
+import type {
+  BillingHistoryRecord,
+  BillingHistoryStatusFilter,
+  TopUpDailyStat,
+} from '../types'
 
 // ============================================================================
 // Billing History Hook
@@ -50,8 +56,14 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
   const [page, setPage] = useState(initialPage)
   const [pageSize, setPageSize] = useState(initialPageSize)
   const [keyword, setKeyword] = useState('')
+  const [statusFilter, setStatusFilter] =
+    useState<BillingHistoryStatusFilter>('')
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState('')
   const [loading, setLoading] = useState(false)
   const [completing, setCompleting] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [stats, setStats] = useState<TopUpDailyStat[]>([])
+  const [statsLoading, setStatsLoading] = useState(false)
 
   /**
    * Fetch billing history
@@ -60,7 +72,13 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
     setLoading(true)
     try {
       const response = isRoot
-        ? await getAllBillingHistory(page, pageSize, keyword)
+        ? await getAllBillingHistory(
+            page,
+            pageSize,
+            keyword,
+            statusFilter,
+            paymentMethodFilter
+          )
         : await getUserBillingHistory(page, pageSize, keyword)
 
       if (isApiSuccess(response) && response.data) {
@@ -82,7 +100,29 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
     } finally {
       setLoading(false)
     }
-  }, [isRoot, page, pageSize, keyword])
+  }, [isRoot, page, pageSize, keyword, statusFilter, paymentMethodFilter])
+
+  const fetchStats = useCallback(async () => {
+    if (!isRoot) {
+      setStats([])
+      return
+    }
+    setStatsLoading(true)
+    try {
+      const response = await getTopUpDailyStats(30)
+      if (isApiSuccess(response) && response.data) {
+        setStats(response.data.items || [])
+      } else {
+        setStats([])
+      }
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('Failed to fetch top-up statistics:', error)
+      setStats([])
+    } finally {
+      setStatsLoading(false)
+    }
+  }, [isRoot])
 
   /**
    * Complete a pending order (admin only)
@@ -101,6 +141,7 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
           toast.success(i18next.t('Order completed successfully'))
           // Refresh the list
           await fetchBillingHistory()
+          await fetchStats()
           return true
         } else {
           toast.error(response.message || i18next.t('Failed to complete order'))
@@ -115,7 +156,36 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
         setCompleting(false)
       }
     },
-    [isRoot, fetchBillingHistory]
+    [isRoot, fetchBillingHistory, fetchStats]
+  )
+
+  const handleDeleteOrder = useCallback(
+    async (tradeNo: string) => {
+      if (!isRoot) {
+        toast.error(i18next.t('Admin access required'))
+        return false
+      }
+      setDeleting(true)
+      try {
+        const response = await deleteTopUpOrder(tradeNo)
+        if (isApiSuccess(response)) {
+          toast.success(i18next.t('Order deleted successfully'))
+          await fetchBillingHistory()
+          await fetchStats()
+          return true
+        }
+        toast.error(response.message || i18next.t('Failed to delete order'))
+        return false
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error('Failed to delete top-up order:', error)
+        toast.error(i18next.t('Failed to delete order'))
+        return false
+      } finally {
+        setDeleting(false)
+      }
+    },
+    [isRoot, fetchBillingHistory, fetchStats]
   )
 
   /**
@@ -141,10 +211,27 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
     setPage(1) // Reset to first page when searching
   }, [])
 
+  const handleStatusFilter = useCallback(
+    (value: BillingHistoryStatusFilter) => {
+      setStatusFilter(value)
+      setPage(1)
+    },
+    []
+  )
+
+  const handlePaymentMethodFilter = useCallback((value: string) => {
+    setPaymentMethodFilter(value)
+    setPage(1)
+  }, [])
+
   // Fetch data when dependencies change
   useEffect(() => {
     fetchBillingHistory()
   }, [fetchBillingHistory])
+
+  useEffect(() => {
+    fetchStats()
+  }, [fetchStats])
 
   return {
     records,
@@ -152,13 +239,21 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
     page,
     pageSize,
     keyword,
+    statusFilter,
+    paymentMethodFilter,
     loading,
     completing,
+    deleting,
+    stats,
+    statsLoading,
     isRoot,
     handlePageChange,
     handlePageSizeChange,
     handleSearch,
+    handleStatusFilter,
+    handlePaymentMethodFilter,
     handleCompleteOrder,
+    handleDeleteOrder,
     refresh: fetchBillingHistory,
   }
 }

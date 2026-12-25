@@ -33,7 +33,9 @@ import type {
   AffiliateCodeResponse,
   AffiliateTransferResponse,
   BillingHistoryResponse,
+  BillingHistoryStatusFilter,
   CompleteOrderRequest,
+  TopUpDailyStatsResponse,
   CreemPaymentRequest,
   CreemPaymentResponse,
   WaffoPaymentRequest,
@@ -262,7 +264,9 @@ export async function getUserBillingHistory(
 export async function getAllBillingHistory(
   page: number,
   pageSize: number,
-  keyword?: string
+  keyword?: string,
+  status?: BillingHistoryStatusFilter,
+  paymentMethod?: string
 ): Promise<ApiResponse<BillingHistoryResponse>> {
   const params = new URLSearchParams({
     p: page.toString(),
@@ -271,7 +275,21 @@ export async function getAllBillingHistory(
   if (keyword) {
     params.append('keyword', keyword)
   }
+  if (status) {
+    params.append('status', status)
+  }
+  if (paymentMethod) {
+    params.append('payment_method', paymentMethod)
+  }
   const res = await api.get(`/api/user/topup?${params.toString()}`)
+  return res.data
+}
+
+/** Get root-only daily recharge statistics. */
+export async function getTopUpDailyStats(
+  days = 30
+): Promise<ApiResponse<TopUpDailyStatsResponse>> {
+  const res = await api.get(`/api/user/topup/stats?days=${days}`)
   return res.data
 }
 
@@ -282,5 +300,11 @@ export async function completeOrder(
   request: CompleteOrderRequest
 ): Promise<ApiResponse> {
   const res = await api.post('/api/user/topup/complete', request)
+  return res.data
+}
+
+/** Soft-delete a root-visible top-up order. */
+export async function deleteTopUpOrder(tradeNo: string): Promise<ApiResponse> {
+  const res = await api.delete(`/api/user/topup/${encodeURIComponent(tradeNo)}`)
   return res.data
 }

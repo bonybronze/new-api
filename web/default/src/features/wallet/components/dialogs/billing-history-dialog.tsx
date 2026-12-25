@@ -16,7 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Search, Copy, Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  Search,
+  Copy,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -73,14 +80,25 @@ export function BillingHistoryDialog({
     keyword,
     loading,
     completing,
+    deleting,
     isRoot,
+    statusFilter,
+    paymentMethodFilter,
+    stats,
+    statsLoading,
     handlePageChange,
     handlePageSizeChange,
     handleSearch,
+    handleStatusFilter,
+    handlePaymentMethodFilter,
     handleCompleteOrder,
+    handleDeleteOrder,
   } = useBillingHistory()
 
   const [confirmTradeNo, setConfirmTradeNo] = useState<string | null>(null)
+  const [confirmDeleteTradeNo, setConfirmDeleteTradeNo] = useState<
+    string | null
+  >(null)
   const { copyToClipboard, copiedText } = useCopyToClipboard({ notify: false })
 
   const totalPages = Math.ceil(total / pageSize)
@@ -93,6 +111,24 @@ export function BillingHistoryDialog({
       }
     }
   }
+
+  const handleConfirmDelete = async () => {
+    if (confirmDeleteTradeNo) {
+      const success = await handleDeleteOrder(confirmDeleteTradeNo)
+      if (success) {
+        setConfirmDeleteTradeNo(null)
+      }
+    }
+  }
+
+  const statsSummary = stats.reduce(
+    (summary, item) => ({
+      orderCount: summary.orderCount + item.order_count,
+      creditedAmount: summary.creditedAmount + item.credited_amount,
+      paidAmount: summary.paidAmount + item.paid_amount,
+    }),
+    { orderCount: 0, creditedAmount: 0, paidAmount: 0 }
+  )
 
   return (
     <>
@@ -108,6 +144,65 @@ export function BillingHistoryDialog({
         bodyClassName='space-y-3'
       >
         <div className='min-h-0 space-y-3'>
+          {isRoot && (
+            <div className='bg-muted/20 space-y-2 rounded-lg border p-3'>
+              <div className='flex items-center justify-between gap-2'>
+                <div className='text-sm font-semibold'>
+                  {t('Daily top-up statistics')}
+                </div>
+                <div className='text-muted-foreground text-xs'>
+                  {t('Last 30 days')}
+                </div>
+              </div>
+              <div className='grid grid-cols-3 gap-2'>
+                <div className='bg-background rounded-md border p-2'>
+                  <div className='text-muted-foreground text-xs'>
+                    {t('Successful orders')}
+                  </div>
+                  <div className='text-sm font-semibold'>
+                    {statsLoading ? '—' : statsSummary.orderCount}
+                  </div>
+                </div>
+                <div className='bg-background rounded-md border p-2'>
+                  <div className='text-muted-foreground text-xs'>
+                    {t('Credited amount')}
+                  </div>
+                  <div className='text-sm font-semibold'>
+                    {statsLoading
+                      ? '—'
+                      : formatNumber(statsSummary.creditedAmount)}
+                  </div>
+                </div>
+                <div className='bg-background rounded-md border p-2'>
+                  <div className='text-muted-foreground text-xs'>
+                    {t('Paid amount')}
+                  </div>
+                  <div className='text-sm font-semibold'>
+                    {statsLoading ? '—' : formatNumber(statsSummary.paidAmount)}
+                  </div>
+                </div>
+              </div>
+              {!statsLoading && stats.length > 0 && (
+                <div className='bg-background max-h-28 overflow-y-auto rounded-md border'>
+                  {stats
+                    .slice(-7)
+                    .reverse()
+                    .map((item) => (
+                      <div
+                        key={item.date}
+                        className='text-muted-foreground flex items-center justify-between px-2 py-1 text-xs'
+                      >
+                        <span>{item.date}</span>
+                        <span>
+                          {item.order_count} {t('orders')} ·{' '}
+                          {formatNumber(item.credited_amount)}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
           {/* Search and Filter Bar */}
           <div className='flex items-center gap-2'>
             <div className='relative flex-1'>
@@ -119,6 +214,78 @@ export function BillingHistoryDialog({
                 className='h-9 pl-10'
               />
             </div>
+            {isRoot && (
+              <>
+                <Select
+                  items={[
+                    { value: 'all', label: t('All orders') },
+                    { value: 'pending', label: t('Pending') },
+                    { value: 'success', label: t('Success') },
+                    { value: 'expired', label: t('Expired') },
+                    { value: 'failed', label: t('Failed') },
+                    { value: 'deleted', label: t('Deleted') },
+                  ]}
+                  value={statusFilter || 'all'}
+                  onValueChange={(value) =>
+                    handleStatusFilter((value ?? 'all') as typeof statusFilter)
+                  }
+                >
+                  <SelectTrigger className='h-9 w-28'>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectItem value='all'>{t('All orders')}</SelectItem>
+                    <SelectItem value='pending'>{t('Pending')}</SelectItem>
+                    <SelectItem value='success'>{t('Success')}</SelectItem>
+                    <SelectItem value='expired'>{t('Expired')}</SelectItem>
+                    <SelectItem value='failed'>{t('Failed')}</SelectItem>
+                    <SelectItem value='deleted'>{t('Deleted')}</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select
+                  items={[
+                    { value: 'all', label: t('All payment methods') },
+                    { value: 'wechat_native', label: t('WeChat Native') },
+                    { value: 'antom', label: t('Antom') },
+                    { value: 'epay', label: t('Epay') },
+                    { value: 'stripe', label: t('Stripe') },
+                    { value: 'creem', label: t('Creem') },
+                    { value: 'waffo', label: t('Waffo') },
+                    { value: 'waffo_pancake', label: t('Waffo Pancake') },
+                    { value: 'alipay', label: t('Alipay') },
+                    { value: 'wxpay', label: t('WeChat Pay') },
+                  ]}
+                  value={paymentMethodFilter || 'all'}
+                  onValueChange={(value) =>
+                    handlePaymentMethodFilter(
+                      value === 'all' ? '' : (value ?? '')
+                    )
+                  }
+                >
+                  <SelectTrigger className='h-9 w-36'>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectItem value='all'>
+                      {t('All payment methods')}
+                    </SelectItem>
+                    <SelectItem value='wechat_native'>
+                      {t('WeChat Native')}
+                    </SelectItem>
+                    <SelectItem value='antom'>{t('Antom')}</SelectItem>
+                    <SelectItem value='epay'>{t('Epay')}</SelectItem>
+                    <SelectItem value='stripe'>{t('Stripe')}</SelectItem>
+                    <SelectItem value='creem'>{t('Creem')}</SelectItem>
+                    <SelectItem value='waffo'>{t('Waffo')}</SelectItem>
+                    <SelectItem value='waffo_pancake'>
+                      {t('Waffo Pancake')}
+                    </SelectItem>
+                    <SelectItem value='alipay'>{t('Alipay')}</SelectItem>
+                    <SelectItem value='wxpay'>{t('WeChat Pay')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </>
+            )}
             <Select
               items={[
                 { value: '10', label: t('10 / page') },
@@ -188,41 +355,72 @@ export function BillingHistoryDialog({
                           ? t('Administrator deducted quota')
                           : t('Administrator adjusted quota')
                     return (
-                      <div key={`adjustment-${record.id}`} className='rounded-lg border p-3 sm:p-4'>
+                      <div
+                        key={`adjustment-${record.id}`}
+                        className='rounded-lg border p-3 sm:p-4'
+                      >
                         <div className='flex items-start justify-between gap-2'>
                           <div>
-                            <div className='text-sm font-semibold'>{modeLabel}</div>
+                            <div className='text-sm font-semibold'>
+                              {modeLabel}
+                            </div>
                             <div className='text-muted-foreground mt-1 text-xs'>
                               {formatTimestamp(record.create_time)}
                             </div>
                           </div>
                           <StatusBadge
-                            label={record.quota_delta >= 0 ? t('Added') : t('Deducted')}
-                            variant={record.quota_delta >= 0 ? 'success' : 'danger'}
+                            label={
+                              record.quota_delta >= 0
+                                ? t('Added')
+                                : t('Deducted')
+                            }
+                            variant={
+                              record.quota_delta >= 0 ? 'success' : 'danger'
+                            }
                             showDot
                             copyable={false}
                           />
                         </div>
                         <div className='mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4'>
                           <div className='space-y-1'>
-                            <Label className='text-muted-foreground text-xs'>{t('Quota Change')}</Label>
-                            <div className={record.quota_delta >= 0 ? 'text-sm font-semibold text-green-600' : 'text-sm font-semibold text-red-600'}>
-                              {record.quota_delta >= 0 ? '+' : ''}{formatQuota(record.quota_delta)}
+                            <Label className='text-muted-foreground text-xs'>
+                              {t('Quota Change')}
+                            </Label>
+                            <div
+                              className={
+                                record.quota_delta >= 0
+                                  ? 'text-sm font-semibold text-green-600'
+                                  : 'text-sm font-semibold text-red-600'
+                              }
+                            >
+                              {record.quota_delta >= 0 ? '+' : ''}
+                              {formatQuota(record.quota_delta)}
                             </div>
                           </div>
                           <div className='space-y-1'>
-                            <Label className='text-muted-foreground text-xs'>{t('Quota Before')}</Label>
-                            <div className='text-sm font-medium'>{formatQuota(record.quota_before)}</div>
+                            <Label className='text-muted-foreground text-xs'>
+                              {t('Quota Before')}
+                            </Label>
+                            <div className='text-sm font-medium'>
+                              {formatQuota(record.quota_before)}
+                            </div>
                           </div>
                           <div className='space-y-1'>
-                            <Label className='text-muted-foreground text-xs'>{t('Quota After')}</Label>
-                            <div className='text-sm font-medium'>{formatQuota(record.quota_after)}</div>
+                            <Label className='text-muted-foreground text-xs'>
+                              {t('Quota After')}
+                            </Label>
+                            <div className='text-sm font-medium'>
+                              {formatQuota(record.quota_after)}
+                            </div>
                           </div>
                         </div>
                       </div>
                     )
                   }
-                  const statusConfig = getStatusConfig(record.status)
+                  const isDeleted = record.is_deleted === true
+                  const statusConfig = isDeleted
+                    ? { label: t('Deleted'), variant: 'neutral' as const }
+                    : getStatusConfig(record.status)
                   return (
                     <div
                       key={record.id}
@@ -301,7 +499,7 @@ export function BillingHistoryDialog({
                       </div>
 
                       {/* Admin Actions */}
-                      {isRoot && record.status === 'pending' && (
+                      {isRoot && !isDeleted && record.status === 'pending' && (
                         <div className='mt-4 flex justify-end'>
                           <Button
                             size='sm'
@@ -310,6 +508,22 @@ export function BillingHistoryDialog({
                             disabled={completing}
                           >
                             {t('Complete Order')}
+                          </Button>
+                        </div>
+                      )}
+                      {isRoot && !isDeleted && (
+                        <div className='mt-2 flex justify-end'>
+                          <Button
+                            size='sm'
+                            variant='ghost'
+                            className='text-destructive hover:text-destructive'
+                            onClick={() =>
+                              setConfirmDeleteTradeNo(record.trade_no)
+                            }
+                            disabled={deleting}
+                          >
+                            <Trash2 className='mr-1 h-3.5 w-3.5' />
+                            {t('Delete order')}
                           </Button>
                         </div>
                       )}
@@ -380,6 +594,33 @@ export function BillingHistoryDialog({
               disabled={completing}
             >
               {completing ? t('Processing...') : t('Confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={!!confirmDeleteTradeNo}
+        onOpenChange={(open) => !open && setConfirmDeleteTradeNo(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('Delete order')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t(
+                'This hides the order from normal history without changing the user balance. Continue?'
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>
+              {t('Cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              disabled={deleting}
+            >
+              {deleting ? t('Deleting...') : t('Delete order')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

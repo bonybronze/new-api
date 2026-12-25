@@ -189,6 +189,10 @@ const paymentSchema = z.object({
   WechatNativeNodeURL: z.string(),
   WechatNativeNodeToken: z.string(),
   WechatNativeNotifyURL: z.string(),
+  WechatNativeNameZh: z.string().trim().max(50),
+  WechatNativeNameEn: z.string().trim().max(50),
+  WechatNativeDescriptionZh: z.string().trim().max(160),
+  WechatNativeDescriptionEn: z.string().trim().max(160),
   AntomEnabled: z.boolean(),
   AntomNodeURL: z
     .string()
@@ -210,6 +214,10 @@ const paymentSchema = z.object({
     }
   }, 'Enter a valid callback URL'),
   AntomUSDToCNY: z.coerce.number().finite().positive(),
+  AntomNameZh: z.string().trim().max(50),
+  AntomNameEn: z.string().trim().max(50),
+  AntomDescriptionZh: z.string().trim().max(160),
+  AntomDescriptionEn: z.string().trim().max(160),
   WaffoEnabled: z.boolean(),
   WaffoApiKey: z.string(),
   WaffoPrivateKey: z.string(),
@@ -492,11 +500,19 @@ export function PaymentSettingsSection({
       WechatNativeNodeURL: values.WechatNativeNodeURL.trim(),
       WechatNativeNodeToken: values.WechatNativeNodeToken.trim(),
       WechatNativeNotifyURL: values.WechatNativeNotifyURL.trim(),
+      WechatNativeNameZh: values.WechatNativeNameZh.trim(),
+      WechatNativeNameEn: values.WechatNativeNameEn.trim(),
+      WechatNativeDescriptionZh: values.WechatNativeDescriptionZh.trim(),
+      WechatNativeDescriptionEn: values.WechatNativeDescriptionEn.trim(),
       AntomEnabled: values.AntomEnabled,
       AntomNodeURL: removeTrailingSlash(values.AntomNodeURL.trim()),
       AntomNodeToken: values.AntomNodeToken.trim(),
       AntomNotifyURL: values.AntomNotifyURL.trim(),
       AntomUSDToCNY: values.AntomUSDToCNY,
+      AntomNameZh: values.AntomNameZh.trim(),
+      AntomNameEn: values.AntomNameEn.trim(),
+      AntomDescriptionZh: values.AntomDescriptionZh.trim(),
+      AntomDescriptionEn: values.AntomDescriptionEn.trim(),
       WaffoEnabled: values.WaffoEnabled,
       WaffoSandbox: values.WaffoSandbox,
       WaffoMerchantId: values.WaffoMerchantId.trim(),
@@ -546,11 +562,21 @@ export function PaymentSettingsSection({
       WechatNativeNodeURL: initialRef.current.WechatNativeNodeURL.trim(),
       WechatNativeNodeToken: initialRef.current.WechatNativeNodeToken.trim(),
       WechatNativeNotifyURL: initialRef.current.WechatNativeNotifyURL.trim(),
+      WechatNativeNameZh: initialRef.current.WechatNativeNameZh.trim(),
+      WechatNativeNameEn: initialRef.current.WechatNativeNameEn.trim(),
+      WechatNativeDescriptionZh:
+        initialRef.current.WechatNativeDescriptionZh.trim(),
+      WechatNativeDescriptionEn:
+        initialRef.current.WechatNativeDescriptionEn.trim(),
       AntomEnabled: initialRef.current.AntomEnabled,
       AntomNodeURL: removeTrailingSlash(initialRef.current.AntomNodeURL.trim()),
       AntomNodeToken: initialRef.current.AntomNodeToken.trim(),
       AntomNotifyURL: initialRef.current.AntomNotifyURL.trim(),
       AntomUSDToCNY: initialRef.current.AntomUSDToCNY,
+      AntomNameZh: initialRef.current.AntomNameZh.trim(),
+      AntomNameEn: initialRef.current.AntomNameEn.trim(),
+      AntomDescriptionZh: initialRef.current.AntomDescriptionZh.trim(),
+      AntomDescriptionEn: initialRef.current.AntomDescriptionEn.trim(),
       WaffoEnabled: initialRef.current.WaffoEnabled,
       WaffoSandbox: initialRef.current.WaffoSandbox,
       WaffoMerchantId: initialRef.current.WaffoMerchantId.trim(),
@@ -698,51 +724,112 @@ export function PaymentSettingsSection({
       updates.push({ key: 'CreemProducts', value: sanitized.CreemProducts })
     }
 
-    if (sanitized.WechatNativeEnabled !== initial.WechatNativeEnabled)
+    if (sanitized.WechatNativeEnabled !== initial.WechatNativeEnabled) {
       updates.push({
         key: 'payment_setting.wechat_native_enabled',
         value: sanitized.WechatNativeEnabled,
       })
-    if (sanitized.WechatNativeNodeURL !== initial.WechatNativeNodeURL)
+    }
+    if (sanitized.WechatNativeNodeURL !== initial.WechatNativeNodeURL) {
       updates.push({
         key: 'payment_setting.wechat_native_node_url',
         value: sanitized.WechatNativeNodeURL,
       })
-    if (sanitized.WechatNativeNotifyURL !== initial.WechatNativeNotifyURL)
+    }
+    if (sanitized.WechatNativeNotifyURL !== initial.WechatNativeNotifyURL) {
       updates.push({
         key: 'payment_setting.wechat_native_notify_url',
         value: sanitized.WechatNativeNotifyURL,
       })
-    if (sanitized.WechatNativeNodeToken)
+    }
+    if (sanitized.WechatNativeNameZh !== initial.WechatNativeNameZh) {
+      updates.push({
+        key: 'payment_setting.wechat_native_name_zh',
+        value: sanitized.WechatNativeNameZh,
+      })
+    }
+    if (sanitized.WechatNativeNameEn !== initial.WechatNativeNameEn) {
+      updates.push({
+        key: 'payment_setting.wechat_native_name_en',
+        value: sanitized.WechatNativeNameEn,
+      })
+    }
+    if (
+      sanitized.WechatNativeDescriptionZh !== initial.WechatNativeDescriptionZh
+    ) {
+      updates.push({
+        key: 'payment_setting.wechat_native_description_zh',
+        value: sanitized.WechatNativeDescriptionZh,
+      })
+    }
+    if (
+      sanitized.WechatNativeDescriptionEn !== initial.WechatNativeDescriptionEn
+    ) {
+      updates.push({
+        key: 'payment_setting.wechat_native_description_en',
+        value: sanitized.WechatNativeDescriptionEn,
+      })
+    }
+    if (sanitized.WechatNativeNodeToken) {
       updates.push({
         key: 'payment_setting.wechat_native_node_token',
         value: sanitized.WechatNativeNodeToken,
       })
-    if (sanitized.AntomEnabled !== initial.AntomEnabled)
+    }
+    if (sanitized.AntomEnabled !== initial.AntomEnabled) {
       updates.push({
         key: 'payment_setting.antom_enabled',
         value: sanitized.AntomEnabled,
       })
-    if (sanitized.AntomNodeURL !== initial.AntomNodeURL)
+    }
+    if (sanitized.AntomNodeURL !== initial.AntomNodeURL) {
       updates.push({
         key: 'payment_setting.antom_node_url',
         value: sanitized.AntomNodeURL,
       })
-    if (sanitized.AntomNotifyURL !== initial.AntomNotifyURL)
+    }
+    if (sanitized.AntomNotifyURL !== initial.AntomNotifyURL) {
       updates.push({
         key: 'payment_setting.antom_notify_url',
         value: sanitized.AntomNotifyURL,
       })
-    if (sanitized.AntomUSDToCNY !== initial.AntomUSDToCNY)
+    }
+    if (sanitized.AntomUSDToCNY !== initial.AntomUSDToCNY) {
       updates.push({
         key: 'payment_setting.antom_usd_to_cny',
         value: sanitized.AntomUSDToCNY,
       })
-    if (sanitized.AntomNodeToken)
+    }
+    if (sanitized.AntomNameZh !== initial.AntomNameZh) {
+      updates.push({
+        key: 'payment_setting.antom_name_zh',
+        value: sanitized.AntomNameZh,
+      })
+    }
+    if (sanitized.AntomNameEn !== initial.AntomNameEn) {
+      updates.push({
+        key: 'payment_setting.antom_name_en',
+        value: sanitized.AntomNameEn,
+      })
+    }
+    if (sanitized.AntomDescriptionZh !== initial.AntomDescriptionZh) {
+      updates.push({
+        key: 'payment_setting.antom_description_zh',
+        value: sanitized.AntomDescriptionZh,
+      })
+    }
+    if (sanitized.AntomDescriptionEn !== initial.AntomDescriptionEn) {
+      updates.push({
+        key: 'payment_setting.antom_description_en',
+        value: sanitized.AntomDescriptionEn,
+      })
+    }
+    if (sanitized.AntomNodeToken) {
       updates.push({
         key: 'payment_setting.antom_node_token',
         value: sanitized.AntomNodeToken,
       })
+    }
 
     if (sanitized.WaffoEnabled !== initial.WaffoEnabled) {
       updates.push({ key: 'WaffoEnabled', value: sanitized.WaffoEnabled })
@@ -1394,6 +1481,82 @@ export function PaymentSettingsSection({
                 />
                 <FormField
                   control={form.control}
+                  name='WechatNativeNameZh'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Chinese display name')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('微信扫码支付')}
+                          maxLength={50}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Shown to users when Simplified Chinese is selected'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='WechatNativeNameEn'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('English display name')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='WeChat QR Payment'
+                          maxLength={50}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t('Shown to users when another language is selected')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='WechatNativeDescriptionZh'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Chinese payment description')}</FormLabel>
+                      <FormControl>
+                        <Textarea maxLength={160} rows={2} {...field} />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Shown below the payment name in Simplified Chinese'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='WechatNativeDescriptionEn'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('English payment description')}</FormLabel>
+                      <FormControl>
+                        <Textarea maxLength={160} rows={2} {...field} />
+                      </FormControl>
+                      <FormDescription>
+                        {t('Shown below the payment name in other languages')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
                   name='WechatNativeNodeURL'
                   render={({ field }) => (
                     <FormItem>
@@ -1482,6 +1645,82 @@ export function PaymentSettingsSection({
                           onCheckedChange={field.onChange}
                         />
                       </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='AntomNameZh'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Chinese display name')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t('Antom 国际支付')}
+                          maxLength={50}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Shown to users when Simplified Chinese is selected'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='AntomNameEn'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('English display name')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='Antom International Payment'
+                          maxLength={50}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t('Shown to users when another language is selected')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='AntomDescriptionZh'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Chinese payment description')}</FormLabel>
+                      <FormControl>
+                        <Textarea maxLength={160} rows={2} {...field} />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Shown below the payment name in Simplified Chinese'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='AntomDescriptionEn'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('English payment description')}</FormLabel>
+                      <FormControl>
+                        <Textarea maxLength={160} rows={2} {...field} />
+                      </FormControl>
+                      <FormDescription>
+                        {t('Shown below the payment name in other languages')}
+                      </FormDescription>
+                      <FormMessage />
                     </FormItem>
                   )}
                 />

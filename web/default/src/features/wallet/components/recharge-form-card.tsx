@@ -111,7 +111,7 @@ export function RechargeFormCard({
   onWaffoMethodSelect,
   enableWaffoPancakeTopup,
 }: RechargeFormCardProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [localAmount, setLocalAmount] = useState(topupAmount.toString())
 
   useEffect(() => {
@@ -315,7 +315,16 @@ export function RechargeFormCard({
                 {hasStandardPaymentMethods ? (
                   <div className='grid grid-cols-2 gap-1.5 sm:gap-3 lg:grid-cols-3'>
                     {topupInfo?.pay_methods?.map((method) => {
-                      const paymentMethodName = t(method.name)
+                      const configuredPaymentMethodName =
+                        i18n.resolvedLanguage === 'zh'
+                          ? method.name_zh?.trim()
+                          : method.name_en?.trim()
+                      const paymentMethodName =
+                        configuredPaymentMethodName || t(method.name)
+                      const paymentMethodDescription =
+                        i18n.resolvedLanguage === 'zh'
+                          ? method.description_zh
+                          : method.description_en
                       const minTopup = method.min_topup || 0
                       const disabled = minTopup > topupAmount
                       const disabledReason = disabled
@@ -355,6 +364,11 @@ export function RechargeFormCard({
                             <span className='max-w-full truncate'>
                               {paymentMethodName}
                             </span>
+                            {paymentMethodDescription && (
+                              <span className='text-muted-foreground max-w-full truncate text-[11px] leading-4 font-normal'>
+                                {paymentMethodDescription}
+                              </span>
+                            )}
                             {disabledLabel && (
                               <span className='text-muted-foreground max-w-full truncate text-[11px] leading-4 font-normal'>
                                 {disabledLabel}

@@ -69,6 +69,16 @@ function parsePaymentMethods(
 
       return {
         name: typeof item.name === 'string' ? item.name : '',
+        name_zh: typeof item.name_zh === 'string' ? item.name_zh : undefined,
+        name_en: typeof item.name_en === 'string' ? item.name_en : undefined,
+        description_zh:
+          typeof item.description_zh === 'string'
+            ? item.description_zh
+            : undefined,
+        description_en:
+          typeof item.description_en === 'string'
+            ? item.description_en
+            : undefined,
         type,
         color: typeof item.color === 'string' ? item.color : undefined,
         icon: typeof item.icon === 'string' ? item.icon : undefined,

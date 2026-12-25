@@ -23,6 +23,26 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+func paymentMethodDetails(nameZh, nameEn, descriptionZh, descriptionEn, defaultZh, defaultEn, defaultDescriptionZh, defaultDescriptionEn string) (string, string, string, string) {
+	nameZh = strings.TrimSpace(nameZh)
+	nameEn = strings.TrimSpace(nameEn)
+	if nameZh == "" {
+		nameZh = defaultZh
+	}
+	if nameEn == "" {
+		nameEn = defaultEn
+	}
+	descriptionZh = strings.TrimSpace(descriptionZh)
+	descriptionEn = strings.TrimSpace(descriptionEn)
+	if descriptionZh == "" {
+		descriptionZh = defaultDescriptionZh
+	}
+	if descriptionEn == "" {
+		descriptionEn = defaultDescriptionEn
+	}
+	return nameZh, nameEn, descriptionZh, descriptionEn
+}
+
 func GetTopUpInfo(c *gin.Context) {
 	complianceConfirmed := operation_setting.IsPaymentComplianceConfirmed()
 
@@ -32,7 +52,29 @@ func GetTopUpInfo(c *gin.Context) {
 		payMethods = []map[string]string{}
 	}
 	if complianceConfirmed && operation_setting.GetPaymentSetting().WechatNativeEnabled && operation_setting.GetPaymentSetting().WechatNativeNodeURL != "" && operation_setting.GetPaymentSetting().WechatNativeNodeToken != "" && operation_setting.GetPaymentSetting().WechatNativeNotifyURL != "" {
-		payMethods = append(payMethods, map[string]string{"name": "WeChat Native", "type": model.PaymentMethodWechatNative, "color": "#07c160", "min_topup": strconv.Itoa(operation_setting.MinTopUp)})
+		wechatSetting := operation_setting.GetPaymentSetting()
+		wechatNameZh, wechatNameEn, wechatDescriptionZh, wechatDescriptionEn := paymentMethodDetails(
+			wechatSetting.WechatNativeNameZh,
+			wechatSetting.WechatNativeNameEn,
+			wechatSetting.WechatNativeDescriptionZh,
+			wechatSetting.WechatNativeDescriptionEn,
+			"微信扫码支付",
+			"WeChat QR Payment",
+			"使用微信扫描二维码完成充值",
+			"Scan the QR code with WeChat to top up",
+		)
+		payMethods = append(payMethods, map[string]string{
+			// Keep the legacy name field for older clients; the bilingual fields
+			// are used by the current wallet UI.
+			"name":           "WeChat Native",
+			"name_zh":        wechatNameZh,
+			"name_en":        wechatNameEn,
+			"description_zh": wechatDescriptionZh,
+			"description_en": wechatDescriptionEn,
+			"type":           model.PaymentMethodWechatNative,
+			"color":          "#07c160",
+			"min_topup":      strconv.Itoa(operation_setting.MinTopUp),
+		})
 	}
 
 	antomSetting := operation_setting.GetPaymentSetting()
@@ -41,7 +83,28 @@ func GetTopUpInfo(c *gin.Context) {
 		strings.TrimSpace(antomSetting.AntomNodeToken) != "" &&
 		strings.TrimSpace(antomSetting.AntomNotifyURL) != "" && antomSetting.AntomUSDToCNY > 0
 	if antomEnabled {
-		payMethods = append(payMethods, map[string]string{"name": "Antom (USD)", "type": model.PaymentMethodAntom, "color": "#1769ff", "min_topup": strconv.Itoa(operation_setting.MinTopUp)})
+		antomNameZh, antomNameEn, antomDescriptionZh, antomDescriptionEn := paymentMethodDetails(
+			antomSetting.AntomNameZh,
+			antomSetting.AntomNameEn,
+			antomSetting.AntomDescriptionZh,
+			antomSetting.AntomDescriptionEn,
+			"Antom 国际支付",
+			"Antom International Payment",
+			"使用 Antom 国际支付完成充值",
+			"Top up securely with Antom international payment",
+		)
+		payMethods = append(payMethods, map[string]string{
+			// Keep the legacy name field for older clients; the bilingual fields
+			// are used by the current wallet UI.
+			"name":           "Antom (USD)",
+			"name_zh":        antomNameZh,
+			"name_en":        antomNameEn,
+			"description_zh": antomDescriptionZh,
+			"description_en": antomDescriptionEn,
+			"type":           model.PaymentMethodAntom,
+			"color":          "#1769ff",
+			"min_topup":      strconv.Itoa(operation_setting.MinTopUp),
+		})
 	}
 
 	// 如果启用了 Stripe 支付，添加到支付方法列表
@@ -113,7 +176,7 @@ func GetTopUpInfo(c *gin.Context) {
 		"enable_online_topup":              isEpayTopUpEnabled(),
 		"enable_wechat_native_topup":       operation_setting.GetPaymentSetting().WechatNativeEnabled && operation_setting.GetPaymentSetting().WechatNativeNodeURL != "" && operation_setting.GetPaymentSetting().WechatNativeNodeToken != "" && operation_setting.GetPaymentSetting().WechatNativeNotifyURL != "",
 		"enable_antom_topup":               antomEnabled,
-		"antom_usd_to_cny":                  antomSetting.AntomUSDToCNY,
+		"antom_usd_to_cny":                 antomSetting.AntomUSDToCNY,
 		"enable_stripe_topup":              isStripeTopUpEnabled(),
 		"enable_creem_topup":               isCreemTopUpEnabled(),
 		"enable_waffo_topup":               enableWaffo,
@@ -500,7 +563,8 @@ func GetUserTopUps(c *gin.Context) {
 			if end > len(items) {
 				end = len(items)
 			}
-			pageInfo.SetTotal(int(total)); pageInfo.SetItems(items[start:end])
+			pageInfo.SetTotal(int(total))
+			pageInfo.SetItems(items[start:end])
 		}
 	}
 	if err != nil {
@@ -523,6 +587,12 @@ func GetAllTopUps(c *gin.Context) {
 	}
 	pageInfo := common.GetPageQuery(c)
 	keyword := c.Query("keyword")
+	status := strings.TrimSpace(c.Query("status"))
+	paymentMethod := strings.TrimSpace(c.Query("payment_method"))
+	if status != "" && status != "all" && status != "deleted" && status != common.TopUpStatusPending && status != common.TopUpStatusSuccess && status != common.TopUpStatusExpired && status != common.TopUpStatusFailed {
+		common.ApiErrorMsg(c, "invalid top-up status filter")
+		return
+	}
 
 	var (
 		topups []*model.TopUp
@@ -530,9 +600,9 @@ func GetAllTopUps(c *gin.Context) {
 		err    error
 	)
 	if keyword != "" {
-		topups, total, err = model.SearchAllTopUps(keyword, pageInfo)
+		topups, total, err = model.SearchFilteredTopUps(keyword, pageInfo, status, paymentMethod)
 	} else {
-		topups, total, err = model.GetAllTopUps(pageInfo)
+		topups, total, err = model.GetFilteredTopUps(pageInfo, status, paymentMethod)
 	}
 	if err != nil {
 		common.ApiError(c, err)
@@ -542,6 +612,48 @@ func GetAllTopUps(c *gin.Context) {
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(topups)
 	common.ApiSuccess(c, pageInfo)
+}
+
+// GetTopUpStats returns root-only daily successful recharge statistics.
+func GetTopUpStats(c *gin.Context) {
+	if c.GetInt("role") != common.RoleRootUser {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "root permission required"})
+		return
+	}
+	days := 30
+	if rawDays := strings.TrimSpace(c.Query("days")); rawDays != "" {
+		parsed, err := strconv.Atoi(rawDays)
+		if err != nil || parsed < 1 || parsed > 365 {
+			common.ApiErrorMsg(c, "days must be between 1 and 365")
+			return
+		}
+		days = parsed
+	}
+	stats, err := model.GetTopUpDailyStats(days)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"days": days, "items": stats})
+}
+
+// AdminDeleteTopUp hides an order from normal history without touching the
+// user's balance or billing logs. It is intentionally root-only.
+func AdminDeleteTopUp(c *gin.Context) {
+	if c.GetInt("role") != common.RoleRootUser {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "root permission required"})
+		return
+	}
+	tradeNo := strings.TrimSpace(c.Param("trade_no"))
+	if tradeNo == "" {
+		common.ApiErrorMsg(c, "trade number is required")
+		return
+	}
+	if err := model.DeleteTopUp(tradeNo, c.GetInt("id")); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, nil)
 }
 
 type AdminCompleteTopupRequest struct {
