@@ -38,12 +38,13 @@ type antomNodeOrderResponse struct {
 }
 
 type antomCreateOrderRequest struct {
-	TradeNo     string `json:"trade_no"`
-	AmountMinor int64  `json:"amount_minor"`
-	Currency    string `json:"currency"`
-	Description string `json:"description"`
-	NotifyURL   string `json:"notify_url"`
-	ReturnURL   string `json:"return_url"`
+	TradeNo          string `json:"trade_no"`
+	AmountMinor      int64  `json:"amount_minor"`
+	Currency         string `json:"currency"`
+	Description      string `json:"description"`
+	NotifyURL        string `json:"notify_url"`
+	ReturnURL        string `json:"return_url"`
+	BuyerReferenceID string `json:"buyer_reference_id"`
 }
 
 func antomSignature(body []byte, token string) string {
@@ -129,10 +130,13 @@ func RequestAntomPay(c *gin.Context) {
 		return
 	}
 	payload := antomCreateOrderRequest{
-		TradeNo: tradeNo, AmountMinor: amountMinor, Currency: "USD",
-		Description: fmt.Sprintf("Newtoken wallet top-up (%d CNY credit)", req.Amount),
-		NotifyURL: settings.AntomNotifyURL,
-		ReturnURL: paymentReturnPath("/console/topup") + "?antom_trade_no=" + tradeNo,
+		TradeNo:          tradeNo,
+		AmountMinor:      amountMinor,
+		Currency:         "USD",
+		Description:      fmt.Sprintf("Newtoken wallet top-up (%d CNY credit)", req.Amount),
+		NotifyURL:        settings.AntomNotifyURL,
+		ReturnURL:        paymentReturnPath("/console/topup") + "?antom_trade_no=" + tradeNo,
+		BuyerReferenceID: fmt.Sprintf("newapi-user-%d", userID),
 	}
 	response, responseBody, err := antomNodeRequest(c, settings, "/new-api/antom/create", payload)
 	if err != nil {
