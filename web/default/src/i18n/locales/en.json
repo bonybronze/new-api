@@ -6017,6 +6017,7 @@
     "PC QR-code payment handled by the configured payment node": "PC QR-code payment handled by the configured payment node",
     "Payment node URL": "Payment node URL",
     "The nodeserve base URL, without a path": "The nodeserve base URL, without a path",
+    "The nodeserve base URL; an optional reverse-proxy path prefix is allowed": "The nodeserve base URL; an optional reverse-proxy path prefix is allowed",
     "New-api payment callback URL": "New-api payment callback URL",
     "Must be reachable by the payment node": "Must be reachable by the payment node",
     "Payment node shared token": "Payment node shared token",

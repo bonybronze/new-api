@@ -94,6 +94,32 @@ function isHttpOriginUrl(value: string) {
   }
 }
 
+function isHttpBaseUrlWithPath(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) return true
+
+  try {
+    const url = new URL(trimmed)
+    const isHttpProtocol = url.protocol === 'http:' || url.protocol === 'https:'
+    const hasNoQueryOrHash = !url.search && !url.hash
+    const hasNoCredentials = !url.username && !url.password
+    const pathSegments = url.pathname.split('/').filter(Boolean)
+    const hasSafePath = !pathSegments.some(
+      (segment) => segment === '.' || segment === '..'
+    )
+
+    return (
+      isHttpProtocol &&
+      Boolean(url.hostname) &&
+      hasNoQueryOrHash &&
+      hasNoCredentials &&
+      hasSafePath
+    )
+  } catch {
+    return false
+  }
+}
+
 const paymentSchema = z.object({
   PayAddress: z.string().refine((value) => {
     const trimmed = value.trim()
@@ -166,7 +192,10 @@ const paymentSchema = z.object({
   AntomEnabled: z.boolean(),
   AntomNodeURL: z
     .string()
-    .refine(isHttpOriginUrl, 'Enter an HTTPS/HTTP base URL without a path'),
+    .refine(
+      isHttpBaseUrlWithPath,
+      'Enter an HTTPS/HTTP base URL; an optional path prefix is allowed'
+    ),
   AntomNodeToken: z.string(),
   AntomNotifyURL: z.string().refine((value) => {
     if (!value.trim()) return true
@@ -1469,7 +1498,9 @@ export function PaymentSettingsSection({
                         />
                       </FormControl>
                       <FormDescription>
-                        {t('The nodeserve base URL, without a path')}
+                        {t(
+                          'The nodeserve base URL; an optional reverse-proxy path prefix is allowed'
+                        )}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

@@ -6017,6 +6017,7 @@
     "PC QR-code payment handled by the configured payment node": "通过已配置的支付节点处理 PC 端扫码支付",
     "Payment node URL": "支付节点地址",
     "The nodeserve base URL, without a path": "nodeserve 的基础地址，请勿包含接口路径",
+    "The nodeserve base URL; an optional reverse-proxy path prefix is allowed": "nodeserve 的基础地址；允许包含反向代理路径前缀",
     "New-api payment callback URL": "New API 支付回调地址",
     "Must be reachable by the payment node": "该地址必须能被支付节点访问",
     "Payment node shared token": "支付节点共享令牌",
