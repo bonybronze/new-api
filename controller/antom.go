@@ -17,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
 )
@@ -88,6 +89,39 @@ func antomNodeRequest(c *gin.Context, settings *operation_setting.PaymentSetting
 	return response, responseBody, nil
 }
 
+func antomReturnURL(c *gin.Context, tradeNo string) string {
+	base := strings.TrimRight(system_setting.ServerAddress, "/")
+	origin := strings.TrimSpace(c.GetHeader("Origin"))
+	if origin == "" {
+		scheme := "https"
+		forwardedProto := strings.TrimSpace(strings.Split(c.GetHeader("X-Forwarded-Proto"), ",")[0])
+		if forwardedProto == "http" || forwardedProto == "https" {
+			scheme = forwardedProto
+		} else if c.Request.TLS == nil {
+			scheme = "http"
+		}
+		origin = scheme + "://" + c.Request.Host
+	}
+	if validatedOrigin := validateAntomReturnOrigin(origin); validatedOrigin != "" {
+		base = validatedOrigin
+	}
+	return base + common.ThemeAwarePath("/console/topup") + "?antom_trade_no=" + url.QueryEscape(tradeNo)
+}
+
+func validateAntomReturnOrigin(rawOrigin string) string {
+	parsed, err := url.Parse(strings.TrimSpace(rawOrigin))
+	if err != nil || parsed.User != nil || parsed.Hostname() == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return ""
+	}
+	if parsed.Path != "" && parsed.Path != "/" {
+		return ""
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return ""
+	}
+	return strings.TrimRight(parsed.Scheme+"://"+parsed.Host, "/")
+}
+
 func RequestAntomPay(c *gin.Context) {
 	settings := operation_setting.GetPaymentSetting()
 	if !operation_setting.IsPaymentComplianceConfirmed() || !antomEnabled(settings) {
@@ -135,7 +169,7 @@ func RequestAntomPay(c *gin.Context) {
 		Currency:         "USD",
 		Description:      fmt.Sprintf("Newtoken wallet top-up (%d CNY credit)", req.Amount),
 		NotifyURL:        settings.AntomNotifyURL,
-		ReturnURL:        paymentReturnPath("/console/topup") + "?antom_trade_no=" + tradeNo,
+		ReturnURL:        antomReturnURL(c, tradeNo),
 		BuyerReferenceID: fmt.Sprintf("newapi-user-%d", userID),
 	}
 	response, responseBody, err := antomNodeRequest(c, settings, "/new-api/antom/create", payload)
