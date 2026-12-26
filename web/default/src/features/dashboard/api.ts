@@ -66,6 +66,49 @@ export async function getUserQuotaDataByUsers(params: {
   return res.data
 }
 
+export interface ModelUserQuotaTotal {
+  user_id: number
+  username: string
+  quota: number
+}
+
+export interface ModelUserQuotaBucket {
+  user_id?: number
+  username?: string
+  created_at: number
+  quota: number
+}
+
+export interface ModelUserQuotaAnalysis {
+  users: ModelUserQuotaTotal[]
+  totals: ModelUserQuotaBucket[]
+  user_series: ModelUserQuotaBucket[]
+}
+
+export async function getModelUserQuotaModels(params: {
+  start_timestamp: number
+  end_timestamp: number
+}) {
+  const res = await api.get<{ success: boolean; data: { models: string[] } }>(
+    '/api/data/model-users',
+    { params }
+  )
+  return res.data
+}
+
+export async function getModelUserQuotaAnalysis(params: {
+  model_name: string
+  start_timestamp: number
+  end_timestamp: number
+  top: number
+}) {
+  const res = await api.get<{
+    success: boolean
+    data: ModelUserQuotaAnalysis
+  }>('/api/data/model-users', { params })
+  return res.data
+}
+
 export async function getFlowQuotaDates(
   params: {
     start_timestamp: number

@@ -92,6 +92,43 @@ func GetUserQuotaDates(c *gin.Context) {
 	return
 }
 
+func GetModelUserQuotaAnalysis(c *gin.Context) {
+	startTimestamp, err := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
+	if err != nil || startTimestamp <= 0 {
+		common.ApiErrorMsg(c, "invalid start_timestamp")
+		return
+	}
+	endTimestamp, err := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	if err != nil || endTimestamp < startTimestamp {
+		common.ApiErrorMsg(c, "invalid end_timestamp")
+		return
+	}
+	if endTimestamp-startTimestamp > 366*24*60*60 {
+		common.ApiErrorMsg(c, "time range cannot exceed 366 days")
+		return
+	}
+	modelName := c.Query("model_name")
+	if modelName == "" {
+		models, queryErr := model.GetQuotaModels(startTimestamp, endTimestamp)
+		if queryErr != nil {
+			common.ApiError(c, queryErr)
+			return
+		}
+		common.ApiSuccess(c, gin.H{"models": models})
+		return
+	}
+	limit, _ := strconv.Atoi(c.Query("top"))
+	if limit != 20 && limit != 50 {
+		limit = 10
+	}
+	data, queryErr := model.GetModelUserQuotaAnalysis(modelName, startTimestamp, endTimestamp, limit)
+	if queryErr != nil {
+		common.ApiError(c, queryErr)
+		return
+	}
+	common.ApiSuccess(c, data)
+}
+
 func GetAllFlowQuotaDates(c *gin.Context) {
 	startTimestamp, endTimestamp, ok := parseFlowQuotaTimeRange(c)
 	if !ok {

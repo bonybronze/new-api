@@ -570,6 +570,7 @@ func SetApiRouter(router *gin.Engine) {
 		dataRoute.GET("/user/:username", middleware.AdminAuth(), controller.GetQuotaDatesByUsername)
 		dataRoute.GET("/root/user/:username", middleware.RootAuth(), controller.GetQuotaDatesByUsername)
 		dataRoute.GET("/users", middleware.RootAuth(), controller.GetQuotaDatesByUser)
+		dataRoute.GET("/model-users", middleware.RootAuth(), controller.GetModelUserQuotaAnalysis)
 		dataRoute.GET("/self", middleware.UserAuth(), controller.GetUserQuotaDates)
 		dataRoute.GET("/flow", middleware.RootAuth(), controller.GetAllFlowQuotaDates)
 		dataRoute.GET("/flow/self", middleware.UserAuth(), controller.GetUserFlowQuotaDates)

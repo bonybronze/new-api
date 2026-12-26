@@ -132,6 +132,31 @@ func TestGetFlowQuotaDataUsesQuotaDataRoleSpecificDimensions(t *testing.T) {
 	require.Equal(t, 175, selfRows[0].Quota)
 }
 
+func TestGetModelUserQuotaAnalysisAggregatesModelConsumptionByUserAndHour(t *testing.T) {
+	truncateTables(t)
+	for _, row := range []QuotaData{
+		{UserID: 1, Username: "alice", ModelName: "video-a", CreatedAt: 3600, Quota: 120},
+		{UserID: 1, Username: "alice", ModelName: "video-a", CreatedAt: 3600, Quota: -20},
+		{UserID: 2, Username: "bob", ModelName: "video-a", CreatedAt: 7200, Quota: 50},
+		{UserID: 3, Username: "charlie", ModelName: "video-b", CreatedAt: 3600, Quota: 900},
+	} {
+		seedFlowQuotaData(t, row)
+	}
+
+	models, err := GetQuotaModels(0, 8000)
+	require.NoError(t, err)
+	require.Equal(t, []string{"video-a", "video-b"}, models)
+
+	analysis, err := GetModelUserQuotaAnalysis("video-a", 0, 8000, 1)
+	require.NoError(t, err)
+	require.Len(t, analysis.Users, 1)
+	require.Equal(t, "alice", analysis.Users[0].Username)
+	require.EqualValues(t, 100, analysis.Users[0].Quota)
+	require.Len(t, analysis.Totals, 2)
+	require.Len(t, analysis.UserSeries, 1)
+	require.EqualValues(t, 100, analysis.UserSeries[0].Quota)
+}
+
 func TestLogQuotaDataSplitsRowsByUseGroupTokenChannelAndNode(t *testing.T) {
 	truncateTables(t)
 	CacheQuotaDataLock.Lock()

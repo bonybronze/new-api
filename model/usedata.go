@@ -25,6 +25,65 @@ type QuotaData struct {
 	Quota     int    `json:"quota" gorm:"default:0"`
 }
 
+type ModelUserQuotaTotal struct {
+	UserID   int    `json:"user_id" gorm:"column:user_id"`
+	Username string `json:"username" gorm:"column:username"`
+	Quota    int64  `json:"quota" gorm:"column:quota"`
+}
+
+type ModelUserQuotaBucket struct {
+	UserID    int    `json:"user_id,omitempty" gorm:"column:user_id"`
+	Username  string `json:"username,omitempty" gorm:"column:username"`
+	CreatedAt int64  `json:"created_at" gorm:"column:created_at"`
+	Quota     int64  `json:"quota" gorm:"column:quota"`
+}
+
+type ModelUserQuotaAnalysis struct {
+	Users      []ModelUserQuotaTotal  `json:"users"`
+	Totals     []ModelUserQuotaBucket `json:"totals"`
+	UserSeries []ModelUserQuotaBucket `json:"user_series"`
+}
+
+func GetQuotaModels(startTime, endTime int64) ([]string, error) {
+	var models []string
+	err := DB.Table("quota_data").Distinct("model_name").
+		Where("model_name <> '' AND created_at >= ? AND created_at <= ?", startTime, endTime).
+		Order("model_name ASC").Pluck("model_name", &models).Error
+	return models, err
+}
+
+func GetModelUserQuotaAnalysis(modelName string, startTime, endTime int64, limit int) (*ModelUserQuotaAnalysis, error) {
+	analysis := &ModelUserQuotaAnalysis{
+		Users:      make([]ModelUserQuotaTotal, 0),
+		Totals:     make([]ModelUserQuotaBucket, 0),
+		UserSeries: make([]ModelUserQuotaBucket, 0),
+	}
+	base := DB.Table("quota_data").Where("model_name = ? AND created_at >= ? AND created_at <= ?", modelName, startTime, endTime)
+	if err := base.Select("user_id, MAX(username) AS username, SUM(quota) AS quota").
+		Where("user_id > 0").Group("user_id").Order("quota DESC").Limit(limit).
+		Find(&analysis.Users).Error; err != nil {
+		return nil, err
+	}
+	if err := DB.Table("quota_data").Select("created_at, SUM(quota) AS quota").
+		Where("model_name = ? AND created_at >= ? AND created_at <= ?", modelName, startTime, endTime).
+		Group("created_at").Order("created_at ASC").Find(&analysis.Totals).Error; err != nil {
+		return nil, err
+	}
+	if len(analysis.Users) == 0 {
+		return analysis, nil
+	}
+	userIDs := make([]int, 0, len(analysis.Users))
+	for _, user := range analysis.Users {
+		userIDs = append(userIDs, user.UserID)
+	}
+	if err := DB.Table("quota_data").Select("user_id, MAX(username) AS username, created_at, SUM(quota) AS quota").
+		Where("model_name = ? AND created_at >= ? AND created_at <= ? AND user_id IN ?", modelName, startTime, endTime, userIDs).
+		Group("user_id, created_at").Order("created_at ASC").Find(&analysis.UserSeries).Error; err != nil {
+		return nil, err
+	}
+	return analysis, nil
+}
+
 type QuotaDataLogParams struct {
 	UserID    int
 	Username  string

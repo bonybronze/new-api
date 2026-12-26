@@ -22,7 +22,6 @@ import { useState, useCallback, useMemo, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
-import { UserCurrencyNote } from '@/components/user-currency-note'
 import { FadeIn } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -32,14 +31,15 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { UserCurrencyNote } from '@/components/user-currency-note'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { ModelsChartPreferences } from './components/models/models-chart-preferences'
 import { ModelsFilter } from './components/models/models-filter-dialog'
 import { PendingApprovals } from './components/models/pending-approvals'
-import { OverviewDashboard } from './components/overview/overview-dashboard'
 import { AccountMonitor } from './components/overview/account-monitor'
+import { OverviewDashboard } from './components/overview/overview-dashboard'
 import { DEFAULT_TIME_GRANULARITY } from './constants'
 import {
   buildDefaultDashboardFilters,
@@ -71,6 +71,12 @@ const LazyLogStatCards = lazy(() =>
 const LazyModelCharts = lazy(() =>
   import('./components/models/model-charts').then((m) => ({
     default: m.ModelCharts,
+  }))
+)
+
+const LazyModelUserConsumption = lazy(() =>
+  import('./components/models/model-user-consumption').then((m) => ({
+    default: m.ModelUserConsumption,
   }))
 )
 
@@ -193,6 +199,9 @@ export function Dashboard() {
     }
   )
   const [flowSensitiveVisible, setFlowSensitiveVisible] = useState(true)
+  const [modelAnalyticsView, setModelAnalyticsView] = useState<
+    'models' | 'users'
+  >('models')
 
   const handleFilterChange = useCallback((filters: DashboardFilters) => {
     setModelFilters(filters)
@@ -298,7 +307,9 @@ export function Dashboard() {
     <SectionPageLayout>
       <SectionPageLayout.Title>{t(meta.titleKey)}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        {(activeSection === 'overview' || activeSection === 'models') && <UserCurrencyNote />}
+        {(activeSection === 'overview' || activeSection === 'models') && (
+          <UserCurrencyNote />
+        )}
         <div className='space-y-3 sm:space-y-4'>
           {activeSection === 'models' && <AccountMonitor />}
           {activeSection !== 'overview' && (
@@ -326,52 +337,81 @@ export function Dashboard() {
           {activeSection === 'overview' && <OverviewDashboard />}
           {activeSection === 'models' && (
             <>
-              {isRoot && <PendingApprovals />}
-              <FadeIn>
-                <Suspense fallback={<LogStatCardsFallback />}>
-                  <LazyLogStatCards
-                    filters={modelFilters}
-                    onDataUpdate={handleDataUpdate}
-                    refreshKey={modelDataRefreshKey}
-                  />
-                </Suspense>
-              </FadeIn>
-              {isAdmin && (
-                <FadeIn delay={0.05}>
-                  <Suspense fallback={<PerformanceOverviewFallback />}>
-                    <LazyPerformanceOverview />
+              {isRoot && (
+                <Tabs
+                  value={modelAnalyticsView}
+                  onValueChange={(value) =>
+                    setModelAnalyticsView(value as 'models' | 'users')
+                  }
+                >
+                  <TabsList>
+                    <TabsTrigger value='models'>
+                      {t('Model Call Analytics')}
+                    </TabsTrigger>
+                    <TabsTrigger value='users'>
+                      {t('Model User Consumption')}
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              )}
+              {isRoot && modelAnalyticsView === 'users' ? (
+                <FadeIn>
+                  <Suspense fallback={<ModelChartsFallback />}>
+                    <LazyModelUserConsumption filters={modelFilters} />
                   </Suspense>
                 </FadeIn>
+              ) : (
+                <>
+                  {isRoot && <PendingApprovals />}
+                  <FadeIn>
+                    <Suspense fallback={<LogStatCardsFallback />}>
+                      <LazyLogStatCards
+                        filters={modelFilters}
+                        onDataUpdate={handleDataUpdate}
+                        refreshKey={modelDataRefreshKey}
+                      />
+                    </Suspense>
+                  </FadeIn>
+                  {isAdmin && (
+                    <FadeIn delay={0.05}>
+                      <Suspense fallback={<PerformanceOverviewFallback />}>
+                        <LazyPerformanceOverview />
+                      </Suspense>
+                    </FadeIn>
+                  )}
+                  <FadeIn delay={0.1}>
+                    <Suspense fallback={<ModelChartsFallback />}>
+                      <LazyConsumptionDistributionChart
+                        data={modelData}
+                        loading={dataLoading}
+                        defaultChartType={
+                          chartPreferences.consumptionDistributionChart
+                        }
+                        timeGranularity={
+                          modelFilters.time_granularity ||
+                          DEFAULT_TIME_GRANULARITY
+                        }
+                        onRefresh={() =>
+                          setModelDataRefreshKey((current) => current + 1)
+                        }
+                      />
+                    </Suspense>
+                  </FadeIn>
+                  <FadeIn delay={0.15}>
+                    <Suspense fallback={<ModelChartsFallback />}>
+                      <LazyModelCharts
+                        data={modelData}
+                        loading={dataLoading}
+                        defaultChartTab={chartPreferences.modelAnalyticsChart}
+                        timeGranularity={
+                          modelFilters.time_granularity ||
+                          DEFAULT_TIME_GRANULARITY
+                        }
+                      />
+                    </Suspense>
+                  </FadeIn>
+                </>
               )}
-              <FadeIn delay={0.1}>
-                <Suspense fallback={<ModelChartsFallback />}>
-                  <LazyConsumptionDistributionChart
-                    data={modelData}
-                    loading={dataLoading}
-                    defaultChartType={
-                      chartPreferences.consumptionDistributionChart
-                    }
-                    timeGranularity={
-                      modelFilters.time_granularity || DEFAULT_TIME_GRANULARITY
-                    }
-                    onRefresh={() =>
-                      setModelDataRefreshKey((current) => current + 1)
-                    }
-                  />
-                </Suspense>
-              </FadeIn>
-              <FadeIn delay={0.15}>
-                <Suspense fallback={<ModelChartsFallback />}>
-                  <LazyModelCharts
-                    data={modelData}
-                    loading={dataLoading}
-                    defaultChartTab={chartPreferences.modelAnalyticsChart}
-                    timeGranularity={
-                      modelFilters.time_granularity || DEFAULT_TIME_GRANULARITY
-                    }
-                  />
-                </Suspense>
-              </FadeIn>
             </>
           )}
           {activeSection === 'users' && (
