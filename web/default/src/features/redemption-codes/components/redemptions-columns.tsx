@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type ColumnDef } from '@tanstack/react-table'
+import type { ColumnDef } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
 
 import { MaskedValueDisplay } from '@/components/masked-value-display'
@@ -32,7 +32,7 @@ import { formatQuota, formatTimestampToDate } from '@/lib/format'
 
 import { REDEMPTION_FILTER_EXPIRED, REDEMPTION_STATUSES } from '../constants'
 import { isRedemptionExpired, isTimestampExpired } from '../lib'
-import { type Redemption } from '../types'
+import type { Redemption } from '../types'
 import { DataTableRowActions } from './data-table-row-actions'
 
 export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
@@ -184,15 +184,24 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
       size: 180,
     },
     {
+      accessorKey: 'valid_days',
+      header: t('Valid days after redemption'),
+      cell: ({ row }) =>
+        row.original.valid_days
+          ? t('{{days}} days', { days: row.original.valid_days })
+          : '—',
+      size: 130,
+    },
+    {
       accessorKey: 'expired_time',
-      header: t('Expires'),
+      header: t('Redeem by'),
       meta: { mobileHidden: true },
       cell: ({ row }) => {
         const expiredTime = row.getValue('expired_time') as number
         if (expiredTime === 0) {
           return (
             <StatusBadge
-              label={t('Never')}
+              label={t('Not configured')}
               variant='neutral'
               copyable={false}
               className='-ml-1.5'
@@ -233,7 +242,7 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
                   className='cursor-help'
                 />
               }
-            ></TooltipTrigger>
+            />
             <TooltipContent>
               <div className='space-y-1 text-xs'>
                 <div>

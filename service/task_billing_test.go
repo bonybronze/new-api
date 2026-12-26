@@ -38,6 +38,8 @@ func TestMain(m *testing.M) {
 
 	if err := db.AutoMigrate(
 		&model.Task{},
+		&model.RedemptionGrant{},
+		&model.RedemptionUsage{},
 		&model.User{},
 		&model.Token{},
 		&model.Log{},

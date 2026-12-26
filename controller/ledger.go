@@ -153,7 +153,7 @@ func RechargeAvailable(c *gin.Context) {
 
 	// Debit the wallet quota first, then credit the available balance. If the
 	// ledger post fails we return the quota so no funds are lost.
-	if err := model.DecreaseUserQuota(userId, quota, true); err != nil {
+	if err := model.DebitTransferableBalance(userId, quota); err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -180,7 +180,7 @@ type withdrawEarningsRequest struct {
 // forfeited (not credited anywhere), so a 10-unit withdrawal credits 9.5 to the
 // wallet.
 const (
-	minWithdrawAvailableMicros int64 = 10_000_000 // 10 units (1 unit = 1,000,000 micros)
+	minWithdrawAvailableMicros  int64 = 10_000_000 // 10 units (1 unit = 1,000,000 micros)
 	withdrawAvailableFeeRatePpm int64 = 50_000     // 5% (parts-per-million)
 )
 

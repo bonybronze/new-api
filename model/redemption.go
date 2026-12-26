@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type Redemption struct {
@@ -23,7 +24,8 @@ type Redemption struct {
 	Count        int            `json:"count" gorm:"-:all"` // only for api request
 	UsedUserId   int            `json:"used_user_id"`
 	DeletedAt    gorm.DeletedAt `gorm:"index"`
-	ExpiredTime  int64          `json:"expired_time" gorm:"bigint"` // 过期时间，0 表示不过期
+	ExpiredTime  int64          `json:"expired_time" gorm:"bigint"` // 兑换截止时间
+	ValidDays    int            `json:"valid_days" gorm:"default:0"`
 }
 
 func GetAllRedemptions(startIdx int, num int) (redemptions []*Redemption, total int64, err error) {
@@ -112,47 +114,57 @@ func GetRedemptionById(id int) (*Redemption, error) {
 	return &redemption, err
 }
 
-func Redeem(key string, userId int) (quota int, err error) {
-	if key == "" {
-		return 0, errors.New("未提供兑换码")
+func Redeem(key string, userId int) (int, error) {
+	grant, err := RedeemGrant(key, userId)
+	if err != nil {
+		return 0, err
 	}
-	if userId == 0 {
-		return 0, errors.New("无效的 user id")
-	}
-	redemption := &Redemption{}
+	return grant.Quota, nil
+}
 
-	keyCol := "`key`"
-	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
-		keyCol = `"key"`
+func RedeemGrant(key string, userId int) (*RedemptionGrant, error) {
+	if key == "" || userId <= 0 {
+		return nil, ErrRedeemFailed
 	}
+	var grant RedemptionGrant
 	common.RandomSleep()
-	err = DB.Transaction(func(tx *gorm.DB) error {
-		err := tx.Set("gorm:query_option", "FOR UPDATE").Where(keyCol+" = ?", key).First(redemption).Error
-		if err != nil {
-			return errors.New("无效的兑换码")
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var redemption Redemption
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where(&Redemption{Key: key}).First(&redemption).Error; err != nil {
+			return ErrRedeemFailed
 		}
-		if redemption.Status != common.RedemptionCodeStatusEnabled {
-			return errors.New("该兑换码已被使用")
-		}
-		if redemption.ExpiredTime != 0 && redemption.ExpiredTime < common.GetTimestamp() {
-			return errors.New("该兑换码已过期")
-		}
-		err = tx.Model(&User{}).Where("id = ?", userId).Update("quota", gorm.Expr("quota + ?", redemption.Quota)).Error
+		user, err := lockGrantUser(tx, userId)
 		if err != nil {
 			return err
 		}
-		redemption.RedeemedTime = common.GetTimestamp()
-		redemption.Status = common.RedemptionCodeStatusUsed
-		redemption.UsedUserId = userId
-		err = tx.Save(redemption).Error
-		return err
+		now := common.GetTimestamp()
+		if redemption.Status != common.RedemptionCodeStatusEnabled || redemption.RedeemedTime != 0 || redemption.UsedUserId != 0 ||
+			redemption.ExpiredTime <= now || !ValidGrantTerms(redemption.Quota, redemption.ValidDays) {
+			return ErrRedeemFailed
+		}
+		claim := tx.Model(&redemption).Where("status = ? AND redeemed_time = 0 AND used_user_id = 0", common.RedemptionCodeStatusEnabled).
+			Updates(map[string]any{"status": common.RedemptionCodeStatusUsed, "used_user_id": userId, "redeemed_time": now})
+		if claim.Error != nil {
+			return claim.Error
+		}
+		if claim.RowsAffected != 1 {
+			return ErrRedeemFailed
+		}
+		grant = RedemptionGrant{UserID: userId, RedemptionID: redemption.Id, Name: redemption.Name,
+			Quota: redemption.Quota, QuotaBefore: user.Quota, UsedQuotaBefore: user.UsedQuota,
+			RedeemedAt: now, ExpiresAt: now + int64(redemption.ValidDays)*86400, Status: "active"}
+		if err := tx.Create(&grant).Error; err != nil {
+			return err
+		}
+		return tx.Model(user).UpdateColumn("quota", gorm.Expr("quota + ?", redemption.Quota)).Error
 	})
 	if err != nil {
 		common.SysError("redemption failed: " + err.Error())
-		return 0, ErrRedeemFailed
+		return nil, ErrRedeemFailed
 	}
-	RecordLog(userId, LogTypeTopup, fmt.Sprintf("通过兑换码充值 %s，兑换码ID %d", logger.LogQuota(redemption.Quota), redemption.Id))
-	return redemption.Quota, nil
+	refreshGrantCache(userId)
+	RecordLog(userId, LogTypeTopup, fmt.Sprintf("通过兑换码充值 %s，兑换码ID %d", logger.LogQuota(grant.Quota), grant.RedemptionID))
+	return &grant, nil
 }
 
 func (redemption *Redemption) Insert() error {
@@ -166,11 +178,16 @@ func (redemption *Redemption) SelectUpdate() error {
 	return DB.Model(redemption).Select("redeemed_time", "status").Updates(redemption).Error
 }
 
-// Update Make sure your token's fields is completed, because this will update non-zero values
 func (redemption *Redemption) Update() error {
-	var err error
-	err = DB.Model(redemption).Select("name", "status", "quota", "redeemed_time", "expired_time").Updates(redemption).Error
-	return err
+	res := DB.Model(redemption).Where("redeemed_time = 0 AND used_user_id = 0 AND status <> ?", common.RedemptionCodeStatusUsed).
+		Select("name", "status", "quota", "valid_days", "expired_time").Updates(redemption)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return errors.New("redemption is no longer editable")
+	}
+	return nil
 }
 
 func (redemption *Redemption) Delete() error {

@@ -25,7 +25,7 @@ import {
   REDEMPTION_VALIDATION,
   getRedemptionFormErrorMessages,
 } from '../constants'
-import { type RedemptionFormData, type Redemption } from '../types'
+import type { RedemptionFormData, Redemption } from '../types'
 
 // ============================================================================
 // Form Schema (use getRedemptionFormSchema(t) in components for i18n messages)
@@ -38,8 +38,15 @@ export function getRedemptionFormSchema(t: TFunction) {
       .string()
       .min(REDEMPTION_VALIDATION.NAME_MIN_LENGTH, msg.NAME_LENGTH_INVALID)
       .max(REDEMPTION_VALIDATION.NAME_MAX_LENGTH, msg.NAME_LENGTH_INVALID),
-    quota_dollars: z.number().min(0, t('Quota must be a positive number')),
-    expired_time: z.date().optional(),
+    quota_dollars: z.number().positive(t('Quota must be a positive number')),
+    expired_time: z
+      .date()
+      .optional()
+      .refine(
+        (value) => value && value.getTime() > Date.now(),
+        t('Choose a future redemption deadline')
+      ),
+    valid_days: z.number().int().min(1).max(3650),
     count: z
       .number()
       .min(REDEMPTION_VALIDATION.COUNT_MIN, msg.COUNT_INVALID)
@@ -51,6 +58,7 @@ export function getRedemptionFormSchema(t: TFunction) {
 export type RedemptionFormValues = {
   name: string
   quota_dollars: number
+  valid_days: number
   expired_time?: Date
   count?: number
 }
@@ -62,6 +70,7 @@ export type RedemptionFormValues = {
 export const REDEMPTION_FORM_DEFAULT_VALUES: RedemptionFormValues = {
   name: '',
   quota_dollars: 10,
+  valid_days: 7,
   expired_time: undefined,
   count: 1,
 }
@@ -79,6 +88,7 @@ export function transformFormDataToPayload(
   return {
     name: data.name,
     quota: parseQuotaFromDollars(data.quota_dollars),
+    valid_days: data.valid_days,
     expired_time: data.expired_time
       ? Math.floor(data.expired_time.getTime() / 1000)
       : 0,
@@ -94,6 +104,7 @@ export function transformRedemptionToFormDefaults(
 ): RedemptionFormValues {
   return {
     name: redemption.name,
+    valid_days: redemption.valid_days || 7,
     quota_dollars: quotaUnitsToDollars(redemption.quota),
     expired_time:
       redemption.expired_time > 0

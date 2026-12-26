@@ -17,7 +17,6 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { useTranslation } from '@/hooks/use-user-display-translation'
 import { toast } from 'sonner'
 
 import { CopyButton } from '@/components/copy-button'
@@ -35,16 +34,16 @@ import {
 } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { UserCurrencyNote } from '@/components/user-currency-note'
 import { UserConsumptionDialog } from '@/features/users/components/user-consumption-dialog'
 import type { User } from '@/features/users/types'
 import { getAffiliateCode } from '@/features/wallet/api'
 import { generateAffiliateLink } from '@/features/wallet/lib/affiliate'
+import { useTranslation } from '@/hooks/use-user-display-translation'
 import { api } from '@/lib/api'
-import { formatQuota, parseQuotaFromDollars } from '@/lib/user-display-format'
 import { formatQuota as formatSettlementQuota } from '@/lib/format'
-import { getCurrencyLabel as getSettlementCurrencyLabel } from '@/lib/currency'
 import { isUserUSDDisplay } from '@/lib/user-display-currency'
-import { UserCurrencyNote } from '@/components/user-currency-note'
+import { formatQuota } from '@/lib/user-display-format'
 import { useAuthStore } from '@/stores/auth-store'
 
 type AffiliateUser = {
@@ -111,7 +110,6 @@ type AffiliateSettlementBatchResponse = {
 
 type AffiliateDialog =
   | { type: 'consumption'; user: AffiliateUser }
-  | { type: 'transfer'; user: AffiliateUser }
   | { type: 'groups'; user: AffiliateUser }
   | { type: 'settlement'; user: AffiliateUser }
   | null
@@ -126,16 +124,16 @@ function getShanghaiDateString(date: Date): string {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(date)
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+  const values = Object.fromEntries(
+    parts.map((part) => [part.type, part.value])
+  )
   return `${values.year}-${values.month}-${values.day}`
 }
 
 function getYesterdayShanghaiDate(): string {
   const today = getShanghaiDateString(new Date())
   const [year, month, day] = today.split('-').map(Number)
-  return new Date(Date.UTC(year, month - 1, day - 1))
-    .toISOString()
-    .slice(0, 10)
+  return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10)
 }
 
 function getShanghaiExclusiveEnd(date: string): number {
@@ -233,7 +231,6 @@ export function Affiliate() {
   const [usersPage, setUsersPage] = useState(1)
   const [settlementsPage, setSettlementsPage] = useState(1)
   const [dialog, setDialog] = useState<AffiliateDialog>(null)
-  const [amount, setAmount] = useState('')
   const [groups, setGroups] = useState<string[]>([])
   const [availableGroups, setAvailableGroups] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
@@ -690,32 +687,6 @@ export function Affiliate() {
     setDialog({ type: 'groups', user })
   }
 
-  const transferQuota = async () => {
-    if (dialog?.type !== 'transfer') return
-    const quota = parseQuotaFromDollars(Number(amount))
-    if (!Number.isFinite(quota) || quota <= 0) {
-      toast.error(t('Transfer amount must be greater than 0'))
-      return
-    }
-    setSubmitting(true)
-    try {
-      const res = await api.post(
-        `/api/user/affiliate/users/${dialog.user.id}/transfer-quota`,
-        { quota }
-      )
-      if (!res.data.success) {
-        toast.error(res.data.message || t('Transfer failed'))
-        return
-      }
-      toast.success(t('Quota transferred successfully'))
-      setDialog(null)
-      setAmount('')
-      await refetch()
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   const addGroups = async () => {
     if (dialog?.type !== 'groups' || groups.length === 0) return
     setSubmitting(true)
@@ -858,17 +829,6 @@ export function Affiliate() {
       >
         <ListChecks />
         {t('View tasks')}
-      </Button>
-      <Button
-        size='sm'
-        variant='outline'
-        className={compact ? 'w-full' : undefined}
-        onClick={() => {
-          setAmount('')
-          setDialog({ type: 'transfer', user })
-        }}
-      >
-        {t('Transfer quota')}
       </Button>
       <Button
         size='sm'
@@ -1613,12 +1573,16 @@ export function Affiliate() {
                   <div className='flex flex-wrap items-center gap-2 sm:ml-auto'>
                     <span className='text-muted-foreground text-xs'>
                       {settlementBatchStatusResponse?.data
-                        ? t('Batch settlement remaining this week: {{remaining}} / {{limit}}', {
-                            remaining:
-                              settlementBatchStatusResponse.data.weekly_remaining,
-                            limit:
-                              settlementBatchStatusResponse.data.weekly_limit,
-                          })
+                        ? t(
+                            'Batch settlement remaining this week: {{remaining}} / {{limit}}',
+                            {
+                              remaining:
+                                settlementBatchStatusResponse.data
+                                  .weekly_remaining,
+                              limit:
+                                settlementBatchStatusResponse.data.weekly_limit,
+                            }
+                          )
                         : t('Loading batch settlement limit...')}
                     </span>
                     <Button
@@ -2206,8 +2170,16 @@ export function Affiliate() {
               ))}
               <div className='flex justify-between pt-2 font-semibold'>
                 <span>{t('Total')}</span>
-                <span>{formatQuota(selectedSettlement.total_commission)}
-                  {isUserUSDDisplay() && <span className='block text-xs text-muted-foreground'>{t('Settlement amount (CNY)')}: {formatSettlementQuota(selectedSettlement.total_commission)}</span>}
+                <span>
+                  {formatQuota(selectedSettlement.total_commission)}
+                  {isUserUSDDisplay() && (
+                    <span className='text-muted-foreground block text-xs'>
+                      {t('Settlement amount (CNY)')}:{' '}
+                      {formatSettlementQuota(
+                        selectedSettlement.total_commission
+                      )}
+                    </span>
+                  )}
                 </span>
               </div>
             </div>
@@ -2340,13 +2312,16 @@ export function Affiliate() {
                   />
                 </label>
                 <p className='text-muted-foreground text-xs'>
-                  {t('Batch settlement remaining this week: {{remaining}} / {{limit}}', {
-                    remaining:
-                      settlementBatchStatusResponse?.data?.weekly_remaining ??
-                      0,
-                    limit:
-                      settlementBatchStatusResponse?.data?.weekly_limit ?? 2,
-                  })}
+                  {t(
+                    'Batch settlement remaining this week: {{remaining}} / {{limit}}',
+                    {
+                      remaining:
+                        settlementBatchStatusResponse?.data?.weekly_remaining ??
+                        0,
+                      limit:
+                        settlementBatchStatusResponse?.data?.weekly_limit ?? 2,
+                    }
+                  )}
                 </p>
               </div>
               <div className='bg-muted/30 text-muted-foreground rounded-md border p-3 text-xs'>
@@ -2385,7 +2360,10 @@ export function Affiliate() {
                         formatQuota(batchSettlementPreview.total_commission),
                       ],
                     ].map(([label, value]) => (
-                      <div key={String(label)} className='bg-muted/30 rounded-md border p-2.5'>
+                      <div
+                        key={String(label)}
+                        className='bg-muted/30 rounded-md border p-2.5'
+                      >
                         <div className='text-muted-foreground text-xs'>
                           {label}
                         </div>
@@ -2437,7 +2415,9 @@ export function Affiliate() {
                       value={settlementRemark}
                       maxLength={2000}
                       rows={3}
-                      onChange={(event) => setSettlementRemark(event.target.value)}
+                      onChange={(event) =>
+                        setSettlementRemark(event.target.value)
+                      }
                       placeholder={t('Enter calculation remark')}
                     />
                   </label>
@@ -2451,7 +2431,10 @@ export function Affiliate() {
                       multiple
                       disabled={batchSettlementSubmitting}
                       onChange={async (event) => {
-                        const files = [...(event.target.files || [])].slice(0, 3)
+                        const files = [...(event.target.files || [])].slice(
+                          0,
+                          3
+                        )
                         const keys: string[] = []
                         for (const file of files) {
                           if (file.size > 10 * 1024 * 1024) {
@@ -2488,11 +2471,17 @@ export function Affiliate() {
             <div className='space-y-3'>
               <div className='grid grid-cols-3 gap-2'>
                 {[
-                  [t('Created applications'), batchSettlementResult.created_count],
+                  [
+                    t('Created applications'),
+                    batchSettlementResult.created_count,
+                  ],
                   [t('Skipped'), batchSettlementResult.skipped_count],
                   [t('Failed'), batchSettlementResult.failed_count],
                 ].map(([label, value]) => (
-                  <div key={String(label)} className='bg-muted/30 rounded-md border p-3 text-center'>
+                  <div
+                    key={String(label)}
+                    className='bg-muted/30 rounded-md border p-3 text-center'
+                  >
                     <div className='text-muted-foreground text-xs'>{label}</div>
                     <div className='mt-1 text-lg font-semibold tabular-nums'>
                       {value}
@@ -2521,43 +2510,17 @@ export function Affiliate() {
                 ))}
               </div>
               <p className='text-muted-foreground text-xs'>
-                {t('Batch settlement remaining this week: {{remaining}} / {{limit}}', {
-                  remaining: batchSettlementResult.weekly_remaining,
-                  limit:
-                    settlementBatchStatusResponse?.data?.weekly_limit ?? 2,
-                })}
+                {t(
+                  'Batch settlement remaining this week: {{remaining}} / {{limit}}',
+                  {
+                    remaining: batchSettlementResult.weekly_remaining,
+                    limit:
+                      settlementBatchStatusResponse?.data?.weekly_limit ?? 2,
+                  }
+                )}
               </p>
             </div>
           )}
-        </div>
-      </Dialog>
-
-      <Dialog
-        open={dialog?.type === 'transfer'}
-        onOpenChange={(open) => !open && setDialog(null)}
-        title={t('Transfer quota')}
-        description={dialog?.user.username}
-        footer={
-          <Button onClick={transferQuota} disabled={submitting || !amount}>
-            {t('Confirm transfer')}
-          </Button>
-        }
-      >
-        <div className='space-y-2'>
-          <label className='text-sm font-medium'>{t('Transfer amount')} ({getSettlementCurrencyLabel()})</label>
-          <Input
-            type='number'
-            min='0'
-            step='0.000001'
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            placeholder={t('Enter transfer amount')}
-          />
-          <p className='text-muted-foreground text-xs'>
-            {t(
-              'The amount is deducted from your balance and credited to the subordinate.'
-            )}
-          </p>
         </div>
       </Dialog>
 
@@ -2613,7 +2576,12 @@ export function Affiliate() {
               ))}
               <div className='pt-2 text-right font-semibold'>
                 {t('Total')}: {formatQuota(settlementPreview.total_commission)}
-                {isUserUSDDisplay() && <p className='text-muted-foreground text-xs'>{t('Settlement amount (CNY)')}: {formatSettlementQuota(settlementPreview.total_commission)}</p>}
+                {isUserUSDDisplay() && (
+                  <p className='text-muted-foreground text-xs'>
+                    {t('Settlement amount (CNY)')}:{' '}
+                    {formatSettlementQuota(settlementPreview.total_commission)}
+                  </p>
+                )}
               </div>
             </div>
           ) : (

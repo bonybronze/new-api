@@ -59,6 +59,7 @@ redemption.used: "該兌換碼已被使用"
 redemption.expired: "該兌換碼已過期"
 redemption.failed: "兌換失敗，請稍後重試"
 redemption.not_provided: "未提供兌換碼"
+redemption.terms_invalid: "額度必須大於零，兌換後有效期為 1 至 3650 天。"
 redemption.expire_time_invalid: "過期時間不能早於當前時間"
 
 # User messages

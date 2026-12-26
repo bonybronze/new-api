@@ -403,6 +403,13 @@ func PreConsumeTokenQuota(relayInfo *relaycommon.RelayInfo, quota int) error {
 	return nil
 }
 
+func walletChargeReference(info *relaycommon.RelayInfo) string {
+	if info.TaskRelayInfo != nil && info.PublicTaskID != "" {
+		return info.PublicTaskID
+	}
+	return info.RequestId
+}
+
 func PostConsumeQuota(relayInfo *relaycommon.RelayInfo, quota int, preConsumedQuota int, sendEmail bool) (err error) {
 
 	// 1) Consume from wallet quota OR subscription item
@@ -419,11 +426,7 @@ func PostConsumeQuota(relayInfo *relaycommon.RelayInfo, quota int, preConsumedQu
 		}
 	} else {
 		// Wallet
-		if quota > 0 {
-			err = model.DecreaseUserQuota(relayInfo.UserId, quota, false)
-		} else {
-			err = model.IncreaseUserQuota(relayInfo.UserId, -quota, false)
-		}
+		err = model.ChangeWalletCharge(relayInfo.UserId, walletChargeReference(relayInfo), quota)
 		if err != nil {
 			return err
 		}

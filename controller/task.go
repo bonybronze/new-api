@@ -74,7 +74,7 @@ func ForceFailTask(c *gin.Context) {
 	}
 
 	if quota > 0 {
-		if err := model.IncreaseUserQuota(task.UserId, quota, false); err != nil {
+		if err := model.ChangeWalletCharge(task.UserId, task.TaskID, -quota); err != nil {
 			common.SysLog(fmt.Sprintf("failed to refund force-failed task %s: %v", taskID, err))
 			common.ApiErrorMsg(c, "task marked as failed, but refund failed; please check the task logs")
 			return

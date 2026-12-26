@@ -59,6 +59,7 @@ redemption.used: "该兑换码已被使用"
 redemption.expired: "该兑换码已过期"
 redemption.failed: "兑换失败，请稍后重试"
 redemption.not_provided: "未提供兑换码"
+redemption.terms_invalid: "额度必须大于零，兑换后有效期为 1 至 3650 天。"
 redemption.expire_time_invalid: "过期时间不能早于当前时间"
 
 # User messages

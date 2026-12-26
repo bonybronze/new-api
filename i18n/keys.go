@@ -68,6 +68,7 @@ const (
 	MsgRedemptionExpired           = "redemption.expired"
 	MsgRedemptionFailed            = "redemption.failed"
 	MsgRedemptionNotProvided       = "redemption.not_provided"
+	MsgRedemptionTermsInvalid      = "redemption.terms_invalid"
 	MsgRedemptionExpireTimeInvalid = "redemption.expire_time_invalid"
 )
 

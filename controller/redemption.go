@@ -88,6 +88,10 @@ func AddRedemption(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgRedemptionCountMax)
 		return
 	}
+	if !model.ValidGrantTerms(redemption.Quota, redemption.ValidDays) {
+		common.ApiErrorI18n(c, i18n.MsgRedemptionTermsInvalid)
+		return
+	}
 	if valid, msg := validateExpiredTime(c, redemption.ExpiredTime); !valid {
 		c.JSON(http.StatusOK, gin.H{"success": false, "message": msg})
 		return
@@ -102,6 +106,7 @@ func AddRedemption(c *gin.Context) {
 			CreatedTime: common.GetTimestamp(),
 			Quota:       redemption.Quota,
 			ExpiredTime: redemption.ExpiredTime,
+			ValidDays:   redemption.ValidDays,
 		}
 		err = cleanRedemption.Insert()
 		if err != nil {
@@ -116,9 +121,11 @@ func AddRedemption(c *gin.Context) {
 		keys = append(keys, key)
 	}
 	recordManageAudit(c, "redemption.create", map[string]interface{}{
-		"name":  redemption.Name,
-		"count": redemption.Count,
-		"quota": logger.LogQuota(redemption.Quota),
+		"name":         redemption.Name,
+		"count":        redemption.Count,
+		"quota":        logger.LogQuota(redemption.Quota),
+		"valid_days":   redemption.ValidDays,
+		"expired_time": redemption.ExpiredTime,
 	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -160,6 +167,10 @@ func UpdateRedemption(c *gin.Context) {
 			c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "root permission required to edit redemption quota"})
 			return
 		}
+		if !model.ValidGrantTerms(redemption.Quota, redemption.ValidDays) {
+			common.ApiErrorI18n(c, i18n.MsgRedemptionTermsInvalid)
+			return
+		}
 		if valid, msg := validateExpiredTime(c, redemption.ExpiredTime); !valid {
 			c.JSON(http.StatusOK, gin.H{"success": false, "message": msg})
 			return
@@ -168,8 +179,13 @@ func UpdateRedemption(c *gin.Context) {
 		cleanRedemption.Name = redemption.Name
 		cleanRedemption.Quota = redemption.Quota
 		cleanRedemption.ExpiredTime = redemption.ExpiredTime
+		cleanRedemption.ValidDays = redemption.ValidDays
 	}
 	if statusOnly != "" {
+		if redemption.Status != common.RedemptionCodeStatusEnabled && redemption.Status != common.RedemptionCodeStatusDisabled {
+			common.ApiErrorI18n(c, i18n.MsgRedemptionInvalid)
+			return
+		}
 		cleanRedemption.Status = redemption.Status
 	}
 	err = cleanRedemption.Update()
@@ -200,7 +216,7 @@ func DeleteInvalidRedemption(c *gin.Context) {
 }
 
 func validateExpiredTime(c *gin.Context, expired int64) (bool, string) {
-	if expired != 0 && expired < common.GetTimestamp() {
+	if expired <= common.GetTimestamp() {
 		return false, i18n.T(c, i18n.MsgRedemptionExpireTimeInvalid)
 	}
 	return true, ""

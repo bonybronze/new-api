@@ -2,7 +2,6 @@ package controller
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,29 +13,28 @@ import (
 	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // AffiliateUser is the deliberately small, non-admin representation exposed
 // to an inviter. Keep this DTO separate from model.User to prevent accidental
 // exposure of credentials, bindings, settings, or admin permissions.
 type AffiliateUser struct {
-	Id          int    `json:"id"`
-	Username    string `json:"username"`
-	DisplayName string `json:"display_name"`
-	Status      int    `json:"status"`
-	Role        int    `json:"role"`
-	Quota       int    `json:"quota"`
-	UsedQuota   int    `json:"used_quota"`
-	Group       string `json:"group"`
-	InviterId   int    `json:"inviter_id"`
-	AffCount    int    `json:"aff_count"`
-	AffHistoryQuota int `json:"aff_history_quota"`
-	CreatedAt   int64  `json:"created_at"`
-	LastLoginAt int64  `json:"last_login_at"`
-	SalesRemark string `json:"sales_remark"`
-	SettlementAppliedToday bool `json:"settlement_applied_today"`
-	SettlementNextAvailableAt int64 `json:"settlement_next_available_at"`
+	Id                        int    `json:"id"`
+	Username                  string `json:"username"`
+	DisplayName               string `json:"display_name"`
+	Status                    int    `json:"status"`
+	Role                      int    `json:"role"`
+	Quota                     int    `json:"quota"`
+	UsedQuota                 int    `json:"used_quota"`
+	Group                     string `json:"group"`
+	InviterId                 int    `json:"inviter_id"`
+	AffCount                  int    `json:"aff_count"`
+	AffHistoryQuota           int    `json:"aff_history_quota"`
+	CreatedAt                 int64  `json:"created_at"`
+	LastLoginAt               int64  `json:"last_login_at"`
+	SalesRemark               string `json:"sales_remark"`
+	SettlementAppliedToday    bool   `json:"settlement_applied_today"`
+	SettlementNextAvailableAt int64  `json:"settlement_next_available_at"`
 }
 
 func affiliateDTO(u *model.User) AffiliateUser {
@@ -84,25 +82,45 @@ func GetAffiliateUsers(c *gin.Context) {
 		query = query.Where("(`group` = ? OR `group` LIKE ? OR `group` LIKE ? OR `group` LIKE ?)", group, group+",%", "%,"+group, "%,"+group+",%")
 	}
 	var total int64
-	if err := query.Count(&total).Error; err != nil { common.ApiError(c, err); return }
+	if err := query.Count(&total).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	var users []*model.User
-	if err := query.Omit("password", "access_token").Order("id DESC").Limit(page.GetPageSize()).Offset(page.GetStartIdx()).Find(&users).Error; err != nil { common.ApiError(c, err); return }
+	if err := query.Omit("password", "access_token").Order("id DESC").Limit(page.GetPageSize()).Offset(page.GetStartIdx()).Find(&users).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	userIDs := make([]int, 0, len(users))
-	for _, user := range users { userIDs = append(userIDs, user.Id) }
+	for _, user := range users {
+		userIDs = append(userIDs, user.Id)
+	}
 	var notes []model.AffiliateUserNote
 	if len(userIDs) > 0 {
-		if err := model.DB.Where("sales_id = ? AND target_user_id IN ?", salesID, userIDs).Find(&notes).Error; err != nil { common.ApiError(c, err); return }
+		if err := model.DB.Where("sales_id = ? AND target_user_id IN ?", salesID, userIDs).Find(&notes).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	}
 	noteByUser := make(map[int]string, len(notes))
-	for _, note := range notes { noteByUser[note.TargetUserId] = note.Remark }
+	for _, note := range notes {
+		noteByUser[note.TargetUserId] = note.Remark
+	}
 	todayStart, todayEnd := model.AffiliateSettlementDayBounds(time.Now())
 	settlementTargetIDs := make(map[int]bool, len(userIDs))
 	if len(userIDs) > 0 {
-		var appliedRows []struct { TargetUserId int `gorm:"column:target_user_id"` }
+		var appliedRows []struct {
+			TargetUserId int `gorm:"column:target_user_id"`
+		}
 		if err := model.DB.Model(&model.AffiliateSettlementApplication{}).
 			Select("DISTINCT target_user_id").Where("target_user_id IN ? AND created_at >= ? AND created_at < ?", userIDs, todayStart, todayEnd).
-			Scan(&appliedRows).Error; err != nil { common.ApiError(c, err); return }
-		for _, row := range appliedRows { settlementTargetIDs[row.TargetUserId] = true }
+			Scan(&appliedRows).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		for _, row := range appliedRows {
+			settlementTargetIDs[row.TargetUserId] = true
+		}
 	}
 	items := make([]AffiliateUser, 0, len(users))
 	for _, u := range users {
@@ -112,7 +130,8 @@ func GetAffiliateUsers(c *gin.Context) {
 		item.SettlementNextAvailableAt = todayEnd
 		items = append(items, item)
 	}
-	page.SetTotal(int(total)); page.SetItems(items)
+	page.SetTotal(int(total))
+	page.SetItems(items)
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"items": items, "total": total, "page": page.Page, "page_size": page.PageSize}})
 }
 
@@ -144,25 +163,43 @@ func GetAffiliateStats(c *gin.Context) {
 		}
 	}
 	var stats struct {
-		DirectSubordinates int64 `json:"direct_subordinates"`
-		TotalConsumption int64 `json:"total_consumption"`
+		DirectSubordinates     int64 `json:"direct_subordinates"`
+		TotalConsumption       int64 `json:"total_consumption"`
 		TotalSettledCommission int64 `json:"total_settled_commission"`
-		PaidCommission int64 `json:"paid_commission"`
-		PendingCommission int64 `json:"pending_commission"`
-		ApprovedCommission int64 `json:"approved_commission"`
+		PaidCommission         int64 `json:"paid_commission"`
+		PendingCommission      int64 `json:"pending_commission"`
+		ApprovedCommission     int64 `json:"approved_commission"`
 	}
 	if len(salesIDs) > 0 {
 		linkedUsers := model.DB.Table("affiliate_sales_links").Select("user_id").Where("sales_id IN ?", salesIDs)
 		attributedUsers := model.DB.Model(&model.User{}).Where("deleted_at IS NULL").Where("(inviter_id IN ? OR id IN (?))", salesIDs, linkedUsers)
-		if err := attributedUsers.Count(&stats.DirectSubordinates).Error; err != nil { common.ApiError(c, err); return }
-		if err := model.DB.Model(&model.User{}).Select("COALESCE(SUM(used_quota), 0)").Where("deleted_at IS NULL").Where("(inviter_id IN ? OR id IN (?))", salesIDs, linkedUsers).Scan(&stats.TotalConsumption).Error; err != nil { common.ApiError(c, err); return }
+		if err := attributedUsers.Count(&stats.DirectSubordinates).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		if err := model.DB.Model(&model.User{}).Select("COALESCE(SUM(used_quota), 0)").Where("deleted_at IS NULL").Where("(inviter_id IN ? OR id IN (?))", salesIDs, linkedUsers).Scan(&stats.TotalConsumption).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
 		settlementQuery := func() *gorm.DB {
 			return model.DB.Model(&model.AffiliateSettlementApplication{}).Where("sales_id IN ?", salesIDs)
 		}
-		if err := settlementQuery().Where("status IN ?", []string{model.AffiliateSettlementApproved, model.AffiliateSettlementPaid}).Select("COALESCE(SUM(total_commission), 0)").Scan(&stats.TotalSettledCommission).Error; err != nil { common.ApiError(c, err); return }
-		if err := settlementQuery().Where("status = ?", model.AffiliateSettlementPaid).Select("COALESCE(SUM(total_commission), 0)").Scan(&stats.PaidCommission).Error; err != nil { common.ApiError(c, err); return }
-		if err := settlementQuery().Where("status = ?", model.AffiliateSettlementPending).Select("COALESCE(SUM(total_commission), 0)").Scan(&stats.PendingCommission).Error; err != nil { common.ApiError(c, err); return }
-		if err := settlementQuery().Where("status = ?", model.AffiliateSettlementApproved).Select("COALESCE(SUM(total_commission), 0)").Scan(&stats.ApprovedCommission).Error; err != nil { common.ApiError(c, err); return }
+		if err := settlementQuery().Where("status IN ?", []string{model.AffiliateSettlementApproved, model.AffiliateSettlementPaid}).Select("COALESCE(SUM(total_commission), 0)").Scan(&stats.TotalSettledCommission).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		if err := settlementQuery().Where("status = ?", model.AffiliateSettlementPaid).Select("COALESCE(SUM(total_commission), 0)").Scan(&stats.PaidCommission).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		if err := settlementQuery().Where("status = ?", model.AffiliateSettlementPending).Select("COALESCE(SUM(total_commission), 0)").Scan(&stats.PendingCommission).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		if err := settlementQuery().Where("status = ?", model.AffiliateSettlementApproved).Select("COALESCE(SUM(total_commission), 0)").Scan(&stats.ApprovedCommission).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": stats})
 }
@@ -192,17 +229,32 @@ func GetAffiliateSettlementSales(c *gin.Context) {
 
 func GetAffiliateGroups(c *gin.Context) {
 	u, err := model.GetUserById(c.GetInt("id"), false)
-	if err != nil { common.ApiError(c, err); return }
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	groups := service.SplitUserGroups(u.Group)
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": groups})
 }
 
 func GetAffiliateUser(c *gin.Context) {
-	id, ok := parseAffiliateTarget(c); if !ok { return }
-	u, err := model.GetUserById(id, false); if err != nil { common.ApiError(c, err); return }
+	id, ok := parseAffiliateTarget(c)
+	if !ok {
+		return
+	}
+	u, err := model.GetUserById(id, false)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	item := affiliateDTO(u)
 	var note model.AffiliateUserNote
-	if err := model.DB.Where("sales_id = ? AND target_user_id = ?", c.GetInt("id"), id).First(&note).Error; err == nil { item.SalesRemark = note.Remark } else if !errors.Is(err, gorm.ErrRecordNotFound) { common.ApiError(c, err); return }
+	if err := model.DB.Where("sales_id = ? AND target_user_id = ?", c.GetInt("id"), id).First(&note).Error; err == nil {
+		item.SalesRemark = note.Remark
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		common.ApiError(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": item})
 }
 
@@ -265,14 +317,27 @@ func GetAffiliateUserTasks(c *gin.Context) {
 
 func UpdateAffiliateUserRemark(c *gin.Context) {
 	targetID, ok := parseAffiliateTarget(c)
-	if !ok { return }
-	var req struct { Remark string `json:"remark"` }
-	if err := common.DecodeJson(c.Request.Body, &req); err != nil { common.ApiError(c, err); return }
+	if !ok {
+		return
+	}
+	var req struct {
+		Remark string `json:"remark"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	remark := strings.TrimSpace(req.Remark)
-	if len([]rune(remark)) > 500 { common.ApiErrorMsg(c, "remark must not exceed 500 characters"); return }
+	if len([]rune(remark)) > 500 {
+		common.ApiErrorMsg(c, "remark must not exceed 500 characters")
+		return
+	}
 	salesID := c.GetInt("id")
 	if remark == "" {
-		if err := model.DB.Where("sales_id = ? AND target_user_id = ?", salesID, targetID).Delete(&model.AffiliateUserNote{}).Error; err != nil { common.ApiError(c, err); return }
+		if err := model.DB.Where("sales_id = ? AND target_user_id = ?", salesID, targetID).Delete(&model.AffiliateUserNote{}).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
 		c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"remark": ""}})
 		return
 	}
@@ -284,13 +349,23 @@ func UpdateAffiliateUserRemark(c *gin.Context) {
 	} else if err == nil {
 		err = model.DB.Model(&note).Update("remark", remark).Error
 	}
-	if err != nil { common.ApiError(c, err); return }
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"remark": remark}})
 }
 
 func GetAffiliateConsumption(c *gin.Context) {
-	id, ok := parseAffiliateTarget(c); if !ok { return }
-	u, err := model.GetUserById(id, false); if err != nil { common.ApiError(c, err); return }
+	id, ok := parseAffiliateTarget(c)
+	if !ok {
+		return
+	}
+	u, err := model.GetUserById(id, false)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
 		"quota": u.Quota, "used_quota": u.UsedQuota, "total_quota": u.Quota + u.UsedQuota,
 		"request_count": u.RequestCount,
@@ -312,45 +387,67 @@ func GetAffiliateConsumptionData(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": dates})
 }
 
-type affiliateTransferRequest struct { Quota int `json:"quota" binding:"required,gt=0"` }
-
-func TransferAffiliateQuota(c *gin.Context) {
-	id, ok := parseAffiliateTarget(c); if !ok { return }
-	var req affiliateTransferRequest
-	if err := c.ShouldBindJSON(&req); err != nil { common.ApiErrorMsg(c, "quota must be a positive integer"); return }
-	sourceID := c.GetInt("id")
-	err := model.DB.Transaction(func(tx *gorm.DB) error {
-		var source, target model.User
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, "id = ? AND deleted_at IS NULL", sourceID).Error; err != nil { return err }
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&target, "id = ? AND inviter_id = ? AND deleted_at IS NULL", id, sourceID).Error; err != nil { return fmt.Errorf("target is not your direct subordinate") }
-		if source.Quota < req.Quota { return fmt.Errorf("insufficient quota") }
-		if err := tx.Model(&model.User{}).Where("id = ? AND quota >= ?", sourceID, req.Quota).Update("quota", gorm.Expr("quota - ?", req.Quota)).Error; err != nil { return err }
-		return tx.Model(&model.User{}).Where("id = ?", id).Update("quota", gorm.Expr("quota + ?", req.Quota)).Error
-	})
-	if err != nil { common.ApiError(c, err); return }
-	_ = model.InvalidateUserCache(sourceID); _ = model.InvalidateUserCache(id)
-	model.RecordLog(sourceID, model.LogTypeManage, fmt.Sprintf("affiliate quota transfer: %d -> %d (%d)", sourceID, id, req.Quota))
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"quota": req.Quota}})
+type affiliateGroupsRequest struct {
+	Groups []string `json:"groups" binding:"required,min=1"`
 }
 
-type affiliateGroupsRequest struct { Groups []string `json:"groups" binding:"required,min=1"` }
-
 func AddAffiliateGroups(c *gin.Context) {
-	id, ok := parseAffiliateTarget(c); if !ok { return }
+	id, ok := parseAffiliateTarget(c)
+	if !ok {
+		return
+	}
 	var req affiliateGroupsRequest
-	if err := c.ShouldBindJSON(&req); err != nil { common.ApiErrorMsg(c, "groups must not be empty"); return }
-	operator, err := model.GetUserById(c.GetInt("id"), false); if err != nil { common.ApiError(c, err); return }
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiErrorMsg(c, "groups must not be empty")
+		return
+	}
+	operator, err := model.GetUserById(c.GetInt("id"), false)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	assignable := map[string]bool{}
-	for _, group := range service.SplitUserGroups(operator.Group) { assignable[group] = true }
-	requested := make([]string, 0, len(req.Groups)); seen := map[string]bool{}
-	for _, g := range req.Groups { g = strings.TrimSpace(g); if g == "" || seen[g] { continue }; seen[g] = true; if !assignable[g] { common.ApiErrorMsg(c, "group is not assignable by you"); return }; requested = append(requested, g) }
-	if len(requested) == 0 { common.ApiErrorMsg(c, "groups must not be empty"); return }
+	for _, group := range service.SplitUserGroups(operator.Group) {
+		assignable[group] = true
+	}
+	requested := make([]string, 0, len(req.Groups))
+	seen := map[string]bool{}
+	for _, g := range req.Groups {
+		g = strings.TrimSpace(g)
+		if g == "" || seen[g] {
+			continue
+		}
+		seen[g] = true
+		if !assignable[g] {
+			common.ApiErrorMsg(c, "group is not assignable by you")
+			return
+		}
+		requested = append(requested, g)
+	}
+	if len(requested) == 0 {
+		common.ApiErrorMsg(c, "groups must not be empty")
+		return
+	}
 	var target model.User
-	if err := model.DB.First(&target, "id = ? AND inviter_id = ? AND deleted_at IS NULL", id, operator.Id).Error; err != nil { common.ApiError(c, err); return }
-	groups := service.SplitUserGroups(target.Group); have := map[string]bool{}; for _, g := range groups { have[g] = true }
-	for _, g := range requested { if !have[g] { groups = append(groups, g) } }
+	if err := model.DB.First(&target, "id = ? AND inviter_id = ? AND deleted_at IS NULL", id, operator.Id).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	groups := service.SplitUserGroups(target.Group)
+	have := map[string]bool{}
+	for _, g := range groups {
+		have[g] = true
+	}
+	for _, g := range requested {
+		if !have[g] {
+			groups = append(groups, g)
+		}
+	}
 	newGroup := strings.Join(groups, ",")
-	if err := model.DB.Model(&model.User{}).Where("id = ? AND inviter_id = ?", id, operator.Id).Update("group", newGroup).Error; err != nil { common.ApiError(c, err); return }
+	if err := model.DB.Model(&model.User{}).Where("id = ? AND inviter_id = ?", id, operator.Id).Update("group", newGroup).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	_ = model.InvalidateUserCache(id)
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"group": newGroup}})
 }

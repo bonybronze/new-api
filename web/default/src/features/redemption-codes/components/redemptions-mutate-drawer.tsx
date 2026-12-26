@@ -63,7 +63,7 @@ import {
   transformFormDataToPayload,
   transformRedemptionToFormDefaults,
 } from '../lib'
-import { type Redemption } from '../types'
+import type { Redemption } from '../types'
 import { useRedemptions } from './redemptions-provider'
 
 type RedemptionsMutateDrawerProps = {
@@ -91,16 +91,18 @@ export function RedemptionsMutateDrawer({
   useEffect(() => {
     if (open && isUpdate && currentRow) {
       // For update, fetch fresh data
-      getRedemption(currentRow.id).then((result) => {
-        if (result.success && result.data) {
-          form.reset(transformRedemptionToFormDefaults(result.data))
-        }
-      })
+      getRedemption(currentRow.id)
+        .then((result) => {
+          if (result.success && result.data) {
+            form.reset(transformRedemptionToFormDefaults(result.data))
+          }
+        })
+        .catch(() => toast.error(t('Failed to load redemption code')))
     } else if (open && !isUpdate) {
       // For create, reset to defaults
       form.reset(REDEMPTION_FORM_DEFAULT_VALUES)
     }
-  }, [open, isUpdate, currentRow, form])
+  }, [open, isUpdate, currentRow, form, t])
 
   const onSubmit = async (data: RedemptionFormValues) => {
     setIsSubmitting(true)
@@ -152,7 +154,7 @@ export function RedemptionsMutateDrawer({
 
   const handleSetExpiry = (months: number, days: number, hours: number) => {
     const newDate = addTimeToDate(months, days, hours)
-    form.setValue('expired_time', newDate)
+    form.setValue('expired_time', newDate, { shouldValidate: true })
   }
 
   const { meta: currencyMeta } = getCurrencyDisplay()
@@ -226,7 +228,7 @@ export function RedemptionsMutateDrawer({
                         step={tokensOnly ? 1 : 0.01}
                         placeholder={quotaPlaceholder}
                         onChange={(e) =>
-                          field.onChange(parseFloat(e.target.value) || 0)
+                          field.onChange(Number.parseFloat(e.target.value) || 0)
                         }
                       />
                     </FormControl>
@@ -247,24 +249,16 @@ export function RedemptionsMutateDrawer({
                 name='expired_time'
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('Expiration Time')}</FormLabel>
+                    <FormLabel>{t('Redeem by')}</FormLabel>
                     <div className='flex flex-col gap-2'>
                       <FormControl>
                         <DateTimePicker
                           value={field.value}
                           onChange={field.onChange}
-                          placeholder={t('Never expires')}
+                          placeholder={t('Choose a future redemption deadline')}
                         />
                       </FormControl>
-                      <div className='grid grid-cols-4 gap-1.5 sm:flex sm:gap-2'>
-                        <Button
-                          type='button'
-                          variant='outline'
-                          size='sm'
-                          onClick={() => handleSetExpiry(0, 0, 0)}
-                        >
-                          {t('Never')}
-                        </Button>
+                      <div className='grid grid-cols-3 gap-1.5 sm:flex sm:gap-2'>
                         <Button
                           type='button'
                           variant='outline'
@@ -291,8 +285,45 @@ export function RedemptionsMutateDrawer({
                         </Button>
                       </div>
                     </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='valid_days'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Valid days after redemption')}</FormLabel>
+                    <div className='flex flex-wrap gap-1.5'>
+                      {[1, 3, 7, 15, 30].map((days) => (
+                        <Button
+                          type='button'
+                          key={days}
+                          size='sm'
+                          variant={field.value === days ? 'default' : 'outline'}
+                          onClick={() => field.onChange(days)}
+                        >
+                          {t('{{days}} days', { days })}
+                        </Button>
+                      ))}
+                    </div>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type='number'
+                        min={1}
+                        max={3650}
+                        step={1}
+                        value={field.value || ''}
+                        onChange={(e) => field.onChange(Number(e.target.value))}
+                      />
+                    </FormControl>
                     <FormDescription>
-                      {t('Leave empty for never expires')}
+                      {t(
+                        'Unused credit may be reclaimed after expiry. Earliest expiry is used first.'
+                      )}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -314,7 +345,9 @@ export function RedemptionsMutateDrawer({
                           max='100'
                           placeholder={t('Number of codes to create')}
                           onChange={(e) =>
-                            field.onChange(parseInt(e.target.value, 10) || 1)
+                            field.onChange(
+                              Number.parseInt(e.target.value, 10) || 1
+                            )
                           }
                         />
                       </FormControl>
