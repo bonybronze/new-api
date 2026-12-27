@@ -13,105 +13,64 @@ import (
 )
 
 type Redemption struct {
-	Id           int            `json:"id"`
-	UserId       int            `json:"user_id"`
-	Key          string         `json:"key" gorm:"type:char(32);uniqueIndex"`
-	Status       int            `json:"status" gorm:"default:1"`
-	Name         string         `json:"name" gorm:"index"`
-	Quota        int            `json:"quota" gorm:"default:100"`
-	CreatedTime  int64          `json:"created_time" gorm:"bigint"`
-	RedeemedTime int64          `json:"redeemed_time" gorm:"bigint"`
-	Count        int            `json:"count" gorm:"-:all"` // only for api request
-	UsedUserId   int            `json:"used_user_id"`
-	DeletedAt    gorm.DeletedAt `gorm:"index"`
-	ExpiredTime  int64          `json:"expired_time" gorm:"bigint"` // 兑换截止时间
-	ValidDays    int            `json:"valid_days" gorm:"default:0"`
+	OrganizationID int            `json:"organization_id" gorm:"not null;default:0;index"`
+	Id             int            `json:"id"`
+	UserId         int            `json:"user_id"`
+	Key            string         `json:"key" gorm:"type:char(32);uniqueIndex"`
+	Status         int            `json:"status" gorm:"default:1"`
+	Name           string         `json:"name" gorm:"index"`
+	Quota          int            `json:"quota" gorm:"default:100"`
+	CreatedTime    int64          `json:"created_time" gorm:"bigint"`
+	RedeemedTime   int64          `json:"redeemed_time" gorm:"bigint"`
+	Count          int            `json:"count" gorm:"-:all"` // only for api request
+	UsedUserId     int            `json:"used_user_id"`
+	DeletedAt      gorm.DeletedAt `gorm:"index"`
+	ExpiredTime    int64          `json:"expired_time" gorm:"bigint"` // 兑换截止时间
+	ValidDays      int            `json:"valid_days" gorm:"default:0"`
 }
 
-func GetAllRedemptions(startIdx int, num int) (redemptions []*Redemption, total int64, err error) {
-	// 开始事务
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
+func visibleCodes(root bool) *gorm.DB {
+	q := DB.Model(&Redemption{})
+	if !root {
+		q = q.Where("organization_id = 0")
 	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
+	return q
+}
+
+func ListRedemptions(root bool, organization int, keyword, status string, start, size int) ([]Redemption, int64, error) {
+	q := visibleCodes(root)
+	if organization >= 0 {
+		q = q.Where("organization_id = ?", organization)
+	}
+	if keyword != "" {
+		if id, err := strconv.Atoi(keyword); err == nil {
+			q = q.Where("(id = ? OR name LIKE ?)", id, "%"+keyword+"%")
+		} else {
+			q = q.Where("name LIKE ?", "%"+keyword+"%")
 		}
-	}()
-
-	// 获取总数
-	err = tx.Model(&Redemption{}).Count(&total).Error
-	if err != nil {
-		tx.Rollback()
+	}
+	now := common.GetTimestamp()
+	switch status {
+	case "expired":
+		q = q.Where("status = ? AND expired_time > 0 AND expired_time <= ?", common.RedemptionCodeStatusEnabled, now)
+	case "1":
+		q = q.Where("status = ? AND (expired_time = 0 OR expired_time > ?)", common.RedemptionCodeStatusEnabled, now)
+	case "2", "3":
+		q = q.Where("status = ?", status)
+	}
+	var rows []Redemption
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-
-	// 获取分页数据
-	err = tx.Order("id desc").Limit(num).Offset(startIdx).Find(&redemptions).Error
-	if err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	// 提交事务
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-
-	return redemptions, total, nil
+	err := q.Order("id DESC").Offset(start).Limit(size).Find(&rows).Error
+	return rows, total, err
 }
 
-func SearchRedemptions(keyword string, startIdx int, num int) (redemptions []*Redemption, total int64, err error) {
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	// Build query based on keyword type
-	query := tx.Model(&Redemption{})
-
-	// Only try to convert to ID if the string represents a valid integer
-	if id, err := strconv.Atoi(keyword); err == nil {
-		query = query.Where("id = ? OR name LIKE ?", id, keyword+"%")
-	} else {
-		query = query.Where("name LIKE ?", keyword+"%")
-	}
-
-	// Get total count
-	err = query.Count(&total).Error
-	if err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	// Get paginated data
-	err = query.Order("id desc").Limit(num).Offset(startIdx).Find(&redemptions).Error
-	if err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-
-	return redemptions, total, nil
-}
-
-func GetRedemptionById(id int) (*Redemption, error) {
-	if id == 0 {
-		return nil, errors.New("id 为空！")
-	}
-	redemption := Redemption{Id: id}
-	var err error = nil
-	err = DB.First(&redemption, "id = ?", id).Error
-	return &redemption, err
+func GetRedemptionById(id int, root bool) (*Redemption, error) {
+	var row Redemption
+	err := visibleCodes(root).Where("id = ?", id).First(&row).Error
+	return &row, err
 }
 
 func Redeem(key string, userId int) (int, error) {
@@ -150,7 +109,7 @@ func RedeemGrant(key string, userId int) (*RedemptionGrant, error) {
 		if claim.RowsAffected != 1 {
 			return ErrRedeemFailed
 		}
-		grant = RedemptionGrant{UserID: userId, RedemptionID: redemption.Id, Name: redemption.Name,
+		grant = RedemptionGrant{OrganizationID: redemption.OrganizationID, UserID: userId, RedemptionID: redemption.Id, Name: redemption.Name,
 			Quota: redemption.Quota, QuotaBefore: user.Quota, UsedQuotaBefore: user.UsedQuota,
 			RedeemedAt: now, ExpiresAt: now + int64(redemption.ValidDays)*86400, Status: "active"}
 		if err := tx.Create(&grant).Error; err != nil {
@@ -167,20 +126,32 @@ func RedeemGrant(key string, userId int) (*RedemptionGrant, error) {
 	return &grant, nil
 }
 
-func (redemption *Redemption) Insert() error {
-	var err error
-	err = DB.Create(redemption).Error
-	return err
+func IssueRedemptions(codes []Redemption) error {
+	if len(codes) == 0 {
+		return errors.New("empty batch")
+	}
+	for _, code := range codes {
+		if code.OrganizationID < 0 || code.OrganizationID != codes[0].OrganizationID {
+			return errors.New("invalid organization")
+		}
+	}
+	return DB.Transaction(func(tx *gorm.DB) error {
+		if id := codes[0].OrganizationID; id != 0 {
+			var org RedemptionOrganization
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&org, "id = ?", id).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Create(&codes).Error
+	})
 }
 
-func (redemption *Redemption) SelectUpdate() error {
-	// This can update zero values
-	return DB.Model(redemption).Select("redeemed_time", "status").Updates(redemption).Error
-}
-
-func (redemption *Redemption) Update() error {
-	res := DB.Model(redemption).Where("redeemed_time = 0 AND used_user_id = 0 AND status <> ?", common.RedemptionCodeStatusUsed).
-		Select("name", "status", "quota", "valid_days", "expired_time").Updates(redemption)
+func (redemption *Redemption) Update(statusOnly bool) error {
+	fields := []string{"name", "quota", "valid_days", "expired_time"}
+	if statusOnly {
+		fields = []string{"status"}
+	}
+	res := DB.Model(redemption).Where("redeemed_time = 0 AND used_user_id = 0 AND status <> ?", common.RedemptionCodeStatusUsed).Select(fields).Updates(redemption)
 	if res.Error != nil {
 		return res.Error
 	}
@@ -190,26 +161,18 @@ func (redemption *Redemption) Update() error {
 	return nil
 }
 
-func (redemption *Redemption) Delete() error {
-	var err error
-	err = DB.Delete(redemption).Error
-	return err
+func DeleteRedemptionById(id int, root bool) error {
+	res := visibleCodes(root).Where("id = ?", id).Delete(&Redemption{})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
-func DeleteRedemptionById(id int) (err error) {
-	if id == 0 {
-		return errors.New("id 为空！")
-	}
-	redemption := Redemption{Id: id}
-	err = DB.Where(redemption).First(&redemption).Error
-	if err != nil {
-		return err
-	}
-	return redemption.Delete()
-}
-
-func DeleteInvalidRedemptions() (int64, error) {
-	now := common.GetTimestamp()
-	result := DB.Where("status IN ? OR (status = ? AND expired_time != 0 AND expired_time < ?)", []int{common.RedemptionCodeStatusUsed, common.RedemptionCodeStatusDisabled}, common.RedemptionCodeStatusEnabled, now).Delete(&Redemption{})
+func DeleteInvalidRedemptions(root bool) (int64, error) {
+	result := visibleCodes(root).Where("(status IN ? OR (status = ? AND expired_time != 0 AND expired_time < ?))", []int{common.RedemptionCodeStatusUsed, common.RedemptionCodeStatusDisabled}, common.RedemptionCodeStatusEnabled, common.GetTimestamp()).Delete(&Redemption{})
 	return result.RowsAffected, result.Error
 }

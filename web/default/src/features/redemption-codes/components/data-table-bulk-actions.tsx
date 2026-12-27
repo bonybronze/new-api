@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type Table } from '@tanstack/react-table'
+import type { Table } from '@tanstack/react-table'
 import { Trash2 } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -33,7 +33,9 @@ import {
 } from '@/components/ui/tooltip'
 
 import { deleteInvalidRedemptions } from '../api'
-import { type Redemption } from '../types'
+import { useOrganizations } from '../organizations'
+import type { Redemption } from '../types'
+import { RevokeCodes } from './organization-actions'
 import { useRedemptions } from './redemptions-provider'
 
 type DataTableBulkActionsProps<TData> = {
@@ -50,6 +52,19 @@ export function DataTableBulkActions<TData>({
   const [isDeleting, setIsDeleting] = useState(false)
   const selectedRows = table.getFilteredSelectedRowModel().rows
 
+  const { root, organizations } = useOrganizations()
+  const codes = selectedRows.map((row) => row.original as Redemption)
+  const org = organizations.find((o) => o.id === codes[0]?.organization_id)
+  const canRevoke =
+    root &&
+    org &&
+    codes.every(
+      (c) =>
+        c.organization_id === org.id &&
+        !c.used_user_id &&
+        !c.redeemed_time &&
+        c.expired_time > Date.now() / 1000
+    )
   const contentToCopy = useMemo(() => {
     const selectedCodes = selectedRows.map((row) => {
       const redemption = row.original as Redemption
@@ -82,6 +97,16 @@ export function DataTableBulkActions<TData>({
   return (
     <>
       <BulkActionsToolbar table={table} entityName={t('redemption code')}>
+        {canRevoke && org && (
+          <RevokeCodes
+            id={org.id}
+            name={org.name}
+            count={codes.length}
+            quota={codes.reduce((n, c) => n + c.quota, 0)}
+            ids={codes.map((c) => c.id)}
+            onSuccess={() => table.resetRowSelection()}
+          />
+        )}
         <CopyButton
           value={contentToCopy}
           variant='outline'

@@ -31,6 +31,7 @@ import {
   sideDrawerHeaderClassName,
 } from '@/components/drawer-layout'
 import { Button } from '@/components/ui/button'
+import { ComboboxInput } from '@/components/ui/combobox-input'
 import {
   Form,
   FormControl,
@@ -63,7 +64,9 @@ import {
   transformFormDataToPayload,
   transformRedemptionToFormDefaults,
 } from '../lib'
+import { amount, useOrganizations } from '../organizations'
 import type { Redemption } from '../types'
+import { OrganizationEditor } from './organization-actions'
 import { useRedemptions } from './redemptions-provider'
 
 type RedemptionsMutateDrawerProps = {
@@ -79,6 +82,7 @@ export function RedemptionsMutateDrawer({
 }: RedemptionsMutateDrawerProps) {
   const { t } = useTranslation()
   const isUpdate = !!currentRow
+  const { root, organizations, failed } = useOrganizations()
   const { triggerRefresh } = useRedemptions()
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -198,6 +202,55 @@ export function RedemptionsMutateDrawer({
             className={sideDrawerFormClassName()}
           >
             <SideDrawerSection>
+              {root && (
+                <FormField
+                  control={form.control}
+                  name='organization_id'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Organization')}</FormLabel>
+                      {isUpdate ? (
+                        <div className='text-sm'>
+                          {field.value
+                            ? (organizations.find((o) => o.id === field.value)
+                                ?.name ?? `#${field.value}`)
+                            : t('Default')}
+                        </div>
+                      ) : (
+                        <div className='flex items-center gap-2'>
+                          <ComboboxInput
+                            id='voucher-org'
+                            className='flex-1'
+                            value={String(field.value)}
+                            onValueChange={(v) => field.onChange(Number(v))}
+                            options={[
+                              { label: t('Default'), value: '0' },
+                              ...organizations
+                                .filter((o) => !o.deleted_at)
+                                .map((o) => ({
+                                  label: o.name,
+                                  value: String(o.id),
+                                })),
+                            ]}
+                            placeholder={t('Search organizations')}
+                            emptyText={t('No organizations found')}
+                          />
+                          <OrganizationEditor
+                            onCreated={(id) => field.onChange(id)}
+                          />
+                        </div>
+                      )}
+                      <FormDescription>
+                        {failed
+                          ? t('Failed to load organizations')
+                          : t(
+                              'For reporting only. Anyone with the code can redeem it.'
+                            )}
+                      </FormDescription>
+                    </FormItem>
+                  )}
+                />
+              )}
               <FormField
                 control={form.control}
                 name='name'
@@ -358,6 +411,15 @@ export function RedemptionsMutateDrawer({
                     </FormItem>
                   )}
                 />
+              )}
+              {!isUpdate && (
+                <div className='bg-muted rounded-md p-3 text-sm font-medium'>
+                  {t('Total issue value')}:{' '}
+                  {amount(
+                    parseQuotaFromDollars(form.watch('quota_dollars')) *
+                      (form.watch('count') ?? 1)
+                  )}
+                </div>
               )}
             </SideDrawerSection>
           </form>

@@ -100,14 +100,13 @@ export function UserInfoDialog({
       {!isLoading && userInfo && (
         <div className='space-y-4 py-4'>
           {/* Basic Info */}
-          <div className='grid grid-cols-2 gap-4'>
+          <div className='grid grid-cols-[auto_1fr_1fr] gap-4 break-words'>
+            <InfoItem label={t('User ID')} value={userInfo.id} />
             <InfoItem label={t('Username')} value={userInfo.username} />
-            {userInfo.display_name && (
-              <InfoItem
-                label={t('Display Name')}
-                value={userInfo.display_name}
-              />
-            )}
+            <InfoItem
+              label={t('Display Name')}
+              value={userInfo.display_name || '—'}
+            />
           </div>
 
           {/* Balance Info */}

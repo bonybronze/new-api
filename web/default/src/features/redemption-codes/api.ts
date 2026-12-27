@@ -35,8 +35,7 @@ import type {
 export async function getRedemptions(
   params: GetRedemptionsParams = {}
 ): Promise<GetRedemptionsResponse> {
-  const { p = 1, page_size = 10 } = params
-  const res = await api.get(`/api/redemption/?p=${p}&page_size=${page_size}`)
+  const res = await api.get('/api/redemption/', { params })
   return res.data
 }
 
@@ -44,10 +43,7 @@ export async function getRedemptions(
 export async function searchRedemptions(
   params: SearchRedemptionsParams
 ): Promise<GetRedemptionsResponse> {
-  const { keyword = '', p = 1, page_size = 10 } = params
-  const res = await api.get(
-    `/api/redemption/search?keyword=${keyword}&p=${p}&page_size=${page_size}`
-  )
+  const res = await api.get('/api/redemption/search', { params })
   return res.data
 }
 
@@ -86,7 +82,7 @@ export async function updateRedemptionStatus(
 
 // Delete a single redemption code
 export async function deleteRedemption(id: number): Promise<ApiResponse> {
-  const res = await api.delete(`/api/redemption/${id}/`)
+  const res = await api.delete(`/api/redemption/${id}`)
   return res.data
 }
 

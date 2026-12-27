@@ -15,30 +15,24 @@ import (
 )
 
 func GetAllRedemptions(c *gin.Context) {
-	pageInfo := common.GetPageQuery(c)
-	redemptions, total, err := model.GetAllRedemptions(pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	page := common.GetPageQuery(c)
+	org := -1
+	if raw := c.Query("organization_id"); raw != "" {
+		id, err := strconv.Atoi(raw)
+		if err != nil || id < 0 {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+		org = id
+	}
+	rows, total, err := model.ListRedemptions(c.GetInt("role") == common.RoleRootUser, org, c.Query("keyword"), c.Query("status"), page.GetStartIdx(), page.GetPageSize())
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(redemptions)
-	common.ApiSuccess(c, pageInfo)
-	return
-}
-
-func SearchRedemptions(c *gin.Context) {
-	keyword := c.Query("keyword")
-	pageInfo := common.GetPageQuery(c)
-	redemptions, total, err := model.SearchRedemptions(keyword, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(redemptions)
-	common.ApiSuccess(c, pageInfo)
-	return
+	page.SetTotal(int(total))
+	page.SetItems(rows)
+	common.ApiSuccess(c, page)
 }
 
 func GetRedemption(c *gin.Context) {
@@ -47,7 +41,7 @@ func GetRedemption(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	redemption, err := model.GetRedemptionById(id)
+	redemption, err := model.GetRedemptionById(id, c.GetInt("role") == common.RoleRootUser)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -96,36 +90,28 @@ func AddRedemption(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"success": false, "message": msg})
 		return
 	}
-	var keys []string
-	for i := 0; i < redemption.Count; i++ {
-		key := common.GetUUID()
-		cleanRedemption := model.Redemption{
-			UserId:      c.GetInt("id"),
-			Name:        redemption.Name,
-			Key:         key,
-			CreatedTime: common.GetTimestamp(),
-			Quota:       redemption.Quota,
-			ExpiredTime: redemption.ExpiredTime,
-			ValidDays:   redemption.ValidDays,
+	keys := make([]string, redemption.Count)
+	codes := make([]model.Redemption, redemption.Count)
+	for i := range codes {
+		keys[i] = common.GetUUID()
+		codes[i] = model.Redemption{
+			UserId: c.GetInt("id"), OrganizationID: redemption.OrganizationID,
+			Name: redemption.Name, Key: keys[i], CreatedTime: common.GetTimestamp(),
+			Quota: redemption.Quota, ExpiredTime: redemption.ExpiredTime, ValidDays: redemption.ValidDays,
 		}
-		err = cleanRedemption.Insert()
-		if err != nil {
-			common.SysError("failed to insert redemption: " + err.Error())
-			c.JSON(http.StatusOK, gin.H{
-				"success": false,
-				"message": i18n.T(c, i18n.MsgRedemptionCreateFailed),
-				"data":    keys,
-			})
-			return
-		}
-		keys = append(keys, key)
+	}
+	if err := model.IssueRedemptions(codes); err != nil {
+		common.SysError("failed to insert redemptions: " + err.Error())
+		common.ApiErrorI18n(c, i18n.MsgRedemptionCreateFailed)
+		return
 	}
 	recordManageAudit(c, "redemption.create", map[string]interface{}{
-		"name":         redemption.Name,
-		"count":        redemption.Count,
-		"quota":        logger.LogQuota(redemption.Quota),
-		"valid_days":   redemption.ValidDays,
-		"expired_time": redemption.ExpiredTime,
+		"organization_id": redemption.OrganizationID,
+		"name":            redemption.Name,
+		"count":           redemption.Count,
+		"quota":           logger.LogQuota(redemption.Quota),
+		"valid_days":      redemption.ValidDays,
+		"expired_time":    redemption.ExpiredTime,
 	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -137,7 +123,7 @@ func AddRedemption(c *gin.Context) {
 
 func DeleteRedemption(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
-	err := model.DeleteRedemptionById(id)
+	err := model.DeleteRedemptionById(id, c.GetInt("role") == common.RoleRootUser)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -157,7 +143,7 @@ func UpdateRedemption(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	cleanRedemption, err := model.GetRedemptionById(redemption.Id)
+	cleanRedemption, err := model.GetRedemptionById(redemption.Id, c.GetInt("role") == common.RoleRootUser)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -188,7 +174,7 @@ func UpdateRedemption(c *gin.Context) {
 		}
 		cleanRedemption.Status = redemption.Status
 	}
-	err = cleanRedemption.Update()
+	err = cleanRedemption.Update(statusOnly != "")
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -202,7 +188,7 @@ func UpdateRedemption(c *gin.Context) {
 }
 
 func DeleteInvalidRedemption(c *gin.Context) {
-	rows, err := model.DeleteInvalidRedemptions()
+	rows, err := model.DeleteInvalidRedemptions(c.GetInt("role") == common.RoleRootUser)
 	if err != nil {
 		common.ApiError(c, err)
 		return

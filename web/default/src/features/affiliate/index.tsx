@@ -22,7 +22,6 @@ import { toast } from 'sonner'
 import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
 import { SectionPageLayout } from '@/components/layout'
-import { MultiSelect } from '@/components/multi-select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -110,7 +109,6 @@ type AffiliateSettlementBatchResponse = {
 
 type AffiliateDialog =
   | { type: 'consumption'; user: AffiliateUser }
-  | { type: 'groups'; user: AffiliateUser }
   | { type: 'settlement'; user: AffiliateUser }
   | null
 
@@ -231,8 +229,6 @@ export function Affiliate() {
   const [usersPage, setUsersPage] = useState(1)
   const [settlementsPage, setSettlementsPage] = useState(1)
   const [dialog, setDialog] = useState<AffiliateDialog>(null)
-  const [groups, setGroups] = useState<string[]>([])
-  const [availableGroups, setAvailableGroups] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [settlementEnd, setSettlementEnd] = useState(() =>
     getYesterdayShanghaiDate()
@@ -676,37 +672,6 @@ export function Affiliate() {
     [settlementConsumption]
   )
 
-  const openGroups = async (user: AffiliateUser) => {
-    const res = await api.get('/api/user/affiliate/groups')
-    if (!res.data.success) {
-      toast.error(res.data.message || t('Failed to load groups'))
-      return
-    }
-    setAvailableGroups(res.data.data || [])
-    setGroups([])
-    setDialog({ type: 'groups', user })
-  }
-
-  const addGroups = async () => {
-    if (dialog?.type !== 'groups' || groups.length === 0) return
-    setSubmitting(true)
-    try {
-      const res = await api.post(
-        `/api/user/affiliate/users/${dialog.user.id}/groups`,
-        { groups }
-      )
-      if (!res.data.success) {
-        toast.error(res.data.message || t('Failed to add groups'))
-        return
-      }
-      toast.success(t('Groups added successfully'))
-      setDialog(null)
-      setGroups([])
-      await refetch()
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   const users = data?.data?.items || []
   const usersTotal = data?.data?.total || 0
@@ -834,14 +799,6 @@ export function Affiliate() {
         size='sm'
         variant='outline'
         className={compact ? 'w-full' : undefined}
-        onClick={() => openGroups(user)}
-      >
-        {t('Add groups')}
-      </Button>
-      <Button
-        size='sm'
-        variant='outline'
-        className={compact ? 'col-span-2 w-full' : undefined}
         disabled={user.settlement_applied_today === true}
         title={
           user.settlement_applied_today
@@ -2635,37 +2592,6 @@ export function Affiliate() {
         </div>
       </Dialog>
 
-      <Dialog
-        open={dialog?.type === 'groups'}
-        onOpenChange={(open) => !open && setDialog(null)}
-        title={t('Add groups')}
-        description={dialog?.user.username}
-        footer={
-          <Button
-            onClick={addGroups}
-            disabled={submitting || groups.length === 0}
-          >
-            {t('Confirm add')}
-          </Button>
-        }
-      >
-        <MultiSelect
-          options={availableGroups.map((group) => ({
-            label: group,
-            value: group,
-          }))}
-          selected={groups}
-          onChange={setGroups}
-          placeholder={t('Select groups')}
-          emptyText={t('No group found.')}
-          maxVisibleChips={4}
-        />
-        <p className='text-muted-foreground mt-2 text-xs'>
-          {t(
-            'Only groups available to you can be added. Existing groups will not be removed.'
-          )}
-        </p>
-      </Dialog>
     </>
   )
 }

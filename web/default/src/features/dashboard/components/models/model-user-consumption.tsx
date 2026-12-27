@@ -16,6 +16,7 @@ import {
   getModelUserQuotaModels,
 } from '@/features/dashboard/api'
 import type { DashboardFilters } from '@/features/dashboard/types'
+import { UserInfoLink } from '@/features/users/components/user-info-link'
 import { computeTimeRange } from '@/lib/time'
 import { formatQuota } from '@/lib/user-display-format'
 
@@ -148,6 +149,15 @@ export function ModelUserConsumption(props: ModelUserConsumptionProps) {
     })
   }, [analysis, queryParams.end_timestamp, queryParams.start_timestamp])
 
+  let statusMessage = ''
+  if (modelsQuery.isLoading || analysisQuery.isLoading) {
+    statusMessage = t('Loading model user consumption...')
+  } else if (activeModel && analysisQuery.isError) {
+    statusMessage = t('Failed to load model user consumption.')
+  } else if (!activeModel || !chartData.length) {
+    statusMessage = t('No model consumption data in this date range.')
+  }
+
   const totalQuota =
     analysis?.totals.reduce((sum, row) => sum + Number(row.quota || 0), 0) ?? 0
 
@@ -197,21 +207,11 @@ export function ModelUserConsumption(props: ModelUserConsumptionProps) {
         </div>
       </div>
 
-      {modelsQuery.isLoading || analysisQuery.isLoading ? (
-        <div className='text-muted-foreground py-12 text-center text-sm'>
-          {t('Loading model user consumption...')}
-        </div>
-      ) : !activeModel ? (
-        <div className='text-muted-foreground py-12 text-center text-sm'>
-          {t('No model consumption data in this date range.')}
-        </div>
-      ) : analysisQuery.isError ? (
-        <div className='text-destructive py-12 text-center text-sm'>
-          {t('Failed to load model user consumption.')}
-        </div>
-      ) : chartData.length === 0 ? (
-        <div className='text-muted-foreground py-12 text-center text-sm'>
-          {t('No model consumption data in this date range.')}
+      {statusMessage ? (
+        <div
+          className={`py-12 text-center text-sm ${analysisQuery.isError ? 'text-destructive' : 'text-muted-foreground'}`}
+        >
+          {statusMessage}
         </div>
       ) : (
         <>
@@ -331,10 +331,12 @@ export function ModelUserConsumption(props: ModelUserConsumptionProps) {
                       {index + 1}
                     </td>
                     <td className='px-3 py-2 font-medium'>
-                      {user.username || `#${user.user_id}`}
-                      <span className='text-muted-foreground ml-2 text-xs'>
-                        ID {user.user_id}
-                      </span>
+                      <UserInfoLink userId={user.user_id}>
+                        {user.username || '—'}
+                        <span className='text-muted-foreground ml-2 text-xs'>
+                          ID {user.user_id}
+                        </span>
+                      </UserInfoLink>
                     </td>
                     <td className='px-3 py-2 text-right tabular-nums'>
                       {formatQuota(user.quota)}

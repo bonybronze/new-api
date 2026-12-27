@@ -12,6 +12,7 @@ import (
 // The grant is a receipt, not another wallet. It survives deletion of its code.
 // ConsumedQuota is projected for open receipts and frozen at settlement.
 type RedemptionGrant struct {
+	OrganizationID  int    `json:"-" gorm:"not null;default:0;index"`
 	ID              int    `json:"id"`
 	UserID          int    `json:"user_id" gorm:"index:idx_grant_user_status,priority:1"`
 	RedemptionID    int    `json:"redemption_id" gorm:"uniqueIndex"`
@@ -134,6 +135,7 @@ func walletCharge(userID int, reference string, delta int, reserve bool) error {
 }
 
 type usageSegment struct {
+	UserID      int
 	GrantWindow int
 	ThroughID   int
 	Net         int64
@@ -168,22 +170,33 @@ func redemptionStatement(tx *gorm.DB, userID int) ([]RedemptionGrant, error) {
 	if len(grants) == 0 {
 		return grants, nil
 	}
-	var segments []usageSegment
-	if err := tx.Model(&RedemptionUsage{}).Select("grant_window, through_id, SUM(quota - refunded) AS net").Where("user_id = ?", userID).
-		Group("grant_window, through_id").Order("grant_window ASC, through_id ASC").Scan(&segments).Error; err != nil {
+	segments, err := grantUsageSegments(tx, []int{userID})
+	if err != nil {
 		return nil, err
 	}
+	projectGrants(grants, segments)
+	return grants, nil
+}
+
+func grantUsageSegments(tx *gorm.DB, userIDs []int) ([]usageSegment, error) {
+	var segments []usageSegment
+	err := tx.Model(&RedemptionUsage{}).Select("user_id, grant_window, through_id, SUM(quota - refunded) AS net").Where("user_id IN ?", userIDs).
+		Group("user_id, grant_window, through_id").Order("user_id, grant_window, through_id").Scan(&segments).Error
+	return segments, err
+}
+
+func projectGrants(grants []RedemptionGrant, segments []usageSegment) {
 	for i := range grants {
 		grants[i].ConsumedQuota = 0
 	}
 	allocateGrantUsage(grants, segments)
 	for i := range grants {
 		g := &grants[i]
-		if g.SettledAt != 0 {
+		// A waiver keeps unused funds in the wallet; it is not a charge.
+		if g.SettledAt != 0 && g.Status != "waived" {
 			g.ConsumedQuota = g.Quota - g.ExpiredQuota
 		}
 	}
-	return grants, nil
 }
 
 func MyRedemptionGrants(userID int) (grants []RedemptionGrant, err error) {

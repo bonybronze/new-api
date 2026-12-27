@@ -33,6 +33,7 @@ import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { getRedemptions, searchRedemptions } from '../api'
 import { REDEMPTION_STATUS, getRedemptionStatusOptions } from '../constants'
 import { isRedemptionExpired } from '../lib'
+import { useOrganizations } from '../organizations'
 import type { Redemption } from '../types'
 import { DataTableBulkActions } from './data-table-bulk-actions'
 import { useRedemptionsColumns } from './redemptions-columns'
@@ -49,6 +50,7 @@ function isDisabledRedemptionRow(redemption: Redemption) {
 
 export function RedemptionsTable() {
   const { t } = useTranslation()
+  const { root, organizations } = useOrganizations()
   const columns = useRedemptionsColumns()
   const { refreshTrigger } = useRedemptions()
   const isMobile = useMediaQuery('(max-width: 640px)')
@@ -66,13 +68,24 @@ export function RedemptionsTable() {
     navigate: route.useNavigate(),
     pagination: { defaultPage: 1, defaultPageSize: isMobile ? 10 : 20 },
     globalFilter: { enabled: true, key: 'filter' },
-    columnFilters: [{ columnId: 'status', searchKey: 'status', type: 'array' }],
+    columnFilters: [
+      { columnId: 'status', searchKey: 'status', type: 'array' },
+      { columnId: 'organization_id', searchKey: 'organization', type: 'array' },
+    ],
   })
 
-  // Fetch data with React Query
+  const selected = (key: string) =>
+    (
+      columnFilters.find((f) => f.id === key)?.value as string[] | undefined
+    )?.[0]
+  const organization_id = root ? selected('organization_id') : undefined
+  const status = selected('status')
   const { data, isLoading, isFetching } = useQuery({
     queryKey: [
       'redemptions',
+      root,
+      organization_id,
+      status,
       pagination.pageIndex + 1,
       pagination.pageSize,
       globalFilter,
@@ -81,6 +94,8 @@ export function RedemptionsTable() {
     queryFn: async () => {
       const hasFilter = globalFilter?.trim()
       const params = {
+        organization_id,
+        status,
         p: pagination.pageIndex + 1,
         page_size: pagination.pageSize,
       }
@@ -94,7 +109,6 @@ export function RedemptionsTable() {
         total: result.data?.total || 0,
       }
     },
-    placeholderData: (previousData) => previousData,
   })
 
   const redemptions = data?.items || []
@@ -106,17 +120,12 @@ export function RedemptionsTable() {
     columnFilters,
     globalFilter,
     pagination,
-    globalFilterFn: (row, _columnId, filterValue) => {
-      const name = String(row.getValue('name')).toLowerCase()
-      const id = String(row.getValue('id'))
-      const searchValue = String(filterValue).toLowerCase()
-
-      return name.includes(searchValue) || id.includes(searchValue)
-    },
+    manualFiltering: true,
+    getRowId: (row) => String(row.id),
     onPaginationChange,
     onGlobalFilterChange,
     onColumnFiltersChange,
-    manualPagination: !globalFilter,
+    manualPagination: true,
     totalCount: data?.total || 0,
     ensurePageInRange,
   })
@@ -141,6 +150,22 @@ export function RedemptionsTable() {
       toolbarProps={{
         searchPlaceholder: t('Filter by name or ID...'),
         filters: [
+          ...(root
+            ? [
+                {
+                  columnId: 'organization_id',
+                  title: t('Organization'),
+                  singleSelect: true,
+                  options: [
+                    { label: t('Default'), value: '0' },
+                    ...organizations.map((o) => ({
+                      label: o.name,
+                      value: String(o.id),
+                    })),
+                  ],
+                },
+              ]
+            : []),
           {
             columnId: 'status',
             title: t('Status'),
@@ -149,13 +174,10 @@ export function RedemptionsTable() {
           },
         ],
       }}
-      getRowClassName={(row, { isMobile }) =>
-        isDisabledRedemptionRow(row.original)
-          ? isMobile
-            ? DISABLED_ROW_MOBILE
-            : DISABLED_ROW_DESKTOP
-          : undefined
-      }
+      getRowClassName={(row, { isMobile }) => {
+        if (!isDisabledRedemptionRow(row.original)) return undefined
+        return isMobile ? DISABLED_ROW_MOBILE : DISABLED_ROW_DESKTOP
+      }}
       bulkActions={<DataTableBulkActions table={table} />}
     />
   )

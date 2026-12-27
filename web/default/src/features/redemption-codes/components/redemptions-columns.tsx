@@ -23,20 +23,29 @@ import { MaskedValueDisplay } from '@/components/masked-value-display'
 import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { UserInfoLink } from '@/features/users/components/user-info-link'
 import { formatQuota, formatTimestampToDate } from '@/lib/format'
 
 import { REDEMPTION_FILTER_EXPIRED, REDEMPTION_STATUSES } from '../constants'
 import { isRedemptionExpired, isTimestampExpired } from '../lib'
+import { useOrganizations } from '../organizations'
 import type { Redemption } from '../types'
 import { DataTableRowActions } from './data-table-row-actions'
 
 export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
   const { t } = useTranslation()
+  const { root, organizations } = useOrganizations()
+  const names = new Map(organizations.map((org) => [org.id, org.name]))
+  const orgColumn: ColumnDef<Redemption> = {
+    accessorKey: 'organization_id',
+    header: t('Organization'),
+    size: 145,
+    cell: ({ row }) =>
+      row.original.organization_id
+        ? (names.get(row.original.organization_id) ??
+          `#${row.original.organization_id}`)
+        : t('Default'),
+  }
   return [
     {
       id: 'select',
@@ -81,6 +90,7 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
       ),
       size: 180,
     },
+    ...(root ? [orgColumn] : []),
     {
       accessorKey: 'status',
       header: t('Status'),
@@ -222,41 +232,20 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
     {
       accessorKey: 'used_user_id',
       header: t('Redeemed By'),
-      meta: { mobileHidden: true },
       cell: ({ row }) => {
-        const userId = row.getValue('used_user_id') as number
-        const redemption = row.original
-
-        if (userId === 0) {
-          return <span className='text-muted-foreground text-sm'>-</span>
-        }
-
+        const { used_user_id: id, redeemed_time: time } = row.original
+        if (!id) return '—'
         return (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <StatusBadge
-                  label={t('User {{id}}', { id: userId })}
-                  variant='neutral'
-                  copyable={false}
-                  className='cursor-help'
-                />
-              }
-            />
-            <TooltipContent>
-              <div className='space-y-1 text-xs'>
-                <div>
-                  {t('User ID:')} {userId}
-                </div>
-                {redemption.redeemed_time > 0 && (
-                  <div>
-                    {t('Redeemed:')}{' '}
-                    {formatTimestampToDate(redemption.redeemed_time)}
-                  </div>
-                )}
-              </div>
-            </TooltipContent>
-          </Tooltip>
+          <UserInfoLink
+            userId={id}
+            title={
+              time
+                ? `${t('Redeemed:')} ${formatTimestampToDate(time)}`
+                : undefined
+            }
+          >
+            {t('User {{id}}', { id })}
+          </UserInfoLink>
         )
       },
       size: 140,

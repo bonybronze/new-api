@@ -47,7 +47,7 @@ func TestGrantOverlapRecovery(t *testing.T) {
 	require.NoError(t, model.ChangeWalletCharge(1, "video", 60))
 	require.NoError(t, model.ChangeWalletCharge(1, "video", -20))
 	c := issue(t, db, "third", 200, 7)
-	_, err = model.DeleteInvalidRedemptions()
+	_, err = model.DeleteInvalidRedemptions(true)
 	require.NoError(t, err)
 	rows, err := model.MyRedemptionGrants(1)
 	require.NoError(t, err)

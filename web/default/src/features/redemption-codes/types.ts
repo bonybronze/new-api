@@ -24,6 +24,7 @@ import { z } from 'zod'
 
 export const redemptionSchema = z.object({
   id: z.number(),
+  organization_id: z.number().default(0),
   user_id: z.number(),
   name: z.string(),
   key: z.string(),
@@ -49,6 +50,8 @@ export interface ApiResponse<T = unknown> {
 }
 
 export interface GetRedemptionsParams {
+  organization_id?: string
+  status?: string
   p?: number
   page_size?: number
 }
@@ -64,13 +67,14 @@ export interface GetRedemptionsResponse {
   }
 }
 
-export interface SearchRedemptionsParams {
+export interface SearchRedemptionsParams extends GetRedemptionsParams {
   keyword?: string
   p?: number
   page_size?: number
 }
 
 export interface RedemptionFormData {
+  organization_id: number
   id?: number
   name: string
   quota: number

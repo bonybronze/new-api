@@ -10,7 +10,6 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
-	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -227,16 +226,6 @@ func GetAffiliateSettlementSales(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": sales})
 }
 
-func GetAffiliateGroups(c *gin.Context) {
-	u, err := model.GetUserById(c.GetInt("id"), false)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	groups := service.SplitUserGroups(u.Group)
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": groups})
-}
-
 func GetAffiliateUser(c *gin.Context) {
 	id, ok := parseAffiliateTarget(c)
 	if !ok {
@@ -385,69 +374,4 @@ func GetAffiliateConsumptionData(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": dates})
-}
-
-type affiliateGroupsRequest struct {
-	Groups []string `json:"groups" binding:"required,min=1"`
-}
-
-func AddAffiliateGroups(c *gin.Context) {
-	id, ok := parseAffiliateTarget(c)
-	if !ok {
-		return
-	}
-	var req affiliateGroupsRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiErrorMsg(c, "groups must not be empty")
-		return
-	}
-	operator, err := model.GetUserById(c.GetInt("id"), false)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	assignable := map[string]bool{}
-	for _, group := range service.SplitUserGroups(operator.Group) {
-		assignable[group] = true
-	}
-	requested := make([]string, 0, len(req.Groups))
-	seen := map[string]bool{}
-	for _, g := range req.Groups {
-		g = strings.TrimSpace(g)
-		if g == "" || seen[g] {
-			continue
-		}
-		seen[g] = true
-		if !assignable[g] {
-			common.ApiErrorMsg(c, "group is not assignable by you")
-			return
-		}
-		requested = append(requested, g)
-	}
-	if len(requested) == 0 {
-		common.ApiErrorMsg(c, "groups must not be empty")
-		return
-	}
-	var target model.User
-	if err := model.DB.First(&target, "id = ? AND inviter_id = ? AND deleted_at IS NULL", id, operator.Id).Error; err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	groups := service.SplitUserGroups(target.Group)
-	have := map[string]bool{}
-	for _, g := range groups {
-		have[g] = true
-	}
-	for _, g := range requested {
-		if !have[g] {
-			groups = append(groups, g)
-		}
-	}
-	newGroup := strings.Join(groups, ",")
-	if err := model.DB.Model(&model.User{}).Where("id = ? AND inviter_id = ?", id, operator.Id).Update("group", newGroup).Error; err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	_ = model.InvalidateUserCache(id)
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"group": newGroup}})
 }
