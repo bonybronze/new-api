@@ -39,7 +39,7 @@ import {
   getNameRuleConfig,
   getQuotaTypeConfig,
 } from '../constants'
-import { parseModelTags, formatEndpointsDisplay } from '../lib'
+import { parseModelTags } from '../lib'
 import type { Model, Vendor } from '../types'
 import { DataTableRowActions } from './data-table-row-actions'
 import { DescriptionCell } from './description-cell'
@@ -353,28 +353,42 @@ export function useModelsColumns(vendors: Vendor[] = []): ColumnDef<Model>[] {
       enableSorting: false,
     },
 
-    // Endpoints column
+    // Performance statistics type column
     {
-      accessorKey: 'endpoints',
-      header: t('Endpoints'),
+      accessorKey: 'performance_type',
+      header: t('Performance statistics type'),
       meta: { mobileHidden: true },
       cell: ({ row }) => {
-        const endpoints = row.getValue('endpoints') as string
-        const endpointArray = formatEndpointsDisplay(endpoints)
+        const performanceType =
+          (row.getValue('performance_type') as Model['performance_type']) ||
+          'auto'
+        const labels: Record<NonNullable<Model['performance_type']>, string> = {
+          auto: 'Automatic',
+          standard: 'Standard model performance',
+          image: 'Image generation performance',
+          video: 'Asynchronous video task performance',
+          audio: 'Synchronous audio generation performance',
+        }
+        const variants: Record<
+          NonNullable<Model['performance_type']>,
+          'neutral' | 'info' | 'success' | 'warning'
+        > = {
+          auto: 'neutral',
+          standard: 'neutral',
+          image: 'info',
+          video: 'success',
+          audio: 'warning',
+        }
         return (
-          <BadgeListCell
-            items={endpointArray.map((endpoint) => (
-              <StatusBadge
-                key={endpoint}
-                label={endpoint}
-                autoColor={endpoint}
-                size='sm'
-              />
-            ))}
+          <StatusBadge
+            label={t(labels[performanceType])}
+            variant={variants[performanceType]}
+            size='sm'
+            copyable={false}
           />
         )
       },
-      size: 150,
+      size: 190,
       enableSorting: false,
     },
 

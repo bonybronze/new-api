@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/model"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
@@ -75,24 +76,62 @@ func GetPerfMetrics(c *gin.Context) {
 	})
 }
 
-func getRequestUserGroup(c *gin.Context) string {
-	userId, exists := c.Get("id")
-	if !exists {
-		return ""
+func GetRecentModelPerformance(c *gin.Context) {
+	modelName := strings.TrimSpace(c.Query("model"))
+	if modelName == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "model is required"})
+		return
 	}
-	id, ok := userId.(int)
-	if !ok {
-		return ""
+
+	kind := strings.ToLower(strings.TrimSpace(c.Query("kind")))
+	if kind != "image" && kind != "video" && kind != "audio" {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "kind must be image, video, or audio"})
+		return
 	}
-	user, err := model.GetUserCache(id)
-	if err != nil || user == nil {
-		return ""
+
+	groups := getRequestUsablePerfGroups(c)
+
+	var (
+		results []model.RecentGroupPerformance
+		err     error
+	)
+	if kind == "video" {
+		results, err = model.GetRecentTaskPerformance(modelName, groups)
+	} else {
+		results, err = model.GetRecentGenerationPerformance(modelName, kind, groups)
 	}
-	return user.Group
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data": gin.H{
+			"model_name": modelName,
+			"kind":       kind,
+			"groups":     results,
+		},
+	})
 }
 
 func getRequestUsablePerfGroups(c *gin.Context) []string {
-	return lo.Keys(service.GetUserUsableGroups(getRequestUserGroup(c)))
+	usableGroups := service.GetUserUsableGroups("")
+	if userID := c.GetInt("id"); userID > 0 {
+		if user, err := model.GetUserCache(userID); err == nil && user != nil {
+			userSetting := user.GetSetting()
+			usableGroups = service.GetUserUsableGroupsWithSmartGroups(
+				user.Group,
+				userSetting.RestrictedPublicGroups,
+				userSetting.SmartGroupPricingGroups,
+			)
+		}
+	}
+
+	activeRatios := ratio_setting.GetGroupRatioCopy()
+	return lo.Filter(lo.Keys(usableGroups), func(group string, _ int) bool {
+		_, active := activeRatios[group]
+		return active
+	})
 }
 
 func getRequestUsablePerfGroupSet(c *gin.Context) map[string]struct{} {

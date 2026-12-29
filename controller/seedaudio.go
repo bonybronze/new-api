@@ -34,6 +34,17 @@ type seedAudioRequest struct {
 func (r *seedAudioRequest) SetModelName(name string) { r.Model = name }
 
 func SeedAudioGenerate(c *gin.Context) {
+	performanceStartedAt := time.Now()
+	var performanceInfo *relaycommon.RelayInfo
+	performanceSucceeded := false
+	defer func() {
+		if performanceInfo == nil {
+			return
+		}
+		if err := model.RecordRecentGenerationRequest("audio", performanceInfo.OriginModelName, performanceInfo.UsingGroup, performanceSucceeded, time.Since(performanceStartedAt).Milliseconds()); err != nil {
+			common.SysError("failed to record recent SeedAudio performance: " + err.Error())
+		}
+	}()
 	body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 128<<20))
 	service.EnableSeedAudioGenerationResultTracking(c)
 	if err != nil {
@@ -76,6 +87,7 @@ func SeedAudioGenerate(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": gin.H{"message": err.Error(), "type": "server_error"}})
 		return
 	}
+	performanceInfo = info
 	info.InitChannelMeta(c)
 	if info.ChannelType != constant.ChannelTypeSeedAudio {
 		recordSeedAudioFailure(c, info, http.StatusBadRequest, "request must be routed to a SeedAudio channel", nil)
@@ -167,6 +179,7 @@ func SeedAudioGenerate(c *gin.Context) {
 		UseTimeSeconds: int(time.Since(info.StartTime).Seconds()), Group: info.UsingGroup,
 		TokenId: info.TokenId, Other: other,
 	})
+	performanceSucceeded = true
 	c.Data(resp.StatusCode, "application/json", respBody)
 }
 

@@ -253,7 +253,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const hiddenCount = Math.max(tags.length - 2, 0);
   const description = i18n.resolvedLanguage?.toLowerCase().startsWith("zh")
     ? props.model.description
-    : props.model.description_en || props.model.description;
+    : props.model.description_en ||
+      (hasSeedAudioPricing
+        ? t("SeedAudio 1.5 audio generation and processing model")
+        : props.model.description);
   const modelName = props.model.model_name || "";
   const descriptionText = description || t("No description available.");
 

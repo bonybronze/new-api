@@ -29,6 +29,7 @@ type Pricing struct {
 	ModelPrice                   float64                              `json:"model_price"`
 	RequestPriceUnits            int                                  `json:"request_price_units,omitempty"`
 	RequestPriceDisplayUnit      string                               `json:"request_price_display_unit,omitempty"`
+	PerformanceType              string                               `json:"performance_type,omitempty"`
 	OwnerBy                      string                               `json:"owner_by"`
 	CompletionRatio              float64                              `json:"completion_ratio"`
 	CacheRatio                   *float64                             `json:"cache_ratio,omitempty"`
@@ -335,6 +336,7 @@ func updatePricing() {
 			pricing.IsVideoModel = meta.IsVideoModel
 			pricing.RequestPriceUnits = meta.RequestPriceUnits
 			pricing.RequestPriceDisplayUnit = meta.RequestPriceDisplayUnit
+			pricing.PerformanceType = NormalizeModelPerformanceType(meta.PerformanceType)
 			pricing.Endpoints = meta.Endpoints
 		}
 		modelPrice, findPrice := ratio_setting.GetModelPrice(model, false)

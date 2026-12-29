@@ -52,6 +52,7 @@ export type PricingModel = {
   model_price?: number
   request_price_units?: number
   request_price_display_unit?: 'request' | 'second'
+  performance_type?: 'auto' | 'standard' | 'image' | 'video' | 'audio'
   cache_ratio?: number | null
   create_cache_ratio?: number | null
   image_ratio?: number | null

@@ -20,6 +20,23 @@ import { api } from '@/lib/api'
 
 import type { PerformanceMetricsData, PerfSummaryAllData } from './types'
 
+export type RecentGroupPerformance = {
+  group: string
+  sample_count: number
+  success_rate: number
+  avg_completion_ms: number
+}
+
+export type RecentModelPerformanceData = {
+  success: boolean
+  message?: string
+  data: {
+    model_name: string
+    kind: 'image' | 'video' | 'audio'
+    groups: RecentGroupPerformance[]
+  }
+}
+
 export async function getPerfMetricsSummary(
   hours = 24
 ): Promise<PerfSummaryAllData> {
@@ -39,5 +56,16 @@ export async function getPerfMetrics(
       hours,
     },
   })
+  return res.data
+}
+
+export async function getRecentModelPerformance(
+  modelName: string,
+  kind: 'image' | 'video' | 'audio'
+): Promise<RecentModelPerformanceData> {
+  const res = await api.get<RecentModelPerformanceData>(
+    '/api/perf-metrics/recent',
+    { params: { model: modelName, kind } }
+  )
   return res.data
 }

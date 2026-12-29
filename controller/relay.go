@@ -75,7 +75,21 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	var (
 		newAPIError *types.NewAPIError
 		ws          *websocket.Conn
+		metricInfo  *relaycommon.RelayInfo
 	)
+	trackImagePerformance := c.Request != nil && c.Request.URL != nil &&
+		(c.Request.URL.Path == "/v1/images/generations" || c.Request.URL.Path == "/v1/images/edits")
+	if trackImagePerformance {
+		defer func() {
+			if metricInfo == nil {
+				return
+			}
+			completionMs := time.Since(metricInfo.StartTime).Milliseconds()
+			if err := model.RecordRecentImageRequest(metricInfo.OriginModelName, metricInfo.UsingGroup, newAPIError == nil, completionMs); err != nil {
+				common.SysError("failed to record recent image performance: " + err.Error())
+			}
+		}()
+	}
 
 	if relayFormat == types.RelayFormatOpenAIRealtime {
 		var err error
@@ -123,6 +137,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		newAPIError = types.NewError(err, types.ErrorCodeGenRelayInfoFailed)
 		return
 	}
+	metricInfo = relayInfo
 
 	needSensitiveCheck := setting.ShouldCheckPromptSensitive()
 	needCountToken := constant.CountToken

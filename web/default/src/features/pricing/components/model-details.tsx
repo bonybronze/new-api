@@ -16,19 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft,
   CalendarClock,
-  Code2,
   FileText,
-  HeartPulse,
-  Info,
   Layers,
   Maximize2,
   Sparkles,
-  Timer,
 } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 
@@ -47,15 +42,6 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { getPerfMetrics } from '@/features/performance-metrics/api'
-import {
-  formatLatency,
-  formatThroughput,
-  formatUptimePct,
-  getSuccessRateTextClass,
-} from '@/features/performance-metrics/lib/format'
-import { useIsAdmin } from '@/hooks/use-admin'
 import { useTranslation } from '@/hooks/use-user-display-translation'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import {
@@ -93,7 +79,6 @@ import type {
 } from '../types'
 import { DynamicPricingBreakdown } from './dynamic-pricing-breakdown'
 import { ModelDescription } from './model-description'
-import { ModelDetailsApi } from './model-details-api'
 import { ModelDetailsPerformance } from './model-details-performance'
 
 // ----------------------------------------------------------------------------
@@ -159,90 +144,6 @@ function formatCatalogYearMonth(value?: string): string {
 function normalizeCatalogItems(items?: readonly string[]): string[] {
   if (!items) return []
   return items.filter((item) => item.trim().length > 0)
-}
-
-function OverviewMetric(props: {
-  icon: React.ComponentType<{ className?: string }>
-  label: string
-  value: React.ReactNode
-  valueClassName?: string
-}) {
-  const Icon = props.icon
-
-  return (
-    <div className='flex min-w-0 items-center gap-2 px-3 py-2'>
-      <Icon className='text-muted-foreground/70 size-3.5 shrink-0' />
-      <div className='min-w-0 flex-1'>
-        <div className='text-muted-foreground truncate text-[10px] font-medium tracking-wider uppercase'>
-          {props.label}
-        </div>
-        <div
-          className={cn(
-            'text-foreground truncate font-mono text-sm font-semibold tabular-nums',
-            props.valueClassName
-          )}
-        >
-          {props.value}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function OverviewSummaryGrid(props: { model: PricingModel }) {
-  const { t } = useTranslation()
-  const metricsQuery = useQuery({
-    queryKey: ['perf-metrics', props.model.model_name],
-    queryFn: () => getPerfMetrics(props.model.model_name, 24),
-    staleTime: 60 * 1000,
-  })
-
-  const groups = metricsQuery.data?.data.groups ?? []
-  const successRates = groups
-    .map((group) => group.success_rate)
-    .filter((rate) => Number.isFinite(rate))
-  const successRate =
-    successRates.length > 0
-      ? successRates.reduce((sum, rate) => sum + rate, 0) / successRates.length
-      : Number.NaN
-  const tpsValues = groups
-    .map((group) => group.avg_tps)
-    .filter((value) => value > 0)
-  const avgTps =
-    tpsValues.length > 0
-      ? tpsValues.reduce((sum, value) => sum + value, 0) / tpsValues.length
-      : 0
-  const latencyValues = groups
-    .map((group) => group.avg_latency_ms)
-    .filter((value) => value > 0)
-  const avgLatency =
-    latencyValues.length > 0
-      ? Math.round(
-          latencyValues.reduce((sum, value) => sum + value, 0) /
-            latencyValues.length
-        )
-      : 0
-
-  return (
-    <div className='bg-muted/20 grid overflow-hidden rounded-lg border sm:grid-cols-3 sm:divide-x'>
-      <OverviewMetric
-        icon={Timer}
-        label='TPS'
-        value={formatThroughput(avgTps)}
-      />
-      <OverviewMetric
-        icon={Timer}
-        label={t('Average latency')}
-        value={formatLatency(avgLatency)}
-      />
-      <OverviewMetric
-        icon={HeartPulse}
-        label={t('Success rate')}
-        value={formatUptimePct(successRate)}
-        valueClassName={getSuccessRateTextClass(successRate)}
-      />
-    </div>
-  )
 }
 
 function CatalogPillList(props: { items: string[] }) {
@@ -531,7 +432,7 @@ function ModelBackendProviderSection(props: {
   )
 }
 
-function ModelBackendDetailsSection(props: {
+export function ModelBackendDetailsSection(props: {
   model: PricingModel
   showAdminGroups?: boolean
 }) {
@@ -560,7 +461,10 @@ function ModelHeader(props: { model: PricingModel }) {
     ?.toLowerCase()
     .startsWith('zh')
     ? model.description
-    : model.description_en || model.description
+    : model.description_en ||
+      (model.seedaudio_pricing
+        ? t('SeedAudio 1.5 audio generation and processing model')
+        : model.description)
   const description = localizedDescription || model.vendor_description || null
   const isSpecialExpression =
     model.billing_mode === 'tiered_expr' &&
@@ -1953,23 +1857,10 @@ function GroupPricingSection(props: {
   )
 }
 
-const TAB_VALUES = ['overview', 'performance', 'api'] as const
-type TabValue = (typeof TAB_VALUES)[number]
-
-const TAB_META: Record<
-  TabValue,
-  { icon: React.ComponentType<{ className?: string }>; labelKey: string }
-> = {
-  overview: { icon: Info, labelKey: 'Overview' },
-  performance: { icon: HeartPulse, labelKey: 'Performance' },
-  api: { icon: Code2, labelKey: 'API' },
-}
-
 export interface ModelDetailsContentProps {
   model: PricingModel
   groupRatio: Record<string, number>
   usableGroup: PricingUsableGroups
-  endpointMap: Record<string, { path?: string; method?: string }>
   autoGroups: string[]
   priceRate: number
   usdExchangeRate: number
@@ -1979,7 +1870,6 @@ export interface ModelDetailsContentProps {
 
 export function ModelDetailsContent(props: ModelDetailsContentProps) {
   const { t } = useTranslation()
-  const isAdmin = useIsAdmin()
   const showRechargePrice = props.showRechargePrice ?? false
 
   const isDynamic =
@@ -2045,79 +1935,62 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
     return renderLegacyPricing(props.model)
   }
 
+  const endpointTypes = props.model.supported_endpoint_types ?? []
+  const isVideoModel = Number(props.model.is_video_model ?? 0) > 0
+  const configuredPerformanceType = props.model.performance_type ?? 'auto'
+  const hasVideoPricing =
+    Object.keys(props.model.openai_video_resolution_pricing ?? {}).length > 0 ||
+    Boolean(props.model.happywan_pricing) ||
+    (props.model.doubao_video_output_pricing?.length ?? 0) > 0
+  const isImageModel =
+    !isVideoModel &&
+    (props.model.output_modalities?.includes('image') === true ||
+      endpointTypes.some((endpoint) => /image/i.test(endpoint)) ||
+      Object.keys(props.model.image_resolution_pricing ?? {}).length > 0)
+
   return (
     <div className='@container/details space-y-4'>
       <ModelHeader model={props.model} />
 
-      <Tabs defaultValue='overview' className='gap-4'>
-        <TabsList className='bg-muted/60 grid w-full grid-cols-3 gap-1 rounded-lg p-1 group-data-horizontal/tabs:h-auto'>
-          {TAB_VALUES.map((value) => {
-            const Icon = TAB_META[value].icon
-            return (
-              <TabsTrigger
-                key={value}
-                value={value}
-                className='h-8 min-w-0 gap-1.5 rounded-md px-3 text-xs sm:text-sm'
-              >
-                <Icon className='size-3.5' />
-                <span className='truncate'>{t(TAB_META[value].labelKey)}</span>
-              </TabsTrigger>
-            )
-          })}
-        </TabsList>
+      <section className='bg-card/60 space-y-5 rounded-xl border p-4 shadow-sm'>
+        <SectionTitle>{t('Pricing')}</SectionTitle>
+        {renderBasePricing()}
+        {!hasOpenAIVideoPricing && !hasImageResolutionPricing && isDynamic && (
+          <DynamicPricingBreakdown billingExpr={props.model.billing_expr} />
+        )}
+        {!hasOpenAIVideoPricing &&
+          !hasImageResolutionPricing &&
+          !props.model.seedaudio_pricing &&
+          !props.model.happywan_pricing &&
+          (props.model.doubao_video_output_pricing?.length ?? 0) === 0 && (
+            <GroupPricingSection
+              model={props.model}
+              groupRatio={props.groupRatio}
+              usableGroup={props.usableGroup}
+              autoGroups={props.autoGroups}
+              priceRate={props.priceRate}
+              usdExchangeRate={props.usdExchangeRate}
+              tokenUnit={props.tokenUnit}
+              showRechargePrice={showRechargePrice}
+            />
+          )}
+      </section>
 
-        <TabsContent value='overview' className='space-y-6 outline-none'>
-          <OverviewSummaryGrid model={props.model} />
-
-          <section className='bg-card/60 space-y-5 rounded-xl border p-4 shadow-sm'>
-            <SectionTitle>{t('Pricing')}</SectionTitle>
-            {renderBasePricing()}
-            {!hasOpenAIVideoPricing &&
-              !hasImageResolutionPricing &&
-              isDynamic && (
-                <DynamicPricingBreakdown
-                  billingExpr={props.model.billing_expr}
-                />
-              )}
-            {!hasOpenAIVideoPricing &&
-              !hasImageResolutionPricing &&
-              !props.model.seedaudio_pricing &&
-              !props.model.happywan_pricing &&
-              (props.model.doubao_video_output_pricing?.length ?? 0) === 0 && (
-                <GroupPricingSection
-                  model={props.model}
-                  groupRatio={props.groupRatio}
-                  usableGroup={props.usableGroup}
-                  autoGroups={props.autoGroups}
-                  priceRate={props.priceRate}
-                  usdExchangeRate={props.usdExchangeRate}
-                  tokenUnit={props.tokenUnit}
-                  showRechargePrice={showRechargePrice}
-                />
-              )}
-          </section>
-
-          <ModelBackendDetailsSection
-            model={props.model}
-            showAdminGroups={isAdmin}
-          />
-        </TabsContent>
-
-        <TabsContent value='performance' className='outline-none'>
-          <ModelDetailsPerformance
-            model={props.model}
-            usableGroup={props.usableGroup}
-          />
-        </TabsContent>
-
-        <TabsContent value='api' className='outline-none'>
-          <ModelDetailsApi
-            model={props.model}
-            endpointMap={props.endpointMap}
-            usableGroup={props.usableGroup}
-          />
-        </TabsContent>
-      </Tabs>
+      <ModelDetailsPerformance
+        model={props.model}
+        usableGroup={props.usableGroup}
+        recentKind={
+          configuredPerformanceType === 'standard'
+            ? undefined
+            : configuredPerformanceType === 'auto'
+              ? isVideoModel || hasVideoPricing
+                ? 'video'
+                : isImageModel
+                  ? 'image'
+                  : undefined
+              : configuredPerformanceType
+        }
+      />
     </div>
   )
 }
@@ -2165,7 +2038,6 @@ export function ModelDetails() {
     models,
     groupRatio,
     usableGroup,
-    endpointMap,
     autoGroups,
     isLoading,
     priceRate,
@@ -2249,12 +2121,6 @@ export function ModelDetails() {
           usdExchangeRate={usdExchangeRate ?? 1}
           tokenUnit={tokenUnit}
           showRechargePrice={false}
-          endpointMap={
-            (endpointMap as Record<
-              string,
-              { path?: string; method?: string }
-            >) || {}
-          }
         />
       </div>
     </PublicLayout>

@@ -16,6 +16,23 @@ const (
 	NameRuleSuffix
 )
 
+const (
+	ModelPerformanceTypeAuto     = "auto"
+	ModelPerformanceTypeStandard = "standard"
+	ModelPerformanceTypeImage    = "image"
+	ModelPerformanceTypeVideo    = "video"
+	ModelPerformanceTypeAudio    = "audio"
+)
+
+func NormalizeModelPerformanceType(value string) string {
+	switch value {
+	case ModelPerformanceTypeStandard, ModelPerformanceTypeImage, ModelPerformanceTypeVideo, ModelPerformanceTypeAudio:
+		return value
+	default:
+		return ModelPerformanceTypeAuto
+	}
+}
+
 type BoundChannel struct {
 	Name string `json:"name"`
 	Type int    `json:"type"`
@@ -37,6 +54,7 @@ type Model struct {
 	TaskFailureFallbackEnabled bool         `json:"task_failure_fallback_enabled" gorm:"default:false;index"`
 	RequestPriceUnits       int            `json:"request_price_units,omitempty" gorm:"default:1"`
 	RequestPriceDisplayUnit string         `json:"request_price_display_unit,omitempty" gorm:"type:varchar(16);default:'request'"`
+	PerformanceType         string         `json:"performance_type" gorm:"type:varchar(16);default:'auto';index"`
 	CreatedTime             int64          `json:"created_time" gorm:"bigint"`
 	UpdatedTime             int64          `json:"updated_time" gorm:"bigint"`
 	DeletedAt               gorm.DeletedAt `json:"-" gorm:"index;uniqueIndex:uk_model_name_delete_at,priority:2"`
@@ -60,6 +78,7 @@ func (mi *Model) Insert() error {
 	if mi.RequestPriceDisplayUnit != "second" {
 		mi.RequestPriceDisplayUnit = "request"
 	}
+	mi.PerformanceType = NormalizeModelPerformanceType(mi.PerformanceType)
 
 	// 保存原始值（因为 Create 后可能被 GORM 的 default 标签覆盖为 1）
 	originalStatus := mi.Status
@@ -97,8 +116,9 @@ func (mi *Model) Update() error {
 		mi.RequestPriceDisplayUnit = "request"
 	}
 	// 使用 Select 强制更新所有字段，包括零值
+	mi.PerformanceType = NormalizeModelPerformanceType(mi.PerformanceType)
 	return DB.Model(&Model{}).Where("id = ?", mi.Id).
-		Select("model_name", "description", "description_en", "icon", "tags", "vendor_id", "endpoints", "status", "sync_official", "recommended", "is_video_model", "task_failure_fallback_enabled", "request_price_units", "request_price_display_unit", "name_rule", "updated_time").
+		Select("model_name", "description", "description_en", "icon", "tags", "vendor_id", "endpoints", "status", "sync_official", "recommended", "is_video_model", "task_failure_fallback_enabled", "request_price_units", "request_price_display_unit", "performance_type", "name_rule", "updated_time").
 		Updates(mi).Error
 }
 

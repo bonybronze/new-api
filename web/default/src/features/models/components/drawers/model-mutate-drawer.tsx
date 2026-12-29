@@ -108,6 +108,7 @@ const extendedModelFormSchema = z.object({
   task_failure_fallback_enabled: z.boolean(),
   request_price_units: z.string().optional(),
   request_price_display_unit: z.enum(['request', 'second']).optional(),
+  performance_type: z.enum(['auto', 'standard', 'image', 'video', 'audio']),
   price: z.string().optional(),
   ratio: z.string().optional(),
   cacheRatio: z.string().optional(),
@@ -273,6 +274,7 @@ export function ModelMutateDrawer({
       task_failure_fallback_enabled: false,
       request_price_units: '1',
       request_price_display_unit: 'request',
+      performance_type: 'auto',
       price: '',
       ratio: '',
       cacheRatio: '',
@@ -348,6 +350,7 @@ export function ModelMutateDrawer({
         request_price_units: String(model.request_price_units || 1),
         request_price_display_unit:
           model.request_price_display_unit === 'second' ? 'second' : 'request',
+        performance_type: model.performance_type || 'auto',
         price: '',
         ratio: '',
         cacheRatio: '',
@@ -493,6 +496,7 @@ export function ModelMutateDrawer({
           currentRow?.request_price_display_unit === 'second'
             ? 'second'
             : 'request',
+        performance_type: currentRow?.performance_type || 'auto',
         price: isUpstreamRequestPricing
           ? String(currentRow?.model_price || '')
           : '',
@@ -1755,6 +1759,43 @@ export function ModelMutateDrawer({
                         onCheckedChange={field.onChange}
                       />
                     </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='performance_type'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Performance statistics type')}</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value='auto'>{t('Automatic')}</SelectItem>
+                        <SelectItem value='standard'>
+                          {t('Standard model performance')}
+                        </SelectItem>
+                        <SelectItem value='image'>
+                          {t('Image generation performance')}
+                        </SelectItem>
+                        <SelectItem value='video'>
+                          {t('Asynchronous video task performance')}
+                        </SelectItem>
+                        <SelectItem value='audio'>
+                          {t('Synchronous audio generation performance')}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      {t(
+                        'Choose which recent-request statistics the model marketplace displays. This does not change routing or billing.'
+                      )}
+                    </FormDescription>
                   </FormItem>
                 )}
               />

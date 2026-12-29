@@ -50,6 +50,7 @@ export interface Model {
   task_failure_fallback_enabled?: boolean
   request_price_units?: number
   request_price_display_unit?: 'request' | 'second'
+  performance_type?: 'auto' | 'standard' | 'image' | 'video' | 'audio'
   quota_type?: number
   model_ratio?: number
   model_price?: number

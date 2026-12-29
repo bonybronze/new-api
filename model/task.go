@@ -54,16 +54,16 @@ type Task struct {
 	TaskID     string                `json:"task_id" gorm:"type:varchar(191);index"` // 第三方id，不一定有/ song id\ Task id
 	Platform   constant.TaskPlatform `json:"platform" gorm:"type:varchar(30);index"` // 平台
 	UserId     int                   `json:"user_id" gorm:"index;index:idx_task_user_model,priority:1"`
-	Group      string                `json:"group" gorm:"type:varchar(50)"` // 修正计费用
+	Group      string                `json:"group" gorm:"type:varchar(50);index:idx_task_recent_perf_v2,priority:2"` // 修正计费用
 	ChannelId  int                   `json:"channel_id" gorm:"index"`
 	Quota      int                   `json:"quota"`
-	ModelName  string                `json:"model_name" gorm:"type:varchar(191);index;index:idx_task_user_model,priority:2"` // 模型名称，用于搜索与统计
+	ModelName  string                `json:"model_name" gorm:"type:varchar(191);index;index:idx_task_user_model,priority:2;index:idx_task_recent_perf_v2,priority:1"` // 模型名称，用于搜索与统计
 	Action     string                `json:"action" gorm:"type:varchar(40);index"`                                           // 任务类型, song, lyrics, description-mode
-	Status     TaskStatus            `json:"status" gorm:"type:varchar(20);index"`                                           // 任务状态
+	Status     TaskStatus            `json:"status" gorm:"type:varchar(20);index"`                                             // 任务状态
 	FailReason string                `json:"fail_reason"`
 	SubmitTime int64                 `json:"submit_time" gorm:"index"`
 	StartTime  int64                 `json:"start_time" gorm:"index"`
-	FinishTime int64                 `json:"finish_time" gorm:"index"`
+	FinishTime int64                 `json:"finish_time" gorm:"index;index:idx_task_recent_perf_v2,priority:3"`
 	Progress   string                `json:"progress" gorm:"type:varchar(20);index"`
 	Properties Properties            `json:"properties" gorm:"type:json"`
 	Username   string                `json:"username,omitempty" gorm:"-"`
