@@ -317,6 +317,7 @@ func ensureNoAbilityGroup(db *gorm.DB, name string) error {
 func ensureGroupNameNotHistorical(db *gorm.DB, name string) error {
 	for _, table := range []struct{ name, column string }{
 		{"quota_data", "use_group"}, {"tasks", commonGroupCol}, {"perf_metrics", commonGroupCol},
+		{"recent_model_request_samples", commonGroupCol}, {"group_identifier_aliases", "group_name"},
 		{"affiliate_settlement_items", "group_name"},
 	} {
 		var count int64
