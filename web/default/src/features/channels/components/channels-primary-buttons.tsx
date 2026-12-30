@@ -37,6 +37,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -50,7 +51,6 @@ import {
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { Dialog } from '@/components/dialog'
 import {
   Tooltip,
   TooltipContent,
@@ -61,17 +61,18 @@ import {
   ADMIN_PERMISSION_RESOURCES,
   hasPermission,
 } from '@/lib/admin-permissions'
-import { useAuthStore } from '@/stores/auth-store'
 import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
+import { getChannelPause, updateChannelPause } from '../api'
 import {
   handleDeleteAllDisabled,
   handleFixAbilities,
   handleTestAllChannels,
   handleUpdateAllBalances,
 } from '../lib'
-import { getChannelPause, updateChannelPause } from '../api'
 import { useChannels } from './channels-provider'
+import { ChannelCategoriesDialog } from './dialogs/channel-categories-dialog'
 
 export function ChannelsPrimaryButtons() {
   const { t } = useTranslation()
@@ -94,6 +95,7 @@ export function ChannelsPrimaryButtons() {
   const [isRepairingConsistency, setIsRepairingConsistency] = useState(false)
   const [pauseDialogOpen, setPauseDialogOpen] = useState(false)
   const [pauseMessage, setPauseMessage] = useState('')
+  const [categoriesOpen, setCategoriesOpen] = useState(false)
   const currentUser = useAuthStore((s) => s.auth.user)
   const isRoot = currentUser?.role === ROLE.SUPER_ADMIN
   const canEditSensitive = hasPermission(
@@ -150,7 +152,7 @@ export function ChannelsPrimaryButtons() {
   return (
     <>
       {channelPause?.enabled && (
-        <div className='mr-2 flex max-w-[26rem] items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-sm text-destructive'>
+        <div className='border-destructive/50 bg-destructive/10 text-destructive mr-2 flex max-w-[26rem] items-center gap-2 rounded-md border px-3 py-1.5 text-sm'>
           <PauseCircle className='h-4 w-4 shrink-0' />
           <span className='truncate' title={channelPause.message}>
             {channelPause.message}
@@ -160,7 +162,12 @@ export function ChannelsPrimaryButtons() {
               size='sm'
               variant='outline'
               className='shrink-0'
-              onClick={() => pauseMutation.mutate({ enabled: false, message: channelPause.message })}
+              onClick={() =>
+                pauseMutation.mutate({
+                  enabled: false,
+                  message: channelPause.message,
+                })
+              }
               disabled={pauseMutation.isPending}
             >
               <PlayCircle className='mr-1 h-4 w-4' />
@@ -186,7 +193,9 @@ export function ChannelsPrimaryButtons() {
         open={pauseDialogOpen}
         onOpenChange={setPauseDialogOpen}
         title={t('Pause all channels')}
-        description={t('All new channel requests will be rejected while paused.')}
+        description={t(
+          'All new channel requests will be rejected while paused.'
+        )}
         footer={
           <>
             <Button variant='outline' onClick={() => setPauseDialogOpen(false)}>
@@ -195,7 +204,12 @@ export function ChannelsPrimaryButtons() {
             <Button
               variant='destructive'
               disabled={!pauseMessage.trim() || pauseMutation.isPending}
-              onClick={() => pauseMutation.mutate({ enabled: true, message: pauseMessage.trim() })}
+              onClick={() =>
+                pauseMutation.mutate({
+                  enabled: true,
+                  message: pauseMessage.trim(),
+                })
+              }
             >
               {t('Confirm pause')}
             </Button>
@@ -205,12 +219,26 @@ export function ChannelsPrimaryButtons() {
         <Textarea
           value={pauseMessage}
           onChange={(event) => setPauseMessage(event.target.value)}
-          placeholder={t('Example: Server maintenance, please try again later.')}
+          placeholder={t(
+            'Example: Server maintenance, please try again later.'
+          )}
           rows={4}
           maxLength={500}
         />
       </Dialog>
       <div className='flex items-center gap-2'>
+        <Button
+          variant='outline'
+          size='sm'
+          onClick={() => setCategoriesOpen(true)}
+        >
+          <Tags className='h-4 w-4' />
+          <span className='max-sm:hidden'>{t('Categories')}</span>
+        </Button>
+        <ChannelCategoriesDialog
+          open={categoriesOpen}
+          onOpenChange={setCategoriesOpen}
+        />
         {/* Desktop: Toggle switches visible */}
         <div className='hidden items-center gap-2 rounded-md border px-3 py-1.5 sm:flex'>
           <ListChecks className='text-muted-foreground h-4 w-4' />

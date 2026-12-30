@@ -125,6 +125,7 @@ import {
   getAllModels,
   getChannel,
   getChannelKey,
+  getChannelCategories,
   getGroups,
   getPrefillGroups,
   refreshCodexCredential,
@@ -642,6 +643,10 @@ export function ChannelMutateDrawer({
   const { data: groupsData, isLoading: isLoadingGroups } = useQuery({
     queryKey: ['groups'],
     queryFn: getGroups,
+  })
+  const { data: channelCategoriesData } = useQuery({
+    queryKey: ['channel-categories'],
+    queryFn: getChannelCategories,
   })
 
   // Fetch all available models
@@ -1443,6 +1448,7 @@ export function ChannelMutateDrawer({
   // Handle successful submission
   const handleSuccess = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
+    queryClient.invalidateQueries({ queryKey: ['channel-categories'] })
     if (channelId) {
       queryClient.invalidateQueries({
         queryKey: channelsQueryKeys.detail(channelId),
@@ -3424,6 +3430,51 @@ export function ChannelMutateDrawer({
                                 </FormItem>
                               )}
                             />
+                            <FormField
+                              control={form.control}
+                              name='category_id'
+                              render={({ field }) => (
+                                <FormItem className='mt-4'>
+                                  <FormLabel>{t('Channel category')}</FormLabel>
+                                  <Select
+                                    value={field.value?.toString() ?? 'none'}
+                                    onValueChange={(value) =>
+                                      field.onChange(
+                                        value === 'none' ? null : Number(value)
+                                      )
+                                    }
+                                  >
+                                    <FormControl>
+                                      <SelectTrigger>
+                                        <SelectValue
+                                          placeholder={t('Uncategorized')}
+                                        />
+                                      </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                      <SelectItem value='none'>
+                                        {t('Uncategorized')}
+                                      </SelectItem>
+                                      {(channelCategoriesData?.data ?? []).map(
+                                        (category) => (
+                                          <SelectItem
+                                            key={category.id}
+                                            value={String(category.id)}
+                                          >
+                                            {category.name}
+                                          </SelectItem>
+                                        )
+                                      )}
+                                    </SelectContent>
+                                  </Select>
+                                  <FormDescription>
+                                    {t(
+                                      'Organizes this channel in the channel list only; it does not affect routing or billing.'
+                                    )}
+                                  </FormDescription>
+                                </FormItem>
+                              )}
+                            />
                           </div>
 
                           <div className='border-border/60 rounded-lg border p-4'>
@@ -4058,9 +4109,8 @@ export function ChannelMutateDrawer({
                                               Math.max(
                                                 1,
                                                 Math.trunc(
-                                                  Number(
-                                                    event.target.value
-                                                  ) || 1
+                                                  Number(event.target.value) ||
+                                                    1
                                                 )
                                               )
                                             )

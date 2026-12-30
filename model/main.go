@@ -277,6 +277,7 @@ func migrateDB() error {
 
 	err := DB.AutoMigrate(
 		&GroupCategory{},
+		&ChannelCategory{},
 		&Channel{},
 		&Token{},
 		&GroupIdentifier{},
@@ -387,6 +388,7 @@ func migrateDBFast() error {
 		{&Channel{}, "Channel"},
 		{&Token{}, "Token"},
 		{&GroupCategory{}, "GroupCategory"},
+		{&ChannelCategory{}, "ChannelCategory"},
 		{&GroupIdentifier{}, "GroupIdentifier"},
 		{&GroupIdentifierAlias{}, "GroupIdentifierAlias"},
 		{&AffiliateSettlementApplication{}, "AffiliateSettlementApplication"},

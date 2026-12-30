@@ -46,7 +46,12 @@ import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
-import { getChannels, searchChannels, getGroups } from '../api'
+import {
+  getChannels,
+  searchChannels,
+  getGroups,
+  getChannelCategories,
+} from '../api'
 import {
   DEFAULT_PAGE_SIZE,
   CHANNEL_STATUS,
@@ -214,6 +219,10 @@ export function ChannelsTable() {
   const { data: groupsData } = useQuery({
     queryKey: ['groups'],
     queryFn: getGroups,
+  })
+  const { data: channelCategoriesData } = useQuery({
+    queryKey: ['channel-categories'],
+    queryFn: getChannelCategories,
   })
 
   const groupOptions = useMemo(
@@ -426,7 +435,23 @@ export function ChannelsTable() {
       renderCard={(row, { isSelected }) => (
         <ChannelCard row={row} isSelected={isSelected} />
       )}
-      cardGridClassName='grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3'
+      cardGridClassName='grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4'
+      cardGroupBy={
+        enableTagMode
+          ? undefined
+          : (row) => {
+              const categoryId = row.original.category_id
+              const category = channelCategoriesData?.data?.find(
+                (item) => item.id === categoryId
+              )
+              return {
+                key: categoryId ? `category-${categoryId}` : 'uncategorized',
+                label: category?.name ?? t('Uncategorized'),
+                count: category?.channel_count,
+                sort: category ? category.sort : Number.MAX_SAFE_INTEGER,
+              }
+            }
+      }
       applyHeaderSize
       toolbarProps={{
         searchPlaceholder: t('Filter by name, ID, or key...'),

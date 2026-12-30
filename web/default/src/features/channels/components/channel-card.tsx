@@ -92,7 +92,7 @@ function ChannelCardComponent({
     <ChannelRowActionsLayoutContext.Provider value='card'>
       <div
         data-state={isSelected ? 'selected' : undefined}
-        className='flex flex-col gap-3'
+        className='flex flex-col gap-2'
       >
         {/* Row 1: selection + type, with status badge + actions menu */}
         <div className='flex items-center justify-between gap-2'>
@@ -112,7 +112,7 @@ function ChannelCardComponent({
           column (priority/weight + response/test time). */}
         <div className='flex items-start justify-between gap-3'>
           {/* Left column */}
-          <div className='flex min-w-0 flex-1 flex-col gap-3 overflow-hidden'>
+          <div className='flex min-w-0 flex-1 flex-col gap-2 overflow-hidden'>
             <div className='min-w-0 text-sm'>
               {!isTagRow && (
                 <div className={labelClass}>

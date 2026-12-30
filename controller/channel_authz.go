@@ -130,6 +130,7 @@ var channelNonSensitiveFields = map[string]struct{}{
 	"auto_ban":            {},
 	"other_info":          {},
 	"tag":                 {},
+	"category_id":         {},
 	"remark":              {},
 	"channel_info":        {},
 	"multi_key_mode":      {},

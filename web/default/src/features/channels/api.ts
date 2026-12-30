@@ -46,6 +46,62 @@ export type ChannelPauseState = {
   message: string
 }
 
+export type ChannelCategory = {
+  id: number
+  name: string
+  sort: number
+  channel_count: number
+}
+
+export async function getChannelCategories(): Promise<{
+  success: boolean
+  data: ChannelCategory[]
+}> {
+  const res = await api.get('/api/channel/categories')
+  return res.data
+}
+
+export async function saveChannelCategory(data: {
+  id?: number
+  name: string
+  sort: number
+}) {
+  const res = data.id
+    ? await api.put(
+        `/api/channel/categories/${data.id}`,
+        data,
+        channelActionConfig()
+      )
+    : await api.post('/api/channel/categories', data, channelActionConfig())
+  if (!res.data?.success)
+    throw new Error(res.data?.message || 'Failed to save category')
+  return res.data
+}
+
+export async function deleteChannelCategory(id: number) {
+  const res = await api.delete(
+    `/api/channel/categories/${id}`,
+    channelActionConfig()
+  )
+  if (!res.data?.success)
+    throw new Error(res.data?.message || 'Failed to delete category')
+  return res.data
+}
+
+export async function assignChannelCategory(
+  channel_id: number,
+  category_id: number | null
+) {
+  const res = await api.put(
+    '/api/channel/category-assignment',
+    { channel_id, category_id },
+    channelActionConfig()
+  )
+  if (!res.data?.success)
+    throw new Error(res.data?.message || 'Failed to assign category')
+  return res.data
+}
+
 export async function getChannelPause(): Promise<{
   success: boolean
   data: ChannelPauseState

@@ -266,6 +266,9 @@ export type DataTablePageProps<TData> = {
    * Responsive grid className override for the card view.
    */
   cardGridClassName?: string
+  cardGroupBy?: React.ComponentProps<
+    typeof DataTableCardGrid<TData>
+  >['cardGroupBy']
 }
 
 /**
@@ -436,6 +439,7 @@ function renderMobile<TData>(
           emptyDescription={props.emptyDescription}
           emptyIcon={props.emptyIcon}
           renderCard={props.renderCard}
+          cardGroupBy={props.cardGroupBy}
           gridClassName={props.cardGridClassName ?? 'grid grid-cols-1 gap-3'}
           skeletonKeyPrefix={props.skeletonKeyPrefix}
           getRowKey={props.mobileProps?.getRowKey}
@@ -488,6 +492,7 @@ function renderDesktop<TData>(
           emptyDescription={props.emptyDescription}
           emptyIcon={props.emptyIcon}
           renderCard={props.renderCard}
+          cardGroupBy={props.cardGroupBy}
           gridClassName={props.cardGridClassName}
           skeletonKeyPrefix={props.skeletonKeyPrefix}
           getRowClassName={(row) =>

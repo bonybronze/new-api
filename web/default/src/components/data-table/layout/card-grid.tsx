@@ -63,6 +63,12 @@ export interface DataTableCardGridProps<TData> {
     row: Row<TData>,
     helpers: DataTableCardHelpers
   ) => React.ReactNode
+  cardGroupBy?: (row: Row<TData>) => {
+    key: string
+    label: React.ReactNode
+    count?: number
+    sort?: number
+  } | null
   /**
    * Responsive grid className override. Defaults to a 1/2/3-column grid.
    */
@@ -156,29 +162,111 @@ export function DataTableCardGrid<TData>(props: DataTableCardGridProps<TData>) {
     )
   }
 
+  const groups = props.cardGroupBy
+    ? rows.reduce<
+        Array<{
+          key: string
+          label: React.ReactNode
+          count?: number
+          sort?: number
+          rows: Row<TData>[]
+        }>
+      >((result, row) => {
+        const group = props.cardGroupBy?.(row)
+        if (!group) {
+          result.push({ key: `row-${row.id}`, label: '', rows: [row] })
+          return result
+        }
+        let existing = result.find((item) => item.key === group.key)
+        if (!existing) {
+          existing = { ...group, rows: [] }
+          result.push(existing)
+        }
+        existing.rows.push(row)
+        return result
+      }, [])
+    : [{ key: 'all', label: '', count: undefined, sort: undefined, rows }]
+  if (props.cardGroupBy) {
+    groups.sort(
+      (a, b) =>
+        (a.sort ?? Number.MAX_SAFE_INTEGER) -
+        (b.sort ?? Number.MAX_SAFE_INTEGER)
+    )
+  }
+
+  const renderRow = (row: Row<TData>) => {
+    const key = props.getRowKey ? props.getRowKey(row) : row.id
+    const isSelected = row.getIsSelected()
+    return (
+      <div
+        key={key}
+        data-slot='data-table-card'
+        data-state={isSelected ? 'selected' : undefined}
+        className={cn(
+          'rounded-lg border bg-(--data-table-card-bg,var(--table-row)) px-3 py-2.5 transition-[background-color,border-color] duration-150 data-[state=selected]:[--data-table-card-bg:color-mix(in_oklch,var(--primary)_7%,var(--table-row))] data-[state=selected]:border-primary/40',
+          props.getRowClassName?.(row)
+        )}
+      >
+        {props.renderCard ? (
+          props.renderCard(row, { compact, isSelected })
+        ) : (
+          <CardRowContent row={row} compact={compact} />
+        )}
+      </div>
+    )
+  }
+
   return (
-    <div className={props.gridClassName ?? DEFAULT_GRID_CLASSNAME}>
-      {rows.map((row) => {
-        const key = props.getRowKey ? props.getRowKey(row) : row.id
-        const isSelected = row.getIsSelected()
-        return (
-          <div
-            key={key}
-            data-slot='data-table-card'
-            data-state={isSelected ? 'selected' : undefined}
-            className={cn(
-              'rounded-lg border bg-(--data-table-card-bg,var(--table-row)) px-3 py-2.5 transition-[background-color,border-color] duration-150 data-[state=selected]:[--data-table-card-bg:color-mix(in_oklch,var(--primary)_7%,var(--table-row))] data-[state=selected]:border-primary/40',
-              props.getRowClassName?.(row)
-            )}
+    <div
+      className={
+        props.cardGroupBy
+          ? 'space-y-3'
+          : (props.gridClassName ?? DEFAULT_GRID_CLASSNAME)
+      }
+    >
+      {groups.map((group) =>
+        props.cardGroupBy ? (
+          <details
+            key={group.key}
+            open={
+              localStorage.getItem(`channel-category-open:${group.key}`) !==
+              'false'
+            }
+            className='group rounded-lg border'
           >
-            {props.renderCard ? (
-              props.renderCard(row, { compact, isSelected })
-            ) : (
-              <CardRowContent row={row} compact={compact} />
-            )}
+            <summary
+              onClick={(event) => {
+                event.preventDefault()
+                const details = event.currentTarget
+                  .parentElement as HTMLDetailsElement
+                details.open = !details.open
+                localStorage.setItem(
+                  `channel-category-open:${group.key}`,
+                  String(details.open)
+                )
+              }}
+              className='flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden'
+            >
+              <span>{group.label}</span>
+              <span className='text-muted-foreground text-xs'>
+                {group.count ?? group.rows.length}
+              </span>
+            </summary>
+            <div
+              className={`${props.gridClassName ?? DEFAULT_GRID_CLASSNAME} border-t p-2`}
+            >
+              {group.rows.map(renderRow)}
+            </div>
+          </details>
+        ) : (
+          <div
+            key={group.key}
+            className={props.gridClassName ?? DEFAULT_GRID_CLASSNAME}
+          >
+            {group.rows.map(renderRow)}
           </div>
         )
-      })}
+      )}
     </div>
   )
 }

@@ -21,6 +21,11 @@ func registerChannelRoutes(apiRouter *gin.RouterGroup) {
 	channelRoute.Use(middleware.AdminAuth())
 	channelRoute.GET("/pause", middleware.RequirePermission(authz.ChannelRead), controller.GetChannelPause)
 	channelRoute.PUT("/pause", middleware.RootAuth(), controller.UpdateChannelPause)
+	channelRoute.GET("/categories", middleware.RequirePermission(authz.ChannelRead), controller.ListChannelCategories)
+	channelRoute.POST("/categories", middleware.RequirePermission(authz.ChannelWrite), controller.CreateChannelCategory)
+	channelRoute.PUT("/categories/:id", middleware.RequirePermission(authz.ChannelWrite), controller.UpdateChannelCategory)
+	channelRoute.DELETE("/categories/:id", middleware.RequirePermission(authz.ChannelWrite), controller.DeleteChannelCategory)
+	channelRoute.PUT("/category-assignment", middleware.RequirePermission(authz.ChannelWrite), controller.AssignChannelCategory)
 
 	channelRoute.POST("/:id/key",
 		middleware.RootAuth(),

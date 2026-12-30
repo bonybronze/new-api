@@ -972,6 +972,9 @@ func UpdateChannel(c *gin.Context) {
 		})
 		return
 	}
+	if _, categoryProvided := requestData["category_id"]; !categoryProvided {
+		channel.CategoryID = originChannel.CategoryID
+	}
 
 	// Always copy the original ChannelInfo so that fields like IsMultiKey and MultiKeySize are retained.
 	channel.ChannelInfo = originChannel.ChannelInfo
@@ -1071,6 +1074,12 @@ func UpdateChannel(c *gin.Context) {
 	if err != nil {
 		common.ApiError(c, err)
 		return
+	}
+	if _, categoryProvided := requestData["category_id"]; categoryProvided {
+		if err = model.AssignChannelCategory(channel.Id, channel.CategoryID); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	}
 	model.InitChannelCache()
 	service.ResetProxyClientCache()
