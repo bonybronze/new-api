@@ -26,6 +26,7 @@ export const redemptionSchema = z.object({
   id: z.number(),
   organization_id: z.number().default(0),
   user_id: z.number(),
+  assigned_user_id: z.number().default(0),
   name: z.string(),
   key: z.string(),
   status: z.number(), // 1: enabled, 2: disabled, 3: used
@@ -35,6 +36,9 @@ export const redemptionSchema = z.object({
   redeemed_time: z.number(),
   expired_time: z.number(), // 0 for never expires
   used_user_id: z.number(),
+  organization_name: z.string().optional(),
+  used_username: z.string().optional(),
+  used_display_name: z.string().optional(),
 })
 
 export type Redemption = z.infer<typeof redemptionSchema>
@@ -75,6 +79,7 @@ export interface SearchRedemptionsParams extends GetRedemptionsParams {
 
 export interface RedemptionFormData {
   organization_id: number
+  assigned_user_id: number
   id?: number
   name: string
   quota: number
@@ -82,6 +87,16 @@ export interface RedemptionFormData {
   expired_time: number
   count?: number // Only for create
   status?: number // Only for status update
+}
+
+export interface MyRedemptionsResponse {
+  success: boolean
+  data?: {
+    items: Redemption[]
+    total: number
+    page: number
+    page_size: number
+  }
 }
 
 // ============================================================================

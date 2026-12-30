@@ -35,6 +35,7 @@ export function getRedemptionFormSchema(t: TFunction) {
   const msg = getRedemptionFormErrorMessages(t)
   return z.object({
     organization_id: z.number().int().nonnegative(),
+    assigned_user_id: z.number().int().nonnegative(),
     name: z
       .string()
       .min(REDEMPTION_VALIDATION.NAME_MIN_LENGTH, msg.NAME_LENGTH_INVALID)
@@ -58,6 +59,7 @@ export function getRedemptionFormSchema(t: TFunction) {
 
 export type RedemptionFormValues = {
   organization_id: number
+  assigned_user_id: number
   name: string
   quota_dollars: number
   valid_days: number
@@ -72,6 +74,7 @@ export type RedemptionFormValues = {
 export const REDEMPTION_FORM_DEFAULT_VALUES: RedemptionFormValues = {
   name: '',
   organization_id: 0,
+  assigned_user_id: 0,
   quota_dollars: 10,
   valid_days: 7,
   expired_time: undefined,
@@ -91,6 +94,7 @@ export function transformFormDataToPayload(
   return {
     name: data.name,
     organization_id: data.organization_id,
+    assigned_user_id: data.assigned_user_id,
     quota: parseQuotaFromDollars(data.quota_dollars),
     valid_days: data.valid_days,
     expired_time: data.expired_time
@@ -109,6 +113,7 @@ export function transformRedemptionToFormDefaults(
   return {
     name: redemption.name,
     organization_id: redemption.organization_id,
+    assigned_user_id: redemption.assigned_user_id || 0,
     valid_days: redemption.valid_days || 7,
     quota_dollars: quotaUnitsToDollars(redemption.quota),
     expired_time:

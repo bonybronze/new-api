@@ -25,6 +25,7 @@ import type {
   GetRedemptionsResponse,
   SearchRedemptionsParams,
   RedemptionFormData,
+  MyRedemptionsResponse,
 } from './types'
 
 // ============================================================================
@@ -89,5 +90,15 @@ export async function deleteRedemption(id: number): Promise<ApiResponse> {
 // Delete invalid redemption codes (used, disabled, expired)
 export async function deleteInvalidRedemptions(): Promise<ApiResponse<number>> {
   const res = await api.delete('/api/redemption/invalid')
+  return res.data
+}
+
+export async function getMyAssignedRedemptions(params: {
+  keyword?: string
+  status?: string
+  p?: number
+  page_size?: number
+}): Promise<MyRedemptionsResponse> {
+  const res = await api.get('/api/user/my-redemption-codes', { params })
   return res.data
 }

@@ -51,6 +51,7 @@ import { Route as AuthenticatedSmartGroupsIndexRouteImport } from './routes/_aut
 import { Route as AuthenticatedScriptVersionsIndexRouteImport } from './routes/_authenticated/script-versions/index'
 import { Route as AuthenticatedScriptReviewIndexRouteImport } from './routes/_authenticated/script-review/index'
 import { Route as AuthenticatedRedemptionCodesIndexRouteImport } from './routes/_authenticated/redemption-codes/index'
+import { Route as AuthenticatedMyRedemptionCodesIndexRouteImport } from './routes/_authenticated/my-redemption-codes/index'
 import { Route as AuthenticatedQuotaApplicationsIndexRouteImport } from './routes/_authenticated/quota-applications/index'
 import { Route as AuthenticatedProfileIndexRouteImport } from './routes/_authenticated/profile/index'
 import { Route as AuthenticatedPlaygroundIndexRouteImport } from './routes/_authenticated/playground/index'
@@ -304,6 +305,12 @@ const AuthenticatedRedemptionCodesIndexRoute =
     path: '/redemption-codes/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedMyRedemptionCodesIndexRoute =
+  AuthenticatedMyRedemptionCodesIndexRouteImport.update({
+    id: '/my-redemption-codes/',
+    path: '/my-redemption-codes/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedQuotaApplicationsIndexRoute =
   AuthenticatedQuotaApplicationsIndexRouteImport.update({
     id: '/quota-applications/',
@@ -544,6 +551,7 @@ export interface FileRoutesByFullPath {
   '/keys/': typeof AuthenticatedKeysIndexRoute
   '/models/': typeof AuthenticatedModelsIndexRoute
   '/my-scripts/': typeof AuthenticatedMyScriptsIndexRoute
+  '/my-redemption-codes/': typeof AuthenticatedMyRedemptionCodesIndexRoute
   '/nodes-console/': typeof AuthenticatedNodesConsoleIndexRoute
   '/playground/': typeof AuthenticatedPlaygroundIndexRoute
   '/profile/': typeof AuthenticatedProfileIndexRoute
@@ -618,6 +626,7 @@ export interface FileRoutesByTo {
   '/keys': typeof AuthenticatedKeysIndexRoute
   '/models': typeof AuthenticatedModelsIndexRoute
   '/my-scripts': typeof AuthenticatedMyScriptsIndexRoute
+  '/my-redemption-codes': typeof AuthenticatedMyRedemptionCodesIndexRoute
   '/nodes-console': typeof AuthenticatedNodesConsoleIndexRoute
   '/playground': typeof AuthenticatedPlaygroundIndexRoute
   '/profile': typeof AuthenticatedProfileIndexRoute
@@ -696,6 +705,7 @@ export interface FileRoutesById {
   '/_authenticated/keys/': typeof AuthenticatedKeysIndexRoute
   '/_authenticated/models/': typeof AuthenticatedModelsIndexRoute
   '/_authenticated/my-scripts/': typeof AuthenticatedMyScriptsIndexRoute
+  '/_authenticated/my-redemption-codes/': typeof AuthenticatedMyRedemptionCodesIndexRoute
   '/_authenticated/nodes-console/': typeof AuthenticatedNodesConsoleIndexRoute
   '/_authenticated/playground/': typeof AuthenticatedPlaygroundIndexRoute
   '/_authenticated/profile/': typeof AuthenticatedProfileIndexRoute
@@ -773,6 +783,7 @@ export interface FileRouteTypes {
     | '/keys/'
     | '/models/'
     | '/my-scripts/'
+    | '/my-redemption-codes/'
     | '/nodes-console/'
     | '/playground/'
     | '/profile/'
@@ -847,6 +858,7 @@ export interface FileRouteTypes {
     | '/keys'
     | '/models'
     | '/my-scripts'
+    | '/my-redemption-codes'
     | '/nodes-console'
     | '/playground'
     | '/profile'
@@ -924,6 +936,7 @@ export interface FileRouteTypes {
     | '/_authenticated/keys/'
     | '/_authenticated/models/'
     | '/_authenticated/my-scripts/'
+    | '/_authenticated/my-redemption-codes/'
     | '/_authenticated/nodes-console/'
     | '/_authenticated/playground/'
     | '/_authenticated/profile/'
@@ -1277,6 +1290,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRedemptionCodesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/my-redemption-codes/': {
+      id: '/_authenticated/my-redemption-codes/'
+      path: '/my-redemption-codes'
+      fullPath: '/my-redemption-codes/'
+      preLoaderRoute: typeof AuthenticatedMyRedemptionCodesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/quota-applications/': {
       id: '/_authenticated/quota-applications/'
       path: '/quota-applications'
@@ -1611,6 +1631,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedKeysIndexRoute: typeof AuthenticatedKeysIndexRoute
   AuthenticatedModelsIndexRoute: typeof AuthenticatedModelsIndexRoute
   AuthenticatedMyScriptsIndexRoute: typeof AuthenticatedMyScriptsIndexRoute
+  AuthenticatedMyRedemptionCodesIndexRoute: typeof AuthenticatedMyRedemptionCodesIndexRoute
   AuthenticatedNodesConsoleIndexRoute: typeof AuthenticatedNodesConsoleIndexRoute
   AuthenticatedPlaygroundIndexRoute: typeof AuthenticatedPlaygroundIndexRoute
   AuthenticatedProfileIndexRoute: typeof AuthenticatedProfileIndexRoute
@@ -1645,6 +1666,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedKeysIndexRoute: AuthenticatedKeysIndexRoute,
   AuthenticatedModelsIndexRoute: AuthenticatedModelsIndexRoute,
   AuthenticatedMyScriptsIndexRoute: AuthenticatedMyScriptsIndexRoute,
+  AuthenticatedMyRedemptionCodesIndexRoute: AuthenticatedMyRedemptionCodesIndexRoute,
   AuthenticatedNodesConsoleIndexRoute: AuthenticatedNodesConsoleIndexRoute,
   AuthenticatedPlaygroundIndexRoute: AuthenticatedPlaygroundIndexRoute,
   AuthenticatedProfileIndexRoute: AuthenticatedProfileIndexRoute,

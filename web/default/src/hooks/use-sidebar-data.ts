@@ -139,6 +139,11 @@ export function useSidebarData(): SidebarData {
             url: '/wallet',
             icon: Wallet,
           },
+          {
+            title: t('My redemption codes'),
+            url: '/my-redemption-codes',
+            icon: Ticket,
+          },
           ...(p2pEnabled
             ? [
                 {

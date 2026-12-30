@@ -91,6 +91,23 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
       size: 180,
     },
     ...(root ? [orgColumn] : []),
+    ...(root
+      ? [
+          {
+            accessorKey: 'assigned_user_id',
+            header: t('Assigned user'),
+            cell: ({ row }) => {
+              const id = row.original.assigned_user_id
+              return id ? (
+                <UserInfoLink userId={id}>{t('User {{id}}', { id })}</UserInfoLink>
+              ) : (
+                <span className='text-muted-foreground'>{t('Not assigned')}</span>
+              )
+            },
+            size: 150,
+          } satisfies ColumnDef<Redemption>,
+        ]
+      : []),
     {
       accessorKey: 'status',
       header: t('Status'),

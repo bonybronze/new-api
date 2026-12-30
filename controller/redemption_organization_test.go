@@ -93,7 +93,7 @@ func TestOrganizationVisibilityAndRevocation(t *testing.T) {
 		{OrganizationID: org.ID, Key: "disabled", Quota: 200, ValidDays: 1, ExpiredTime: now + 500, Status: common.RedemptionCodeStatusDisabled},
 	}
 	require.NoError(t, model.IssueRedemptions(codes))
-	_, n, err := model.ListRedemptions(false, -1, "", "", 0, 10)
+	_, n, err := model.ListRedemptions(false, -1, -1, "", "", 0, 10)
 	require.NoError(t, err)
 	assert.Zero(t, n)
 	_, err = model.GetRedemptionById(codes[0].Id, false)

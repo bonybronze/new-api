@@ -13,20 +13,24 @@ import (
 )
 
 type Redemption struct {
-	OrganizationID int            `json:"organization_id" gorm:"not null;default:0;index"`
-	Id             int            `json:"id"`
-	UserId         int            `json:"user_id"`
-	Key            string         `json:"key" gorm:"type:char(32);uniqueIndex"`
-	Status         int            `json:"status" gorm:"default:1"`
-	Name           string         `json:"name" gorm:"index"`
-	Quota          int            `json:"quota" gorm:"default:100"`
-	CreatedTime    int64          `json:"created_time" gorm:"bigint"`
-	RedeemedTime   int64          `json:"redeemed_time" gorm:"bigint"`
-	Count          int            `json:"count" gorm:"-:all"` // only for api request
-	UsedUserId     int            `json:"used_user_id"`
-	DeletedAt      gorm.DeletedAt `gorm:"index"`
-	ExpiredTime    int64          `json:"expired_time" gorm:"bigint"` // 兑换截止时间
-	ValidDays      int            `json:"valid_days" gorm:"default:0"`
+	OrganizationID   int            `json:"organization_id" gorm:"not null;default:0;index"`
+	Id               int            `json:"id"`
+	UserId           int            `json:"user_id"`
+	AssignedUserID   int            `json:"assigned_user_id" gorm:"not null;default:0;index"`
+	Key              string         `json:"key" gorm:"type:char(32);uniqueIndex"`
+	Status           int            `json:"status" gorm:"default:1"`
+	Name             string         `json:"name" gorm:"index"`
+	Quota            int            `json:"quota" gorm:"default:100"`
+	CreatedTime      int64          `json:"created_time" gorm:"bigint"`
+	RedeemedTime     int64          `json:"redeemed_time" gorm:"bigint"`
+	Count            int            `json:"count" gorm:"-:all"` // only for api request
+	UsedUserId       int            `json:"used_user_id"`
+	DeletedAt        gorm.DeletedAt `gorm:"index"`
+	ExpiredTime      int64          `json:"expired_time" gorm:"bigint"` // 兑换截止时间
+	ValidDays        int            `json:"valid_days" gorm:"default:0"`
+	OrganizationName string         `json:"organization_name,omitempty" gorm:"-"`
+	UsedUsername     string         `json:"used_username,omitempty" gorm:"-"`
+	UsedDisplayName  string         `json:"used_display_name,omitempty" gorm:"-"`
 }
 
 func visibleCodes(root bool) *gorm.DB {
@@ -37,10 +41,13 @@ func visibleCodes(root bool) *gorm.DB {
 	return q
 }
 
-func ListRedemptions(root bool, organization int, keyword, status string, start, size int) ([]Redemption, int64, error) {
+func ListRedemptions(root bool, organization int, assignedUser int, keyword, status string, start, size int) ([]Redemption, int64, error) {
 	q := visibleCodes(root)
 	if organization >= 0 {
 		q = q.Where("organization_id = ?", organization)
+	}
+	if assignedUser >= 0 {
+		q = q.Where("assigned_user_id = ?", assignedUser)
 	}
 	if keyword != "" {
 		if id, err := strconv.Atoi(keyword); err == nil {
@@ -71,6 +78,82 @@ func GetRedemptionById(id int, root bool) (*Redemption, error) {
 	var row Redemption
 	err := visibleCodes(root).Where("id = ?", id).First(&row).Error
 	return &row, err
+}
+
+func ListMyAssignedRedemptions(userID int, keyword, status string, start, size int) ([]Redemption, int64, error) {
+	q := DB.Model(&Redemption{}).Where("assigned_user_id = ?", userID)
+	if keyword != "" {
+		if id, err := strconv.Atoi(keyword); err == nil {
+			q = q.Where("(id = ? OR name LIKE ? OR "+commonKeyCol+" LIKE ?)", id, "%"+keyword+"%", "%"+keyword+"%")
+		} else {
+			q = q.Where("(name LIKE ? OR "+commonKeyCol+" LIKE ?)", "%"+keyword+"%", "%"+keyword+"%")
+		}
+	}
+	now := common.GetTimestamp()
+	switch status {
+	case "expired":
+		q = q.Where("status = ? AND expired_time > 0 AND expired_time <= ?", common.RedemptionCodeStatusEnabled, now)
+	case "1":
+		q = q.Where("status = ? AND (expired_time = 0 OR expired_time > ?)", common.RedemptionCodeStatusEnabled, now)
+	case "2", "3":
+		q = q.Where("status = ?", status)
+	}
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var rows []Redemption
+	if err := q.Order("id DESC").Offset(start).Limit(size).Find(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	if len(rows) == 0 {
+		return rows, total, nil
+	}
+	orgIDs := make([]int, 0, len(rows))
+	usedIDs := make([]int, 0, len(rows))
+	for _, row := range rows {
+		if row.OrganizationID > 0 {
+			orgIDs = append(orgIDs, row.OrganizationID)
+		}
+		if row.UsedUserId > 0 {
+			usedIDs = append(usedIDs, row.UsedUserId)
+		}
+	}
+	orgNames := make(map[int]string)
+	if len(orgIDs) > 0 {
+		var orgs []RedemptionOrganization
+		if err := DB.Unscoped().Select("id", "name").Where("id IN ?", orgIDs).Find(&orgs).Error; err != nil {
+			return nil, 0, err
+		}
+		for _, org := range orgs {
+			orgNames[org.ID] = org.Name
+		}
+	}
+	type assignedRedemptionUser struct {
+		ID          int
+		Username    string
+		DisplayName string
+	}
+	usedUsers := make(map[int]assignedRedemptionUser)
+	if len(usedIDs) > 0 {
+		var users []assignedRedemptionUser
+		if err := DB.Model(&User{}).Select("id, username, display_name").Where("id IN ?", usedIDs).Find(&users).Error; err != nil {
+			return nil, 0, err
+		}
+		for _, user := range users {
+			usedUsers[user.ID] = user
+		}
+	}
+	for i := range rows {
+		if rows[i].OrganizationID > 0 {
+			rows[i].OrganizationName = orgNames[rows[i].OrganizationID]
+		}
+		if user, ok := usedUsers[rows[i].UsedUserId]; ok {
+			rows[i].UsedUsername = user.Username
+			rows[i].UsedDisplayName = user.DisplayName
+		}
+	}
+	return rows, total, nil
 }
 
 func Redeem(key string, userId int) (int, error) {
@@ -147,7 +230,7 @@ func IssueRedemptions(codes []Redemption) error {
 }
 
 func (redemption *Redemption) Update(statusOnly bool) error {
-	fields := []string{"name", "quota", "valid_days", "expired_time"}
+	fields := []string{"name", "quota", "valid_days", "expired_time", "assigned_user_id"}
 	if statusOnly {
 		fields = []string{"status"}
 	}

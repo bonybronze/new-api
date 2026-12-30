@@ -54,6 +54,7 @@ import {
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
 import { addTimeToDate } from '@/lib/time'
+import { searchUsers } from '@/features/users/api'
 
 import { createRedemption, updateRedemption, getRedemption } from '../api'
 import { SUCCESS_MESSAGES } from '../constants'
@@ -85,6 +86,10 @@ export function RedemptionsMutateDrawer({
   const { root, organizations, failed } = useOrganizations()
   const { triggerRefresh } = useRedemptions()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [userSearch, setUserSearch] = useState('')
+  const [userOptions, setUserOptions] = useState<
+    { value: string; label: string }[]
+  >([])
 
   const form = useForm<RedemptionFormValues>({
     resolver: zodResolver(getRedemptionFormSchema(t)),
@@ -99,14 +104,46 @@ export function RedemptionsMutateDrawer({
         .then((result) => {
           if (result.success && result.data) {
             form.reset(transformRedemptionToFormDefaults(result.data))
+            if (result.data.assigned_user_id > 0) {
+              void searchUsers({
+                keyword: String(result.data.assigned_user_id),
+                p: 1,
+                page_size: 10,
+              }).then((users) => {
+                setUserOptions(
+                  (users.data?.items ?? []).map((user) => ({
+                    value: String(user.id),
+                    label: `${user.display_name || user.username} (${user.username}) · ID ${user.id}`,
+                  }))
+                )
+              }).catch(() => toast.error(t('Failed to search users')))
+            }
           }
         })
         .catch(() => toast.error(t('Failed to load redemption code')))
     } else if (open && !isUpdate) {
       // For create, reset to defaults
       form.reset(REDEMPTION_FORM_DEFAULT_VALUES)
+      setUserOptions([])
+      setUserSearch('')
     }
   }, [open, isUpdate, currentRow, form, t])
+
+  const handleSearchUsers = async () => {
+    const keyword = userSearch.trim()
+    if (!keyword) return
+    try {
+      const result = await searchUsers({ keyword, p: 1, page_size: 30 })
+      setUserOptions(
+        (result.data?.items ?? []).map((user) => ({
+          value: String(user.id),
+          label: `${user.display_name || user.username} (${user.username}) · ID ${user.id}`,
+        }))
+      )
+    } catch {
+      toast.error(t('Failed to search users'))
+    }
+  }
 
   const onSubmit = async (data: RedemptionFormValues) => {
     setIsSubmitting(true)
@@ -246,6 +283,51 @@ export function RedemptionsMutateDrawer({
                           : t(
                               'For reporting only. Anyone with the code can redeem it.'
                             )}
+                      </FormDescription>
+                    </FormItem>
+                  )}
+                />
+              )}
+              {root && (
+                <FormField
+                  control={form.control}
+                  name='assigned_user_id'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Assigned user')}</FormLabel>
+                      <div className='flex gap-2'>
+                        <Input
+                          value={userSearch}
+                          onChange={(event) => setUserSearch(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault()
+                              void handleSearchUsers()
+                            }
+                          }}
+                          placeholder={t('Search by user ID, username, or display name')}
+                        />
+                        <Button type='button' variant='outline' onClick={() => void handleSearchUsers()}>
+                          {t('Search')}
+                        </Button>
+                      </div>
+                      <div className='flex gap-2'>
+                        <ComboboxInput
+                          className='flex-1'
+                          value={String(field.value || '')}
+                          onValueChange={(value) => field.onChange(Number(value) || 0)}
+                          options={userOptions}
+                          placeholder={t('Select a user')}
+                          emptyText={t('Search for a user first')}
+                        />
+                        {!!field.value && (
+                          <Button type='button' variant='outline' onClick={() => field.onChange(0)}>
+                            {t('Clear')}
+                          </Button>
+                        )}
+                      </div>
+                      <FormDescription>
+                        {t('The assigned user can view and share these codes. Anyone can redeem a code.')}
                       </FormDescription>
                     </FormItem>
                   )}
