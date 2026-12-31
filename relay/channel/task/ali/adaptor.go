@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
@@ -53,13 +54,15 @@ type AliVideoInput struct {
 
 // AliVideoParameters 视频参数
 type AliVideoParameters struct {
-	Resolution   string `json:"resolution,omitempty"`    // 分辨率: 480P/720P/1080P（图生视频、首尾帧生视频）
-	Size         string `json:"size,omitempty"`          // 尺寸: 如 "832*480"（文生视频）
-	Duration     int    `json:"duration,omitempty"`      // 时长: 3-10秒
-	PromptExtend bool   `json:"prompt_extend,omitempty"` // 是否开启prompt智能改写
-	Watermark    bool   `json:"watermark,omitempty"`     // 是否添加水印
-	Audio        *bool  `json:"audio,omitempty"`         // 是否添加音频（wan2.5）
-	Seed         int    `json:"seed,omitempty"`          // 随机数种子
+	Ratio             string `json:"ratio,omitempty"`
+	ReferenceTaskType string `json:"reference_task_type,omitempty"`
+	Resolution        string `json:"resolution,omitempty"`        // 分辨率: 480P/720P/1080P（图生视频、首尾帧生视频）
+	Size              string `json:"size,omitempty"`              // 尺寸: 如 "832*480"（文生视频）
+	Duration          int    `json:"duration,omitempty"`          // 时长: 3-10秒
+	PromptExtend      bool   `json:"prompt_extend,omitempty"`     // 是否开启prompt智能改写
+	Watermark         bool   `json:"watermark,omitempty"`         // 是否添加水印
+	Audio             *bool  `json:"audio,omitempty"`              // 是否添加音频（wan2.5）
+	Seed              int    `json:"seed,omitempty"`               // 随机数种子
 }
 
 // AliVideoResponse 阿里通义万相响应
@@ -131,7 +134,67 @@ func (a *TaskAdaptor) Init(info *relaycommon.RelayInfo) {
 
 func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycommon.RelayInfo) (taskErr *dto.TaskError) {
 	// ValidateMultipartDirect 负责解析并将原始 TaskSubmitReq 存入 context
-	return relaycommon.ValidateMultipartDirect(c, info)
+	if taskErr = relaycommon.ValidateMultipartDirect(c, info); taskErr == nil {
+		taskReq, err := relaycommon.GetTaskRequest(c)
+		if err == nil && hasAliReferenceVideo(taskReq.Metadata) {
+			info.Action = constant.TaskActionVideoEdit
+		}
+		return nil
+	}
+
+	var nativeRequest AliVideoRequest
+	if err := common.UnmarshalBodyReusable(c, &nativeRequest); err != nil ||
+		strings.TrimSpace(nativeRequest.Model) == "" ||
+		strings.TrimSpace(nativeRequest.Input.Prompt) == "" {
+		return taskErr
+	}
+
+	metadata := map[string]interface{}{"input": nativeRequest.Input}
+	if nativeRequest.Parameters != nil {
+		metadata["parameters"] = nativeRequest.Parameters
+	}
+	taskReq := relaycommon.TaskSubmitReq{
+		Model:    nativeRequest.Model,
+		Prompt:   nativeRequest.Input.Prompt,
+		Metadata: metadata,
+	}
+	action := constant.TaskActionTextGenerate
+	if len(nativeRequest.Input.Media) > 0 {
+		action = constant.TaskActionGenerate
+	}
+	if hasAliReferenceVideoMedia(nativeRequest.Input.Media) {
+		action = constant.TaskActionVideoEdit
+	}
+	info.Action = action
+	c.Set("task_request", taskReq)
+	return nil
+}
+
+func hasAliReferenceVideo(metadata map[string]interface{}) bool {
+	if metadata == nil {
+		return false
+	}
+	metadataBytes, err := common.Marshal(metadata)
+	if err != nil {
+		return false
+	}
+	var payload struct {
+		Input AliVideoInput  `json:"input"`
+		Media []AliVideoMedia `json:"media"`
+	}
+	if err := common.Unmarshal(metadataBytes, &payload); err != nil {
+		return false
+	}
+	return hasAliReferenceVideoMedia(payload.Input.Media) || hasAliReferenceVideoMedia(payload.Media)
+}
+
+func hasAliReferenceVideoMedia(media []AliVideoMedia) bool {
+	for _, item := range media {
+		if strings.EqualFold(strings.TrimSpace(item.Type), "reference_video") {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *TaskAdaptor) BuildRequestURL(info *relaycommon.RelayInfo) (string, error) {
